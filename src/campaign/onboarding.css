@@ -1,0 +1,290 @@
+/* ---------- The first minutes: the welcome page and the New campaign wizard (21 Nov 2026) ----------
+   The wizard used to be a form on a dark sheet: four numbers along the top, generic icons, and nothing of the game itself.
+   It is now the lid of the box. A rail down its left side shows the war hall, the name of the land and the four steps, each
+   with what it has settled so far; the steps show the game's own pieces: the party as counters, the characters with their
+   counters and stats, the Overlord's numbers, and on the last step the whole table at a glance.
+   This sheet is a layer over setup-flow.css and the older setup rules; clean-layout.css still loads after it. */
+
+/* ----- The dialog ----- */
+.campaign-app dialog.modal.setup-modal{width:min(1220px,calc(100vw - 40px));height:min(760px,calc(100dvh - 32px));border-color:#c19a57;border-radius:8px;background:#121915;box-shadow:0 30px 90px #000d,0 0 0 1px #0008,inset 0 1px #f3d79a22}
+.campaign-app .setup-modal>.modal-head{min-height:54px;padding:8px 20px 8px 24px;border-bottom:1px solid #8b734755;background:linear-gradient(#2a2519,#161d19)}
+.campaign-app .setup-flow{display:grid;grid-template-columns:264px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;flex:1;min-height:0}
+
+/* ----- The rail ----- */
+.setup-rail{grid-row:1 / -1;display:flex;flex-direction:column;min-height:0;padding:22px 18px 18px 22px;border-right:1px solid #8b734766;background:linear-gradient(180deg,#0c1210cc 0%,#101814d6 30%,#10181499 62%,#0c1210b3 100%),url('/assets/warcraft/warhall.webp') 50% 40%/auto 118%;box-shadow:inset -18px 0 30px -18px #000c}
+.setup-rail-brand{display:flex;flex-direction:column;gap:3px;padding-bottom:18px;margin-bottom:16px;border-bottom:1px solid #b3915266}
+.setup-rail-brand>span{font:600 10.5px/1.4 var(--sans);letter-spacing:1.8px;text-transform:uppercase;color:#c2a976}
+.setup-rail-brand>strong{font:700 31px/1.1 var(--serif);letter-spacing:1px;text-transform:uppercase;background:linear-gradient(#fff0c6,#d9ae62 62%,#a57c38);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px #000c)}
+.setup-rail-brand>em{font:italic 13px/1.4 Georgia,serif;color:#d8c9a6}
+.campaign-app .setup-flow .setup-steps{display:flex;flex-direction:column;gap:0;padding:0;border:0}
+.campaign-app .setup-flow .setup-steps>button{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;column-gap:12px;row-gap:6px;min-height:0!important;padding:9px 8px 15px 6px;border-radius:6px;text-align:left;color:#b5a98c}
+.campaign-app .setup-flow .setup-steps>button>b{width:30px;height:30px;border:1px solid #8b7447;border-radius:50%;background:#1a211b;color:#cdb98d;font:600 14px/1 var(--serif);box-shadow:0 2px 6px #000a}
+/* The steps hang on one line, bright as far as the campaign has come. */
+.campaign-app .setup-flow .setup-steps>button:not(:last-child)::before{content:'';position:absolute;left:20.5px;top:41px;bottom:-7px;width:1px;background:#8b744766}
+.campaign-app .setup-flow .setup-steps>button.done:not(:last-child)::before{background:#d9b56f}
+.campaign-app .setup-flow .setup-steps>button>span:not(.setup-step-party){display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:3px}
+.campaign-app .setup-flow .setup-steps>button strong{font:600 14px/1.25 var(--serif);letter-spacing:.4px;color:inherit}
+.campaign-app .setup-flow .setup-steps>button small{font:11px/1.4 var(--sans);color:#a39b86}
+.campaign-app .setup-flow .setup-steps>button[aria-current=step]{color:#ffe3a8;background:linear-gradient(90deg,#b18f4a2e,#b18f4a00)}
+.campaign-app .setup-flow .setup-steps>button[aria-current=step]>b{border-color:#f2d08a;background:linear-gradient(#b08a45,#7b5b2a);color:#fff2cf;box-shadow:0 0 0 3px #e8bf7733,0 2px 6px #000a}
+.campaign-app .setup-flow .setup-steps>button[aria-current=step] small{color:#d9cdaf}
+.campaign-app .setup-flow .setup-steps>button.done{color:#dcc592}
+.campaign-app .setup-flow .setup-steps>button.done>b{border-color:#b9a05f;background:#33391f;color:#d9e3a6}
+.campaign-app .setup-flow .setup-steps>button.done:hover{background:#b18f4a1f}
+.campaign-app .setup-flow .setup-steps>button:disabled{opacity:.55}
+.setup-step-party{grid-column:2;display:flex;gap:7px}
+.setup-step-party>span{display:flex}
+.setup-step-party img{width:22px;height:22px;margin-right:-5px;filter:drop-shadow(0 1px 2px #000c)}
+.setup-rail-crests{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:auto;padding-top:14px}
+.setup-rail-crests .faction-crest{width:56px;height:56px;filter:drop-shadow(0 4px 8px #000d)}
+.setup-rail-crests>i{font:italic 12px Georgia,serif;color:#b6a57d}
+
+/* ----- The page beside it ----- */
+.campaign-app .setup-flow .setup-page{grid-column:2;grid-row:1;padding:20px 26px 14px;background:radial-gradient(120% 90% at 100% 0%,#2a2f2233,#0000 60%),linear-gradient(#1a211c,#131a16)}
+.campaign-app .setup-flow .setup-footer{grid-column:2;grid-row:2;padding:10px 26px;border-top:1px solid #8b734755;background:#111814}
+.campaign-app .setup-flow .setup-footer>a{font-size:11px}
+.campaign-app .setup-shuffle-copy>p[id]{font-size:11px}
+.campaign-app .setup-stage-heading .sheet-eyebrow{color:#c9a868;letter-spacing:1.8px}
+.campaign-app .setup-stage-heading h3{margin:4px 0 5px;font:600 27px/1.2 var(--serif);color:#f6dca6;text-shadow:0 2px 4px #0009}
+.campaign-app .setup-stage-heading p{max-width:880px;margin:0 0 14px;font:13px/1.55 var(--sans);color:#c3b9a2}
+.setup-flow .setup-stage-content{scrollbar-gutter:stable}
+
+/* A choice the size of a card: the table sizes, the two endings, a character, an Overlord. One look for all of them. */
+.campaign-app .setup-flow :is(.table-size-options>button,.setup-ending>button,.draft-factions button,.boss-selection>button){border:1px solid #6f6142;border-radius:7px;background:linear-gradient(160deg,#262c22,#1a211c);box-shadow:0 2px 0 #0006,inset 0 1px #ffffff0a;transition:border-color 140ms,background-color 140ms,box-shadow 140ms,transform 140ms}
+.campaign-app .setup-flow :is(.table-size-options>button,.setup-ending>button,.draft-factions button,.boss-selection>button):not(:disabled):hover{border-color:#d9b56f;transform:translateY(-1px)}
+.campaign-app .setup-flow :is(.table-size-options>button[aria-pressed=true],.setup-ending>button.selected,.draft-factions button[aria-pressed=true],.boss-selection>button.selected){border-color:#f0cd82;background:linear-gradient(160deg,#4d3f24,#262a1e);box-shadow:0 0 0 1px #f0cd8266,0 8px 22px #0009,inset 0 1px #ffe7b033}
+
+/* ----- 1 · Table ----- */
+.campaign-app .setup-table-grid{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:20px}
+.campaign-app .setup-flow .table-size-options{gap:12px;margin:0 0 12px}
+.campaign-app .setup-flow .table-size-options>button{min-height:0;gap:5px;padding:16px 10px 14px}
+.table-size-party{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:7px}
+.table-size-party>span{display:flex}
+.table-size-party>span+span{position:relative;padding-left:14px}
+.table-size-party>span+span::before{content:'';position:absolute;left:0;top:6px;bottom:6px;width:1px;background:#b1915266}
+.table-size-party img{width:40px;height:40px;margin-right:-9px;filter:drop-shadow(0 2px 3px #000c)}
+.table-size-party>span>img:last-child{margin-right:0}
+.campaign-app .setup-flow .table-size-options strong{font:600 21px/1.2 var(--serif);color:#f3d9a5}
+.campaign-app .setup-flow .table-size-options span:not(.table-size-party,.table-size-party *){font:13px/1.4 Georgia,serif;color:#cdbd9b}
+.campaign-app .setup-flow .table-size-options>button>small{color:#a79c83}
+/* A setting that is on or off is a switch. */
+.campaign-app .setup-flow .setup-switch{display:flex;align-items:flex-start;gap:13px;cursor:pointer}
+.campaign-app .setup-flow .setup-switch>input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:38px;height:22px;margin:1px 0 0;border:1px solid #7c683e;border-radius:11px;background:#1b221c;cursor:pointer;transition:background-color 140ms,border-color 140ms}
+.campaign-app .setup-flow .setup-switch>input::before{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#a59a80;box-shadow:0 1px 3px #000a;transition:transform 140ms,background-color 140ms}
+.campaign-app .setup-flow .setup-switch>input:checked{border-color:#f0cd82;background:linear-gradient(#a8833f,#7a5a28)}
+.campaign-app .setup-flow .setup-switch>input:checked::before{transform:translateX(16px);background:#fff2cf}
+.campaign-app .setup-flow .setup-ai-option{padding:12px 14px;border:1px solid #6f614299;border-radius:7px;background:#1b221c}
+.campaign-app .setup-flow .setup-ai-option strong{font:600 14px/1.3 var(--serif);color:#eed6a4}
+.campaign-app .setup-flow .setup-ai-option small{margin-top:4px;font:12px/1.5 var(--sans);color:#b9b09a}
+.campaign-app .setup-flow .setup-rule-note{margin-top:12px;padding:10px 13px;border-left:2px solid #a78a50;border-radius:0 6px 6px 0;background:#6a58341a}
+.campaign-app .setup-flow .setup-rule-note p{font:12px/1.55 var(--sans);color:#bfb49c}
+.campaign-app .setup-flow .setup-ending{grid-template-columns:1fr;gap:9px}
+.campaign-app .setup-flow .setup-ending-label{font:600 10.5px/1.3 var(--sans);letter-spacing:1.6px;color:#c9a868}
+.campaign-app .setup-flow .setup-ending>button{grid-template-columns:34px minmax(0,1fr);gap:11px;padding:13px 13px 14px;box-shadow:0 2px 0 #0006,inset 0 1px #ffffff0a}
+.campaign-app .setup-flow .setup-ending>button>svg{width:34px;height:34px;margin:0;padding:7px;border:1px solid #8b744788;border-radius:50%;background:#141a16;color:#d6b672}
+.campaign-app .setup-flow .setup-ending>button.selected>svg{border-color:#f0cd82;color:#ffe3a8}
+.campaign-app .setup-flow .setup-ending strong{display:inline;font:600 15px/1.25 var(--serif);color:#f1d8a5}
+.campaign-app .setup-flow .setup-ending em{display:inline-block;margin:0 0 0 9px;vertical-align:2px;padding:2px 7px;border:1px solid #7f8f6a88;border-radius:9px;font:600 10.5px/1.3 var(--sans);font-style:normal;letter-spacing:.6px;color:#c5d3ae}
+.campaign-app .setup-flow .setup-ending small{margin-top:5px;font:12px/1.5 var(--sans);color:#c0b7a1}
+.campaign-app .setup-flow .setup-variants{margin:12px 0 0;padding:11px 14px 13px;border:1px solid #6f614299;border-radius:7px;background:#1b221c}
+.campaign-app .setup-flow .setup-variants legend{padding:0 6px;font:600 10.5px/1.3 var(--sans);letter-spacing:.6px;color:#b3a583}
+.campaign-app .setup-flow .setup-variants strong{font:600 14px/1.3 var(--serif);color:#eed6a4}
+.campaign-app .setup-flow .setup-variants small{margin-top:4px;font:12px/1.5 var(--sans);color:#b9b09a}
+.campaign-app .setup-table-footnote{margin:11px 0 0;font:12px/1.5 var(--sans);color:#a9a58d}
+
+/* ----- 2 · Characters ----- */
+.campaign-app .setup-flow .draft-factions{gap:14px}
+.campaign-app .setup-flow .draft-factions>section{padding:0;border:1px solid #6f6142;border-radius:8px;background:#161d19}
+.campaign-app .setup-flow .draft-factions>section:first-child{border-color:#8a5a45;background:linear-gradient(180deg,#3a1d1640,#161d19 46%)}
+.campaign-app .setup-flow .draft-factions>section:last-child{border-color:#4f6f8a;background:linear-gradient(180deg,#16273a59,#161d19 46%)}
+.campaign-app .setup-flow .draft-factions>section>header{gap:10px;margin:0;padding:9px 12px;border-bottom:1px solid #8b734744;background:#0000002e}
+.campaign-app .setup-flow .draft-factions .faction-crest{width:32px;height:32px}
+.campaign-app .setup-flow .draft-factions h4{font:600 18px/1.2 var(--serif);letter-spacing:.5px;color:#f1d9a8}
+.campaign-app .setup-flow .draft-factions header>b{margin-left:auto;padding:3px 10px;border:1px solid #8b744788;border-radius:11px;background:#141a16;font:600 12px/1.3 var(--sans);color:#e2c98f}
+.campaign-app .setup-flow .draft-factions>section>div{gap:9px;padding:11px}
+.campaign-app .setup-flow .draft-factions button{position:relative;min-height:58px;gap:10px;padding:7px 9px 7px 8px;color:#e0cda6}
+.campaign-app .setup-flow .draft-factions button>.portrait{width:42px;height:42px;border:0;border-radius:50%;background-color:transparent;box-shadow:none;filter:drop-shadow(0 2px 3px #000c)}
+.campaign-app .setup-flow .draft-factions button strong{font:600 12.5px/1.25 var(--serif);color:#f0dcb0}
+.campaign-app .setup-flow .draft-factions button small{display:flex;align-items:center;gap:9px;margin-top:4px;font:11.5px/1.3 var(--sans)!important;color:#b3a98f;text-transform:none;white-space:nowrap}
+.campaign-app .setup-flow .draft-factions button small>b{font-weight:600;text-transform:capitalize;color:#cdbd97}
+.draft-stat{display:inline-flex;align-items:center;gap:4px;font-style:normal;white-space:nowrap}
+.draft-stat::before{content:'';width:13px;height:13px;background:center/contain no-repeat}
+.draft-stat.health::before{background-image:url('/assets/ui-icons/health.webp')}
+.draft-stat.energy::before{background-image:url('/assets/ui-icons/energy.webp')}
+.campaign-app .setup-flow .draft-factions button em{margin-top:3px;color:#e0a48f}
+.campaign-app .setup-flow .draft-factions button>svg{position:absolute;top:-6px;right:-6px;width:19px;height:19px;margin:0;padding:3px;border-radius:50%;background:#f0cd82;color:#2a2112;box-shadow:0 2px 4px #000a}
+.campaign-app .setup-flow .draft-factions button:disabled{opacity:.5;filter:saturate(.55)}
+/* The lists are as tall as their characters, and the choice of the player's own hero follows right under them. */
+.campaign-app .setup-flow .setup-stage-1 .draft-factions{flex:0 1 auto}
+/* The hero the player keeps for himself. */
+.draft-you{position:absolute;left:11px;bottom:2px;padding:0 6px;border-radius:9px;background:linear-gradient(#f3d58f,#c99a48);color:#2a2112;font:700 10.5px/1.4 var(--sans);font-style:normal;letter-spacing:.8px;text-transform:uppercase;box-shadow:0 1px 3px #0009}
+.campaign-app .setup-flow .draft-factions button.yours{box-shadow:0 0 0 1px #f0cd82,0 0 18px #f0cd8244,0 8px 22px #0009}
+.campaign-app .setup-flow .setup-stage-1 .setup-draft-footer{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:12px;margin-top:10px;padding-top:10px}
+.campaign-app .setup-flow .setup-stage-1 .setup-draft-footer>p:first-child{grid-column:1 / 3;text-align:left}
+.setup-you-face{flex:none;width:36px;height:36px;filter:drop-shadow(0 2px 3px #000c)}
+.campaign-app .setup-draft-footer .setting-row{width:auto;gap:10px;font:600 12px/1.3 var(--sans);color:#d8c79e}
+.campaign-app .setup-draft-footer .setting-row select{min-height:36px;padding:7px 12px;border:1px solid #8b7447;border-radius:6px;background:#1b221c;color:#f0dcb0;font:13px/1.3 var(--sans)}
+.campaign-app .setup-draft-footer>p{font:12px/1.5 var(--sans);color:#aba48e;text-align:right}
+
+/* ----- 3 · Overlord ----- */
+.campaign-app .setup-flow .setup-page .boss-selection{gap:14px}
+.campaign-app .setup-flow .setup-page .boss-selection>button{padding:0 0 12px;overflow:hidden}
+.campaign-app .setup-flow .setup-page .boss-selection .boss-portrait{height:clamp(150px,29vh,236px);mask-image:linear-gradient(#000 74%,#0000)}
+.campaign-app .setup-flow .setup-page .boss-selection>button:not(.selected) .boss-portrait{filter:saturate(.7) brightness(.82)}
+.campaign-app .setup-flow .setup-page .boss-selection strong{display:block;margin:-18px 14px 9px;position:relative;font:600 21px/1.2 var(--serif);color:#f6dca6;text-shadow:0 2px 5px #000}
+.campaign-app .setup-flow .setup-page .boss-selection .boss-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 12px;font:10.5px/1.3 var(--sans)!important;letter-spacing:.8px;text-transform:uppercase;color:#b3a583}
+.boss-stats>span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 7px;border:1px solid #6f614299;border-radius:6px;background:#121814}
+.boss-stats b{font:600 19px/1 var(--serif);letter-spacing:0;color:#f3d9a5}
+.campaign-app .setup-flow .boss-selection>button.selected .boss-stats>span{border-color:#b9984f}
+.campaign-app .setup-boss-selected{top:10px;right:10px;padding:4px 9px 4px 7px;border:0;border-radius:11px;background:linear-gradient(#f3d58f,#c99a48);color:#2a2112;font-weight:700;box-shadow:0 2px 6px #000a}
+.campaign-app .setup-flow .setup-boss-rule{margin-top:14px;padding:12px 15px;border:1px solid #6f614299;border-left:2px solid #d6b672;border-radius:0 7px 7px 0;background:#1b221c}
+.setup-boss-rule>div>b{display:block;margin-bottom:4px;font:600 14px/1.3 var(--serif);color:#eed6a4}
+.campaign-app .setup-flow .setup-boss-rule p{font:12.5px/1.6 var(--sans);color:#c6bca5}
+
+/* ----- 4 · Ready to play ----- */
+.setup-review-head{display:flex;flex:none;align-items:flex-end;gap:14px;margin-bottom:11px;border-bottom:1px solid #8b734755}
+.campaign-app .setup-review-tabs{flex:1;gap:6px;margin:0;border:0}
+.campaign-app .setup-review-tabs>button{padding:9px 15px;border-radius:6px 6px 0 0;color:#b3ab93}
+.campaign-app .setup-review-tabs>button[aria-selected=true]{background:linear-gradient(#b1915030,#b1915008);color:#ffe3a8}
+/* The table at a glance: who the player is, the two parties, and the enemy. */
+.setup-summary{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);gap:9px;margin-bottom:10px}
+.setup-summary>div{display:flex;align-items:center;gap:11px;min-width:0;padding:9px 12px;border:1px solid #6f6142;border-radius:7px;background:linear-gradient(160deg,#262c22,#1a211c)}
+.setup-summary small{display:block;font:600 10.5px/1.3 var(--sans);letter-spacing:1.2px;text-transform:uppercase;color:#b3a583}
+.setup-summary strong{display:block;margin-top:2px;font:600 15px/1.25 var(--serif);color:#f3d9a5;overflow-wrap:anywhere}
+.setup-summary em{display:block;margin-top:1px;font:11.5px/1.3 var(--sans);font-style:normal;color:#b9b09a}
+.setup-summary em.capital{text-transform:capitalize}
+.setup-summary-you{border-color:#f0cd82!important;background:linear-gradient(160deg,#4d3f24,#262a1e)!important;box-shadow:0 0 0 1px #f0cd8244}
+.setup-summary-you>.portrait{flex:none;width:46px;height:46px;border:0;border-radius:50%;background-color:transparent;box-shadow:none;filter:drop-shadow(0 2px 4px #000c)}
+.setup-summary-you>svg{flex:none;color:#e2c98f}
+.setup-summary-side.horde{border-color:#8a5a45;background:linear-gradient(160deg,#3a1d1666,#1a211c)}
+.setup-summary-side.alliance{border-color:#4f6f8a;background:linear-gradient(160deg,#16273a80,#1a211c)}
+.setup-summary-side>.faction-crest{flex:none;width:30px;height:30px}
+.setup-summary-faces{display:flex;margin-top:4px}
+.setup-summary-faces>img{width:30px;height:30px;margin-right:-5px;filter:drop-shadow(0 2px 3px #000c)}
+.setup-summary-faces>img.yours{position:relative;z-index:1;border-radius:50%;box-shadow:0 0 0 2px #f0cd82}
+.setup-summary-boss>.boss-portrait{flex:none;width:58px;height:46px;border:1px solid #b9984f;border-radius:5px}
+.campaign-app .setup-flow .setup-checklist{gap:8px;margin:0 0 10px}
+.campaign-app .setup-flow .setup-checklist>article{gap:9px;padding:10px 10px 11px;border:1px solid #5d553c;border-radius:7px;background:#1b221c}
+.campaign-app .setup-flow .setup-checklist>article>svg:first-child{width:26px;height:26px;margin:0;padding:5px;border-radius:50%;background:#262d22;color:#d6b672}
+.campaign-app .setup-flow .setup-checklist>article>svg:last-child{top:10px;right:9px;width:15px;height:15px;padding:2px;border-radius:50%;background:#3c4a2c;color:#c9e0a0}
+.campaign-app .setup-flow .setup-checklist h4{margin:3px 14px 5px 0;font:600 12.5px/1.3 var(--serif);color:#eed6a4}
+.campaign-app .setup-flow .setup-checklist p{font:11.5px/1.5 var(--sans);color:#b9b09a}
+.campaign-app .setup-flow .first-turn-guide{gap:16px;padding:11px 14px;border:1px solid #a2864b88;border-radius:7px;background:linear-gradient(90deg,#9b773029,#9b77300f)}
+.campaign-app .setup-flow .first-turn-guide>b{font:600 14px/1.4 var(--serif);color:#f3d9a5}
+.campaign-app .setup-flow .first-turn-guide p{font:12px/1.6 var(--sans);color:#cbc0a8}
+.campaign-app .setup-flow .setup-variant-summary{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin:0 0 7px;padding:0;border:0;background:none;font:11.5px/1.4 var(--sans);color:#cfc5aa}
+.setup-variant-summary>span{padding:3px 9px;border:1px solid #6f614299;border-radius:10px;background:#1b221c;white-space:nowrap}
+
+/* ----- A lower screen: the same page, drawn tighter ----- */
+@media (min-width:901px) and (max-height:760px){
+ .setup-rail{padding-top:16px}
+ .setup-rail-brand{padding-bottom:13px;margin-bottom:10px}
+ .setup-rail-brand>strong{font-size:27px}
+ .campaign-app .setup-flow .setup-steps>button{padding-bottom:11px}
+ .setup-rail-crests .faction-crest{width:38px;height:38px}
+ .campaign-app .setup-flow .setup-page{padding-top:14px;padding-bottom:10px}
+ .campaign-app .setup-stage-heading h3{font-size:24px}
+ .campaign-app .setup-stage-heading p{margin-bottom:10px;font-size:12px}
+ .campaign-app .setup-flow .table-size-options>button{padding:12px 10px 11px}
+ .table-size-party img{width:34px;height:34px}
+ .campaign-app .setup-flow .draft-factions button{min-height:52px;padding-block:5px}
+ .campaign-app .setup-flow .draft-factions button>.portrait{width:38px;height:38px}
+ .setup-summary>div{padding-block:6px}
+ .campaign-app .setup-flow .setup-checklist>article{padding-block:8px}
+ .campaign-app .setup-flow .setup-checklist p{font-size:11px;line-height:1.45}
+}
+
+/* ----- A narrow screen: the rail becomes a row of steps across the top ----- */
+@media (max-width:900px){
+ .campaign-app dialog.modal.setup-modal{width:calc(100vw - 24px);height:calc(100dvh - 24px)}
+ .campaign-app .setup-flow{display:flex;flex-direction:column}
+ .setup-rail{flex:none;padding:8px 12px;border-right:0;border-bottom:1px solid #8b734766;box-shadow:none}
+ .setup-rail-brand,.setup-rail-crests,.setup-step-party{display:none}
+ .campaign-app .setup-flow .setup-steps{flex-direction:row;gap:4px}
+ .campaign-app .setup-flow .setup-steps>button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 2px;text-align:center}
+ .campaign-app .setup-flow .setup-steps>button::before{display:none}
+ .campaign-app .setup-flow .setup-steps>button>b{width:26px;height:26px;font-size:13px}
+ .campaign-app .setup-flow .setup-steps>button>span:not(.setup-step-party){padding:0}
+ .campaign-app .setup-flow .setup-steps>button strong{font-size:10.5px;letter-spacing:0}
+ .campaign-app .setup-flow .setup-steps>button small{display:none}
+ .campaign-app .setup-flow .setup-page{padding:13px 14px 10px}
+ .campaign-app .setup-flow .setup-footer{padding:9px 14px}
+ .campaign-app .setup-stage-heading h3{font-size:21px}
+ .campaign-app .setup-stage-heading p{font-size:12px}
+ .setup-summary{grid-template-columns:1fr 1fr}
+ .setup-review-head{flex-wrap:wrap;gap:0 14px}
+ .campaign-app .setup-flow .setup-variant-summary{flex:1 1 100%;justify-content:flex-start;order:2;margin:8px 0}
+}
+@media (max-width:600px){
+ .campaign-app .setup-table-grid{grid-template-columns:1fr}
+ .table-size-party{gap:9px}
+ .table-size-party>span+span{padding-left:9px}
+ .table-size-party img{width:30px;height:30px;margin-right:-8px}
+ .campaign-app .setup-flow .setup-ending{grid-template-columns:1fr}
+ .campaign-app .setup-flow .draft-factions{grid-template-columns:1fr}
+ .campaign-app .setup-flow .draft-factions>section>div{grid-template-columns:1fr}
+ .campaign-app .setup-flow .draft-factions button{flex-wrap:nowrap}
+ .campaign-app .setup-flow .draft-factions button>.portrait{width:34px;height:34px}
+ .campaign-app .setup-flow .draft-factions button>svg{display:block}
+ .campaign-app .setup-flow .setup-page .boss-selection{grid-template-columns:1fr;gap:9px}
+ .campaign-app .setup-flow .setup-page .boss-selection .boss-portrait{height:96px}
+ .campaign-app .setup-flow .setup-page .boss-selection strong{font-size:17px}
+ .campaign-app .setup-flow .setup-stage-1 .setup-draft-footer{grid-template-columns:auto minmax(0,1fr)}
+ .campaign-app .setup-flow .setup-stage-1 .setup-draft-footer>p{grid-column:1 / -1;text-align:left}
+ .campaign-app .setup-draft-footer .setting-row{flex-direction:column;align-items:stretch;gap:5px}
+ .campaign-app .setup-draft-footer .setting-row select{flex:none;width:100%;max-width:none}
+ .campaign-app .setup-flow .table-size-options strong{font-size:17px}
+ .setup-summary{grid-template-columns:1fr}
+ .setup-summary strong{overflow-wrap:normal}
+}
+@media (prefers-reduced-motion:reduce){
+ .campaign-app .setup-flow :is(.table-size-options>button,.setup-ending>button,.draft-factions button,.boss-selection>button),.campaign-app .setup-flow .setup-switch>input,.campaign-app .setup-flow .setup-switch>input::before{transition:none}
+ .campaign-app .setup-flow :is(.table-size-options>button,.setup-ending>button,.draft-factions button,.boss-selection>button):not(:disabled):hover{transform:none}
+}
+
+/* Words for a screen reader beside a number that the eye reads from its icon. */
+.setup-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ----- The welcome page: what stays on the table while no campaign is laid out ----- */
+.campaign-app .campaign-welcome{position:relative;gap:0;min-height:440px;padding:26px 24px 22px;border:1px solid #9c7e43;border-radius:6px;overflow:hidden;background:radial-gradient(ellipse 62% 70% at 50% 44%,#0a1312b8 0%,#0a1312cc 58%,#060b0ae6 100%),url('/assets/warcraft/warhall.webp') center/cover}
+.welcome-crests{display:flex;align-items:center;gap:20px;margin-bottom:16px}
+.welcome-crests .faction-crest{width:76px;height:76px;filter:drop-shadow(0 6px 14px #000e)}
+.welcome-crests>i{width:110px;height:1px;background:linear-gradient(90deg,#d9b56f00,#d9b56f,#d9b56f00)}
+.campaign-app .campaign-welcome>.sheet-eyebrow{font:600 11px/1.4 var(--sans);letter-spacing:2.6px;color:#d2b272}
+.campaign-app .campaign-welcome h2{margin:10px 0 12px;font:600 clamp(30px,3.5vw,48px)/1.12 var(--serif);background:linear-gradient(#fff0c6,#e2b96c 60%,#b0843c) 0 0/100% 1.12em;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 5px #000c)}
+.campaign-app .campaign-welcome>p{max-width:660px;margin:0 0 22px;font:15px/1.6 var(--sans);color:#d2c8b0}
+.welcome-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(900px,100%);margin:0 0 24px;padding:0;list-style:none;text-align:left}
+.welcome-steps>li{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:12px;row-gap:3px;align-content:start;padding:14px 16px 15px;border:1px solid #8b744799;border-radius:8px;background:linear-gradient(160deg,#1f261fe0,#121915e6);box-shadow:0 8px 22px #0008,inset 0 1px #ffffff0d}
+.welcome-steps b{grid-row:1 / 3;display:grid;place-items:center;width:34px;height:34px;border:1px solid #f0cd82;border-radius:50%;background:linear-gradient(#b08a45,#7b5b2a);color:#fff2cf;font:600 15px/1 var(--serif);box-shadow:0 0 0 3px #e8bf7726}
+.welcome-steps strong{align-self:end;font:600 16px/1.25 var(--serif);color:#f3d9a5}
+.welcome-steps span{font:12.5px/1.55 var(--sans);color:#c3b9a2}
+.welcome-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
+.campaign-app .welcome-actions>.gold-button{min-height:46px;padding-inline:24px;font-size:14px!important}
+.campaign-app .welcome-actions>.quiet-button{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding-inline:16px;font-size:13px!important}
+/* Everyone in the box, the Horde on the left. */
+.welcome-cast{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 30px;margin-top:28px}
+.welcome-cast>span{display:flex}
+.welcome-cast img{width:40px;height:40px;margin-right:-8px;filter:drop-shadow(0 3px 4px #000d)}
+.welcome-cast>span>img:last-child{margin-right:0}
+.welcome-count{margin-top:12px;font:600 10.5px/1.4 var(--sans);letter-spacing:2px;text-transform:uppercase;color:#b3a583}
+/* No campaign, so no turn to show and nothing to manage. */
+.campaign-title.awaiting-setup .campaign-turn,.campaign-title.awaiting-setup h1>span{display:none}
+@media (max-height:760px){
+ .campaign-app .campaign-welcome{padding-block:16px 14px}
+ .welcome-crests{margin-bottom:8px}
+ .welcome-crests .faction-crest{width:54px;height:54px}
+ .campaign-app .campaign-welcome h2{margin:6px 0 8px}
+ .campaign-app .campaign-welcome>p{margin-bottom:14px;font-size:14px}
+ .welcome-steps{margin-bottom:16px}
+ .welcome-steps>li{padding-block:10px 11px}
+ .welcome-cast{margin-top:16px}
+ .welcome-cast img{width:32px;height:32px}
+}
+@media (max-width:760px){
+ .welcome-steps{grid-template-columns:1fr;gap:8px}
+ .welcome-crests .faction-crest{width:56px;height:56px}
+ .welcome-crests>i{width:60px}
+ .welcome-cast{gap:8px 18px}
+ .welcome-cast img{width:30px;height:30px;margin-right:-7px}
+ .welcome-actions>button{flex:1 1 100%;justify-content:center}
+}

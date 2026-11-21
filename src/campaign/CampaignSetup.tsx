@@ -9,6 +9,7 @@ import { BossPortrait } from './design-system';
 import { bossRuleText } from './event-text';
 import { FactionCrest } from './Art';
 import { QuestSetupPreview } from './QuestReveal';
+import { counterOf } from './scan-assets';
 
 export function setupErrors(setup: Setup, count: number): string[] {
  const defs = setup.roster.map(id => p.characters.find(c => c.id === id));
@@ -25,9 +26,14 @@ export function setupErrors(setup: Setup, count: number): string[] {
 const reviewTabs = ['Overview', 'Starting quests', 'Shuffle'] as const;
 /** The two ways a campaign ends: the rulebook's standard ending, and its variant without the final battle (page 37). */
 const ENDINGS = [
- { overlordOnly: false, icon: 'users', title: 'Final battle after turn 30', tag: 'Standard rules', copy: 'The first faction to defeat the Overlord wins at once. If he still stands when turn 30 ends, both factions meet in one final PvP battle.' },
+ { overlordOnly: false, icon: 'swords', title: 'Final battle after turn 30', tag: 'Standard rules', copy: 'The first faction to defeat the Overlord wins at once. If he still stands when turn 30 ends, both factions meet in one final PvP battle.' },
  { overlordOnly: true, icon: 'crown', title: 'Defeat the Overlord', tag: 'Variant · page 37', copy: 'No final battle. After turn 30 the track begins another lap, and the campaign goes on until the Overlord falls.' },
 ] as const;
+const STEPS = ['Table', 'Characters', 'Overlord', 'Ready to play'] as const, SIDES = ['horde', 'alliance'] as const;
+/** The party a table size begins with: three or two characters per faction of the standard roster. */
+const partyOf = (n: 4 | 6) => n === 6 ? DEFAULT_SETUP.roster : [...DEFAULT_SETUP.roster.slice(0, 2), ...DEFAULT_SETUP.roster.slice(3, 5)];
+/** A row of counters, the Horde's first: the party as it will stand on the board. */
+const Party = ({ ids, className }: { ids: readonly string[]; className: string }) => <span className={className} aria-hidden="true">{SIDES.map(side => <span key={side} className={side}>{ids.filter(id => character(p, id).faction === side).map(id => <img key={id} src={counterOf(id)} alt="" draggable={false}/>)}</span>)}</span>;
 
 export default function CampaignSetup({ onStart, onCancel, existing = false }: { onStart: (setup: Setup, human: string, bots: boolean) => void; onCancel: () => void; existing?: boolean }) {
  const [step, setStep] = useState(0), [count, setCount] = useState<4 | 6>(6), [roster, setRoster] = useState(DEFAULT_SETUP.roster), [boss, setBoss] = useState(DEFAULT_SETUP.overlord), [seed, setSeed] = useState(() => String(globalThis.crypto.getRandomValues(new Uint32Array(1))[0] || 1)), [bots, setBots] = useState(true), [human, setHuman] = useState(DEFAULT_SETUP.roster[0]);
@@ -45,7 +51,7 @@ export default function CampaignSetup({ onStart, onCancel, existing = false }: {
  const setSize = (n: 4 | 6) => {
   if (n === count) return;
   setCount(n);
-  setRoster(n === 6 ? DEFAULT_SETUP.roster : [...DEFAULT_SETUP.roster.slice(0, 2), ...DEFAULT_SETUP.roster.slice(3, 5)]);
+  setRoster(partyOf(n));
  };
  const rosterErrors = errors.filter(e => !e.startsWith('Use a seed'));
  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [step]);
@@ -67,20 +73,28 @@ export default function CampaignSetup({ onStart, onCancel, existing = false }: {
   `The first faction to defeat this Overlord wins${variants.overlordOnly ? '' : '; if he outlasts turn 30, the final battle decides'}. The ${count}-character profile is applied automatically.`,
   'Your first turn belongs to Horde. Review your table, then begin when you’re ready.',
  ];
+ const overlord = p.overlords.find(o => o.id === boss)!, you = humanId ? character(p, humanId) : undefined, of = (side: string) => roster.filter(id => character(p, id).faction === side);
+ // Beside each step: what it has settled so far, or, for a step not reached yet, what it will ask.
+ const settled = [`${count} characters · ${bots ? 'AI companions' : 'one device'}`, `${of('horde').length} Horde · ${of('alliance').length} Alliance`, overlord.name, 'Review and begin'];
+ const ahead = ['Table size and rules', `${count / 2} characters per faction`, 'The common enemy', 'Review and begin'];
  return <div className="setup-wizard setup-flow">
-  <nav className="setup-steps" aria-label="Setup steps">{['Table', 'Characters', 'Overlord', 'Ready to play'].map((label, i) => <button key={label} aria-current={step === i ? 'step' : undefined} disabled={i > step} onClick={() => setStep(i)}><b>{i < step ? <Icon name="check" size={14}/> : i + 1}</b>{label}</button>)}</nav>
+  <aside className="setup-rail">
+   <div className="setup-rail-brand"><span>The Board Game · 2005</span><strong>Lordaeron</strong><em>A war of two factions</em></div>
+   <nav className="setup-steps" aria-label="Setup steps">{STEPS.map((label, i) => <button key={label} className={i < step ? 'done' : ''} aria-current={step === i ? 'step' : undefined} disabled={i > step} onClick={() => setStep(i)}><b>{i < step ? <Icon name="check" size={14}/> : i + 1}</b><span><strong>{label}</strong><small>{i <= step ? settled[i] : ahead[i]}</small></span>{i === 1 && i <= step && <Party ids={roster} className="setup-step-party"/>}</button>)}</nav>
+   <div className="setup-rail-crests" aria-hidden="true"><FactionCrest faction="horde"/><i>vs</i><FactionCrest faction="alliance"/></div>
+  </aside>
   <div className={`setup-page setup-stage-${step}`}>
    <header className="setup-stage-heading"><span className="sheet-eyebrow">{['01 / PREPARE YOUR TABLE', '02 / CHOOSE DISTINCT CLASSES', '03 / CHOOSE YOUR ENEMY', '04 / THE TABLE IS SET'][step]}</span><h3 ref={heading} tabIndex={-1}>{titles[step]}</h3><p>{introductions[step]}</p></header>
    <div className="setup-stage-content" key={step}>
     {step === 0 && <div className="setup-table-grid">
      <section className="setup-table-choice" aria-label="Table size">
-      <div className="table-size-options">{([6, 4] as const).map(n => <button key={n} aria-pressed={count === n} onClick={() => setSize(n)}><Icon name="users" size={24}/><strong>{n} characters</strong><span>{n / 2} Horde · {n / 2} Alliance</span><small>{n === 6 ? 'Standard game · 5–6 players' : 'Smaller table · 2–4 players'}</small></button>)}</div>
-      <label className="setup-ai-option"><input type="checkbox" checked={bots} onChange={e => setBots(e.target.checked)}/><span><strong>Play with AI companions</strong><small>You control one hero; AI controls the other {count - 1}. Turn this off to play all {count} heroes on this device.</small></span></label>
+      <div className="table-size-options">{([6, 4] as const).map(n => <button key={n} aria-pressed={count === n} onClick={() => setSize(n)}><Party ids={partyOf(n)} className="table-size-party"/><strong>{n} characters</strong><span>{n / 2} Horde · {n / 2} Alliance</span><small>{n === 6 ? 'Standard game · 5–6 players' : 'Smaller table · 2–4 players'}</small></button>)}</div>
+      <label className="setup-ai-option setup-switch"><input type="checkbox" checked={bots} onChange={e => setBots(e.target.checked)}/><span><strong>Play with AI companions</strong><small>You control one hero; AI controls the other {count - 1}. Turn this off to play all {count} heroes on this device.</small></span></label>
       <div className="setup-rule-note"><Icon name="book"/><p>In a two-player game each player controls two characters. With three players, one player controls both characters of a faction. With five players, one player controls two characters. Local AI can fill those roles.</p></div>
      </section>
      <section className="setup-table-rules" aria-label="Campaign rules">
       <div className="setup-ending" role="radiogroup" aria-label="How the campaign ends"><span className="setup-ending-label">How the campaign ends</span>{ENDINGS.map(e => <button key={e.title} type="button" role="radio" aria-checked={!!variants.overlordOnly === e.overlordOnly} className={!!variants.overlordOnly === e.overlordOnly ? 'selected' : ''} onClick={() => setVariants(v => ({ ...v, overlordOnly: e.overlordOnly }))}><Icon name={e.icon} size={20}/><span><strong>{e.title}</strong><em>{e.tag}</em><small>{e.copy}</small></span></button>)}</div>
-      <fieldset className="setup-variants"><legend>Optional combat rule · page 37</legend><label><input type="checkbox" checked={!!variants.deadlyPvp} onChange={e => setVariants(v => ({ ...v, deadlyPvp: e.target.checked }))}/><span><strong>Deadly PvP</strong><small>Both factions suffer the opposing hits. Fewer unabsorbed wounds breaks a simultaneous defeat. The campaign objective stays the same.</small></span></label></fieldset>
+      <fieldset className="setup-variants"><legend>Optional combat rule · page 37</legend><label className="setup-switch"><input type="checkbox" checked={!!variants.deadlyPvp} onChange={e => setVariants(v => ({ ...v, deadlyPvp: e.target.checked }))}/><span><strong>Deadly PvP</strong><small>Both factions suffer the opposing hits. Fewer unabsorbed wounds breaks a simultaneous defeat. The campaign objective stays the same.</small></span></label></fieldset>
       <p className="setup-table-footnote"><Icon name="users" size={15}/>The base game splits the party evenly. Each class appears once across both factions.</p>
      </section>
     </div>}
@@ -88,19 +102,25 @@ export default function CampaignSetup({ onStart, onCancel, existing = false }: {
      <div className="draft-factions">{(['horde', 'alliance'] as const).map(side => <section key={side} aria-label={`${factionLabel(side)} characters`}><header><FactionCrest faction={side}/><h4>{factionLabel(side)}</h4><b>{roster.filter(id => character(p, id).faction === side).length} / {count / 2}</b></header><div>{p.characters.filter(c => c.faction === side).map(c => {
       const chosen = roster.includes(c.id), reservedBy = roster.find(id => id !== c.id && character(p, id).classId === c.classId), full = roster.filter(id => character(p, id).faction === side).length >= count / 2;
       const reason = reservedBy ? `${c.classId} is already selected: ${character(p, reservedBy).name}.` : full ? `Deselect a ${factionLabel(side)} character to choose ${c.name}.` : undefined;
-      return <button key={c.id} aria-pressed={chosen} disabled={!chosen && (!!reservedBy || full)} title={!chosen ? reason : undefined} onClick={() => setRoster(v => chosen ? v.filter(id => id !== c.id) : [...v, c.id])}><HeroPortrait id={c.id} small/><span><strong>{c.name}</strong><small>{c.classId} · {c.capacities[0].health} health / {c.capacities[0].energy} energy</small>{reservedBy && <em>Class already selected</em>}</span>{chosen && <Icon name="check" size={16}/>}</button>;
+      const yours = bots && chosen && c.id === humanId;
+      return <button key={c.id} className={yours ? 'yours' : ''} aria-pressed={chosen} disabled={!chosen && (!!reservedBy || full)} title={!chosen ? reason : undefined} onClick={() => setRoster(v => chosen ? v.filter(id => id !== c.id) : [...v, c.id])}><HeroPortrait id={c.id} small/><span><strong>{c.name}</strong><small><b>{c.classId}</b><i className="draft-stat health">{c.capacities[0].health}<span className="setup-sr"> health</span></i><i className="draft-stat energy">{c.capacities[0].energy}<span className="setup-sr"> energy</span></i></small>{reservedBy && <em>Class already selected</em>}</span>{yours && <i className="draft-you">You</i>}{chosen && <Icon name="check" size={16}/>}</button>;
      })}</div></section>)}</div>
-     <div className="setup-draft-footer">{bots ? <label className="setting-row">Your character<select value={humanId ?? ''} onChange={e => setHuman(e.target.value)}>{roster.map(id => <option value={id} key={id}>{character(p, id).name}</option>)}</select></label> : <p>You control every selected hero on this device.</p>}<p className={rosterErrors.length ? 'setup-validation' : 'setup-draft-note'} role="status">{rosterErrors.length ? rosterErrors.join(' ') : 'For a tabletop draft, randomly decide the picking order first.'}</p></div>
+     <div className="setup-draft-footer">{bots ? <>{humanId && <img className="setup-you-face" src={counterOf(humanId)} alt="" draggable={false}/>}<label className="setting-row">Your character<select value={humanId ?? ''} onChange={e => setHuman(e.target.value)}>{roster.map(id => <option value={id} key={id}>{character(p, id).name}</option>)}</select></label></> : <p>You control every selected hero on this device.</p>}<p className={rosterErrors.length ? 'setup-validation' : 'setup-draft-note'} role="status">{rosterErrors.length ? rosterErrors.join(' ') : 'For a tabletop draft, randomly decide the picking order first.'}</p></div>
     </>}
     {step === 2 && <>
-     <div className="boss-selection">{p.overlords.map(o => <button key={o.id} aria-pressed={boss === o.id} className={boss === o.id ? 'selected' : ''} onClick={() => setBoss(o.id)}><BossPortrait id={o.id}/><strong>{o.name}</strong><small>{o.stats[count].threat}+ threat · {o.stats[count].attack} attack · {o.stats[count].health} health</small>{boss === o.id && <span className="setup-boss-selected"><Icon name="check" size={14}/>Selected</span>}</button>)}</div>
-     <div className="setup-rule-note"><Icon name="crown"/><p>{bossRuleText(p.overlords.find(o => o.id === boss)!.combat)}</p></div>
+     <div className="boss-selection">{p.overlords.map(o => <button key={o.id} aria-pressed={boss === o.id} className={boss === o.id ? 'selected' : ''} onClick={() => setBoss(o.id)}><BossPortrait id={o.id}/><strong>{o.name}</strong><small className="boss-stats"><span><b>{o.stats[count].threat}+</b> threat</span><span><b>{o.stats[count].attack}</b> attack</span><span><b>{o.stats[count].health}</b> health</span></small>{boss === o.id && <span className="setup-boss-selected"><Icon name="check" size={14}/>Selected</span>}</button>)}</div>
+     <div className="setup-rule-note setup-boss-rule"><Icon name="crown"/><div><b>{overlord.name} in combat</b><p>{bossRuleText(overlord.combat)}</p></div></div>
     </>}
     {step === 3 && <>
-     <div className="setup-review-tabs" role="tablist" aria-label="Review campaign setup">{reviewTabs.map((label, i) => <button key={label} ref={node => { reviewButtons.current[i] = node; }} id={`${reviewId}-tab-${i}`} role="tab" aria-selected={reviewTab === i} aria-controls={`${reviewId}-panel-${i}`} tabIndex={reviewTab === i ? 0 : -1} onClick={() => setReviewTab(i)} onKeyDown={e => navigateReview(e, i)}>{label}</button>)}</div>
+     <div className="setup-review-head"><div className="setup-review-tabs" role="tablist" aria-label="Review campaign setup">{reviewTabs.map((label, i) => <button key={label} ref={node => { reviewButtons.current[i] = node; }} id={`${reviewId}-tab-${i}`} role="tab" aria-selected={reviewTab === i} aria-controls={`${reviewId}-panel-${i}`} tabIndex={reviewTab === i ? 0 : -1} onClick={() => setReviewTab(i)} onKeyDown={e => navigateReview(e, i)}>{label}</button>)}</div><p className="setup-variant-summary"><span>Ends: {variants.overlordOnly ? 'when the Overlord falls' : 'final battle after turn 30'}</span><span>PvP: {variants.deadlyPvp ? 'Deadly PvP' : 'standard'}</span></p></div>
      <div className="setup-review-panels">
       <section className="setup-review-panel" role="tabpanel" id={`${reviewId}-panel-0`} aria-labelledby={`${reviewId}-tab-0`} tabIndex={0} hidden={reviewTab !== 0}>
-       {preview ? <><div className="setup-checklist">{[
+       {preview ? <><div className="setup-summary">
+        <div className="setup-summary-you">{bots && you ? <><HeroPortrait id={you.id} small/><span><small>You play</small><strong>{you.name}</strong><em className="capital">{you.classId} · {factionLabel(you.faction)}</em></span></> : <><Icon name="users" size={26}/><span><small>You play</small><strong>All {count} heroes</strong><em>On this device</em></span></>}</div>
+        {SIDES.map(side => <div key={side} className={`setup-summary-side ${side}`}><FactionCrest faction={side}/><span><small>{factionLabel(side)}</small><span className="setup-summary-faces">{of(side).map(id => <img key={id} className={bots && id === humanId ? 'yours' : ''} src={counterOf(id)} alt={character(p, id).name} title={character(p, id).name} draggable={false}/>)}</span></span></div>)}
+        <div className="setup-summary-boss"><BossPortrait id={boss}/><span><small>Overlord</small><strong>{overlord.name}</strong></span></div>
+       </div>
+       <div className="setup-checklist">{[
         ['users', 'Characters ready', `${count} unique classes · ${count / 2} per faction. Level 1, 0 XP, 5 gold, printed abilities and full starting health / energy.`],
         ['book', 'Class decks', '12 Power and 12 Talent cards per class. Buy Powers into the spellbook; choose one free Talent on each level gained. Bag and spellbook start empty.'],
         ['map', 'Starting regions', 'Horde in Brill. Alliance in Southshore. Each hero has two actions on their faction’s turn.'],
@@ -108,10 +128,9 @@ export default function CampaignSetup({ onStart, onCancel, existing = false }: {
         ['coins', 'Merchant ready', '3 white triangle + 2 blue square + 1 purple circle items, face up. Other items stay in their separate shuffled decks.'],
         ['layers', 'Event deck', `${preview.eventDeck.length} shuffled events${boss === 'kelthuzad' ? ', including the five Kel’Thuzad events' : '; the five Kel’Thuzad events are excluded'}. Draw events as instructed by the turn track.`],
         ['crown', 'Campaign objective', variants.overlordOnly ? 'Defeat the Overlord. The campaign continues across turn-track laps. Later laps add purple circle items at every item space.' : 'Defeat the Overlord before turn 30 ends. If he still stands, one final PvP battle between the factions decides the campaign.'],
-        ['crown', 'Overlord placed', `${p.overlords.find(o => o.id === boss)!.name} · ${count}-character profile.${boss === 'kazzak' ? ' Five hidden clue tokens are placed on the map.' : ''}`],
+        ['crown', 'Overlord placed', `${overlord.name} · ${count}-character profile.${boss === 'kazzak' ? ' Five hidden clue tokens are placed on the map.' : ''}`],
        ].map(([icon, title, copy]) => <article key={title}><Icon name={icon} size={17}/><div><h4>{title}</h4><p>{copy}</p></div><Icon name="check" size={14}/></article>)}</div>
-       <div className="first-turn-guide"><b>Your first move</b><p>Choose your hero under <strong>Characters</strong>, then use <strong>Travel</strong>, <strong>Rest</strong>, <strong>Train</strong>, <strong>Town</strong> or <strong>Challenge</strong>. After every ally has used both actions, continue to <strong>Management</strong> to equip learned powers and items.</p></div>
-       <p className="setup-variant-summary">{bots ? `You play ${character(p, humanId).name}; AI controls the other ${count - 1} heroes.` : `You control all ${count} heroes.`} · Ends: {variants.overlordOnly ? 'when the Overlord falls' : 'final battle after turn 30'} · PvP: {variants.deadlyPvp ? 'Deadly PvP enabled' : 'standard'}</p></> : <p className="setup-validation" role="alert">{errors.join(' ')}</p>}
+       <div className="first-turn-guide"><b>Your first move</b><p>Choose your hero under <strong>Characters</strong>, then use <strong>Travel</strong>, <strong>Rest</strong>, <strong>Train</strong>, <strong>Town</strong> or <strong>Challenge</strong>. After every ally has used both actions, continue to <strong>Management</strong> to equip learned powers and items.</p></div></> : <p className="setup-validation" role="alert">{errors.join(' ')}</p>}
       </section>
       <section className="setup-review-panel" role="tabpanel" id={`${reviewId}-panel-1`} aria-labelledby={`${reviewId}-tab-1`} tabIndex={0} hidden={reviewTab !== 1}>{preview ? <QuestSetupPreview state={preview}/> : <p className="setup-validation">Complete the setup to preview your starting quests.</p>}</section>
       <section className="setup-review-panel setup-shuffle-panel" role="tabpanel" id={`${reviewId}-panel-2`} aria-labelledby={`${reviewId}-tab-2`} tabIndex={0} hidden={reviewTab !== 2}>

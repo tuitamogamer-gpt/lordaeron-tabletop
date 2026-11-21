@@ -16,6 +16,8 @@ export interface ScanAssets {
  creatures: Record<string, string>;
  reference: Record<string, ScanSize>;
 }
+/** A character's printed counter, or the painted portrait where the scans were taken out. */
+export const counterOf = (id: string) => SCANS.counters[id] ?? `/assets/portraits/${id}.webp`;
 const none: ScanAssets = { cards: {}, counters: {}, tokens: {}, backs: {}, sheets: {}, portraits: {}, creatures: {}, reference: {} };
 
 // The manifest is written by `npm run scans:prepare` from the user's own scans. Deleting it (and public/assets/scans) returns
