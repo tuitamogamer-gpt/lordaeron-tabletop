@@ -15,7 +15,7 @@ Tri talenta ponovo bacaju kockice po igračevom izboru, odvojeno od rerollova ko
 ## Šta je nađeno
 
 - **Talent se igrao iz svog reda, na dva načina, oba zaobilazna.** Red je nudio listu svih kombinacija („Dice: blue 2 (#0)”, „Dice: blue 5 (#3)”, „Dice: blue 2 (#0), blue 5 (#3)”) ili kvačicu „Use selected tray dice”, pa tek onda dugme Use.
-- S tri plave kockice lista ima šest stavki, sa sedam zelenih 127, pa prelazi u padajući meni.
+- S tri plave kockice na nivou 2 to je šest kombinacija. Sa sedam zelenih ih je 127; lista spaja iste kockice, ali preko šest stavki prelazi u padajući meni.
 - Običan reroll se u istom koraku radi jednostavno: klik na kockice, pa „Reroll selected”. Talent radi istu stvar, a tražio je drugačiji postupak.
 - Opis u redu je bio nejasan: „Independently reroll up to your level in dice (blue dice)”.
 
