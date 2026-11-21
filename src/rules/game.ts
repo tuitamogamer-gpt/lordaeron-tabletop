@@ -74,6 +74,7 @@ function nextQuestReward(p: ContentPack, s: State): boolean {
  if (!q) return false;
  s.quests = s.quests.filter(id => id !== q.id); s.completed.push(q.id);
  const stolen=q.faction!==b.first,reward=stolen?{...q.reward,xp:Math.max(0,q.reward.xp-1)}:q.reward;
+ if(stolen)note(s,`${factionName(b.first)} completes the ${q.faction==='horde'?'Horde':'Alliance'} quest ${q.name} under Subterfuge, for 1 XP less. ${factionName(q.faction)} replaces it with a new quest from a deck of its choice.`);
  rewards(p, s, b.participants, living(s, b), reward, q);if(stolen){s.reward!.replacementFaction=q.faction;removeWorld(s,activeEvent(p,s,'subterfuge')!.id);} s.phase = 'reward'; return true;
 }
 function advanceTurn(p: ContentPack, s: State) {

@@ -7,6 +7,7 @@ import type { GameView } from '../rules/view';
 import { CardThumbnail, HeroPortrait } from './parts';
 import { DiscardPicker } from './EventChoices';
 import { fitWorth, itemFit } from './trade';
+import { sideName, takenQuest, theSide } from './taken-quest';
 
 /**
  * A quest reward is the party's to hand out: each item drawn goes to whichever surviving participant the player names, his own
@@ -27,9 +28,12 @@ export default function RewardResolution({state,legal,send,inspect,bots=[]}:{sta
  const command=options.find(c=>(c.discard??'')===discard)??options[0];
  const doneLoot=!r.offered.length&&!r.items.length&&!r.special.length&&!r.extraItems?.length;
  const pendingTalent=state.heroes.some(h=>h.talentChoices.length>0);
+ // Whose reward this is. A party with one of the player's own characters is "your party"; another is named by its faction,
+ // and so is every party that completed its enemy's quest, where the reward and the next quest belong to different factions.
+ const taken=takenQuest(state),yours=!taken&&r.eligible.some(id=>!bots.includes(id)),party=yours?'your party':`${theSide(r.faction)}’s party`;
  return <section className="reward-resolution" aria-label="Reward resolution">
-  {q&&<div className={`reward-quest-banner ${q.faction}`}><span>QUEST COMPLETE</span><h3>{q.name}</h3><small>Level {q.level} · {q.faction}</small></div>}
-  <ol className="reward-steps"><li className="done"><b>1</b><span>XP & gold<small>Applied to your party</small></span></li><li className={doneLoot?'done':'current'}><b>2</b><span>Claim rewards<small>{doneLoot?'Resolved':`${r.offered.length} cards to choose from`}</small></span></li>{r.replacement&&<li className={doneLoot?'current':''}><b>3</b><span>Next quest<small>{legal.some(c=>c.type==='skip-quest')?'No quests left to draw':'Choose a difficulty'}</small></span></li>}</ol>
+  {q&&<div className={`reward-quest-banner ${q.faction}`}><span>{taken?`${sideName(taken.owner)} quest · completed by ${theSide(taken.by)}`.toUpperCase():"QUEST COMPLETE"}</span><h3>{q.name}</h3><small>Level {q.level} · {q.faction}</small></div>}
+  <ol className="reward-steps"><li className="done"><b>1</b><span>XP & gold<small>Applied to {party}</small></span></li><li className={doneLoot?'done':'current'}><b>2</b><span>Claim rewards<small>{doneLoot?'Resolved':`${r.offered.length} cards to choose from`}</small></span></li>{r.replacement&&<li className={doneLoot?'current':''}><b>3</b><span>Next quest<small>{legal.some(c=>c.type==='skip-quest')?'No quests left to draw':taken?`The ${sideName(taken.owner)} chooses a deck`:'Choose a difficulty'}</small></span></li>}</ol>
   {legal.some(c=>c.type==='skip-quest')&&<p>The green, yellow and red quest decks for this faction are empty. Your rewards are complete; continue the campaign without drawing another quest.</p>}
   {flow&&<div className="reward-party-receipt">{flow.grants.map(g=><div key={g.hero}><HeroPortrait id={g.hero} small/><span><strong>{character(p,g.hero).name}</strong><small>{flow.receipts.find(v=>v.kind==='xp'&&v.hero===g.hero)?.amount??0} XP · {g.gold} gold{!r.eligible.includes(g.hero)?' · defeated, XP only':''}</small></span></div>)}</div>}
   {r.offered.length>0&&<><div className="reward-choice-heading"><h3>Choose one reward</h3><p>{r.offeredDeck==='special'?'One of the available named rewards.':`One item is kept from this draw${r.offered.length>1?'; the other cards return to their deck':''}.`}{recipients.length>1?' Give it to any character who came through the fight.':''}</p></div><div className="reward-claim-layout"><div className="reward-previews">{r.offered.map(id=><CardThumbnail key={id} card={card(p,id)} selected={id===selected} actionLabel={`Select reward ${card(p,id).name}`} onClick={()=>{setChoice(id);setRecipient('');setDiscard('');}} footer={id===selected?'SELECTED':'Choose this item'}/>)}</div>

@@ -3,11 +3,12 @@ import type { Card, Command, ContentPack, Faction } from '../rules/model';
 import type { GameView } from '../rules/view';
 
 /** What the stage reads of a game: public fields only, so the engine's state and a player's view both fit. */
-export type StageView = Pick<GameView, 'pack' | 'revision' | 'phase' | 'faction' | 'turn' | 'lap' | 'variants' | 'winner' | 'heroes' | 'enemies' | 'log' | 'completed' | 'quests' | 'eventDiscard' | 'overlord' | 'wars' | 'merchant'> & { eventFlow?: { event?: string; steps: unknown[] }; auction?: { item?: string }; reward?: { offered: string[] } };
+export type StageView = Pick<GameView, 'pack' | 'revision' | 'phase' | 'faction' | 'turn' | 'lap' | 'variants' | 'winner' | 'heroes' | 'enemies' | 'log' | 'completed' | 'quests' | 'eventDiscard' | 'overlord' | 'wars' | 'merchant'> & { eventFlow?: { event?: string; steps: unknown[] }; auction?: { item?: string }; reward?: { offered: string[]; quest?: string; faction?: Faction; replacementFaction?: Faction } };
 import { eventVoice, taunt, warWinner, type Cue, type Voice } from './audio';
 import { eventText, regionName, rewardText } from './event-text';
 import { foeName } from './hints';
 import { thinkMs, walkMs } from './table-time';
+import { questOf, takenQuest, theSide } from './taken-quest';
 
 /** Short sounds made in the browser for the steps that have no recording: see audio.tsx › stinger. */
 export type Stinger = 'horn' | 'drum' | 'page' | 'thud' | 'tokens' | 'volley' | 'triumph' | 'defeat' | 'wings' | 'portal' | 'wardrums' | 'equip';
@@ -189,7 +190,10 @@ export function beats(p: ContentPack, prev: StageView | undefined, next: StageVi
  }
  for (const id of next.completed.filter(id => !prev.completed.includes(id))) {
   const q = p.quests.find(q => q.id === id); if (!q) continue;
-  out.push({ kind: 'quest-done', size: 'card', eyebrow: `${side(q.faction)} quest complete`, title: q.name, lines: [`Reward: ${rewardText(q.reward)}.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 4200 });
+  // Under Subterfuge a faction may complete its enemy's quest: it takes the reward with 1 XP less, and the owners draw the next.
+  const taken = next.reward?.quest === id ? takenQuest(next) : undefined;
+  if (taken) out.push({ kind: 'quest-done', size: 'card', eyebrow: `Subterfuge · ${side(taken.by)} completes ${questOf(taken.owner)}`, title: q.name, lines: [`Reward for ${theSide(taken.by)}: ${rewardText({ ...q.reward, xp: Math.max(0, q.reward.xp - 1) })}.`, `The ${side(taken.owner)} draws the replacement from a deck of its choice.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 5200 });
+  else out.push({ kind: 'quest-done', size: 'card', eyebrow: `${side(q.faction)} quest complete`, title: q.name, lines: [`Reward: ${rewardText(q.reward)}.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 4200 });
  }
  for (const h of next.heroes) {
   const old = was(h.id); if (!old || h.level <= old.level) continue;

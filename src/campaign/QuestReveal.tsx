@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Icon, Modal } from '../components';
 import { BASE_PACK as p } from '../data/base';
+import { takenQuest, theSide } from './taken-quest';
 import type { GameView } from '../rules/view';
 import { FactionCrest } from './Art';
 import { regionName } from './event-text';
@@ -96,7 +97,11 @@ export default function QuestActivity({ state, onLocate, suspended = false, auto
    setLatest(receipt); setFresh(true); setOverview(false);
    setNotice(`${receipt.quests.map(id => p.quests.find(q => q.id === id)!.name).join(', ')} drawn. ${placementTotals(receipt).creatures} creatures placed on the map.`);
    if (!quiet.current) setOpen(true);
-  } else if (finished.length) setNotice(`${finished.map(id => p.quests.find(q => q.id === id)!.name).join(', ')} completed. Resolve rewards, then choose a replacement quest.`);
+  } else if (finished.length) {
+   // Under Subterfuge the quest may have been completed by the other faction: its owners choose the replacement, not the victors.
+   const taken = takenQuest(state), names = finished.map(id => p.quests.find(q => q.id === id)!.name).join(', ');
+   setNotice(taken && finished.includes(taken.quest.id) ? `${names} completed by ${theSide(taken.by)} under Subterfuge. ${theSide(taken.owner).replace(/^t/, 'T')} chooses its replacement.` : `${names} completed. Resolve rewards, then choose a replacement quest.`);
+  }
  }, [state]);
  const close = () => { setOpen(false); setFresh(false); };
  return <div className={`quest-activity ${fresh ? 'fresh' : ''}`}>
