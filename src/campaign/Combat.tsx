@@ -66,9 +66,11 @@ type CombatProps = {
  takeBack?: TakeBack;
  /** The table's pace (0 when it is off): with it the dice land one after another, at the pace's speed (table-time.ts). */
  live?: number;
+ /** The dice that the throw now in the air rolled (combat-flow.ts > thrownDice): only they tumble. Unknown where the throw was not seen being made. */
+ thrown?: number[];
 };
 
-export default function CampaignCombat({ state: liveState, legal, send, busy, botStep, botReady, open = true, onClose, bots = [], resolve = true, toggleResolve, automationPending = false, presentation, botResponsePending=false, onPassHumanWindow, autoContinue = false, toggleAutoContinue, autoStep, takeBack, live = 0 }: CombatProps) {
+export default function CampaignCombat({ state: liveState, legal, send, busy, botStep, botReady, open = true, onClose, bots = [], resolve = true, toggleResolve, automationPending = false, presentation, botResponsePending=false, onPassHumanWindow, autoContinue = false, toggleAutoContinue, autoStep, takeBack, live = 0, thrown: tossed }: CombatProps) {
  // An exchange holds its outcome back until the blow lands. A power or a new attacker has nothing to hold back: it shows at once.
  const anticipating = presentation?.cue && !lightCue(presentation.cue) && ['anticipation', 'action'].includes(presentation.phase);
  const state = anticipating ? presentation.cue!.before : liveState;
@@ -145,7 +147,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const hit = (d: Die) => !d.removed && d.value >= (shown?.threat ?? 9) && !(d.color === 'green' && greenEightOnly && d.value !== 8);
  const selectedDice = a?.dice.filter(d => selectedIds.includes(d.id)) ?? [];
  // The order in which the dice of this throw come to rest: all of them on a roll, only the dice rolled again on a reroll.
- const thrown = (() => { const dice = shown?.dice.filter(d => !d.removed && d.value > 0) ?? [], again = dice.filter(d => d.rerolled); return (again.length ? again : dice).map(d => d.id); })();
+ const thrown = tossed ?? (() => { const dice = shown?.dice.filter(d => !d.removed && d.value > 0) ?? [], again = dice.filter(d => d.rerolled); return (again.length ? again : dice).map(d => d.id); })();
  const landing = (d: Die) => live ? Math.max(0, thrown.indexOf(d.id)) * DICE_STAGGER_MS * live : undefined;
  const rerollable = (d: Die) => legal.some(c => c.type === 'reroll' && c.dice.includes(d.id));
  const selectable = (d: Die) => !d.removed && (usable('penalty') || rerollable(d) || skills.some(c => c.args?.dice !== undefined || c.args?.removeDice !== undefined));
@@ -200,7 +202,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
      <div className="combat-tray-heading"><span>{shown ? <><HeroPortrait id={shown.heroId} small /><strong>{character(p, shown.heroId).name.split(' ')[0]}</strong><small>{a ? bots.includes(a.heroId) ? 'BOT ROLL' : 'PLAYER ROLL' : 'LAST ROLL'}</small></> : <><Icon name="spark" /><strong>Ready for the next attacker</strong></>}</span><span className="combat-tray-meta">{threat !== undefined && <ThreatLevel value={threat} compact greenEightOnly={!!greenEightOnly} />}<em>{a&&pool&&b.stage==='pool'?`${pool.total} SELECTED · ${Object.values(pool.available).reduce((sum,n)=>sum+n,0)} AVAILABLE`:shown ? `${shown.dice.filter(d => !d.removed).length} D8 ${a ? 'IN PLAY' : 'ROLLED'}` : 'D8 DICE'}</em></span></div>
      {channels.map(channel => {
       const dice = shown?.dice.filter(d => d.color === channel.color) ?? [], hits = dice.filter(hit).length;
-      return <div key={channel.color} className={`combat-dice-lane ${channel.color}`}><div className="dice-lane-label"><Icon name={channel.icon} size={19} /><strong>{channel.title}</strong><small>{b.kind === 'pve' ? channel.brief : channel.pvpBrief}</small></div><div className="dice-lane-roll">{dice.length ? dice.map((d, i) => <D8 key={`${shown!.heroId}:${b.round}:${d.id}`} die={d} hit={hit(d)} index={i} delay={landing(d)} selected={!!a && selectedIds.includes(d.id)} selectionOrder={selectedIds.indexOf(d.id) + 1 || undefined} source={sourceName(d)} disabled={locked || !a || !selectable(d)} animate={!!a && busy} onSelect={() => setSelected(ids => ids.includes(d.id) ? ids.filter(id => id !== d.id) : [...ids, d.id])} />) : <span className="dice-lane-empty">{a ? `No ${channel.color} dice prepared` : 'Awaiting dice'}</span>}</div><div className="dice-lane-count" aria-label={`${channel.title}: ${busy ? 'rolling' : hits} rolled hits`}><b>{busy ? '…' : <AnimatedValue value={hits} />}</b><small>HITS</small></div></div>;
+      return <div key={channel.color} className={`combat-dice-lane ${channel.color}`}><div className="dice-lane-label"><Icon name={channel.icon} size={19} /><strong>{channel.title}</strong><small>{b.kind === 'pve' ? channel.brief : channel.pvpBrief}</small></div><div className="dice-lane-roll">{dice.length ? dice.map((d, i) => <D8 key={`${shown!.heroId}:${b.round}:${d.id}`} die={d} hit={hit(d)} index={i} delay={landing(d)} selected={!!a && selectedIds.includes(d.id)} selectionOrder={selectedIds.indexOf(d.id) + 1 || undefined} source={sourceName(d)} disabled={locked || !a || !selectable(d)} animate={!!a && busy && thrown.includes(d.id)} onSelect={() => setSelected(ids => ids.includes(d.id) ? ids.filter(id => id !== d.id) : [...ids, d.id])} />) : <span className="dice-lane-empty">{a ? `No ${channel.color} dice prepared` : 'Awaiting dice'}</span>}</div><div className="dice-lane-count" aria-label={`${channel.title}: ${busy ? 'rolling' : hits} rolled hits`}><b>{busy ? '…' : <AnimatedValue value={hits} />}</b><small>HITS</small></div></div>;
      })}
      <div className="combat-tray-note"><span><Icon name="target" size={13} />{shown ? `${shown.threat}+ scores a hit${greenEightOnly ? ' · green needs 8' : ''}` : 'One success = one hit'}</span><span>{a ? `${rerollsBlocked?'Normal rerolls blocked by Ghoul':`Rerolls ${Math.max(0, a.reroll)}`} · Attrition ${Math.max(0, a.attrition)}${activeHero?.curse ? ` · Curse −${activeHero.curse} on both` : ''}` : 'Hits are counted automatically'}</span></div>
     </section>

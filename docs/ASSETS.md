@@ -58,6 +58,10 @@ Igriva kampanja koristi novu ilustraciju mape i portrete, ne referentnu fotograf
 
 Granice svih 67 polja ručno su precrtane u `src/data/board-geometry.ts`. Dvije fotografije originala i pravilnik služe provjeri; izvori i tumačenje su u [MAP.md](MAP.md). Ranija generirana ilustracija ostaje samo blaga tekstura unutar poligona. `screenshots/02-map-regions.png` je render stvarne SVG komponente, napravljen komandom `npm run render:map`; nije snimak cijelog preglednika.
 
+## Kockice (21. 11. 2026.)
+
+`public/assets/dice/` sadrži tri lista (366 KB): osmostranu kockicu u crvenoj, plavoj i zelenoj boji, za svaki rezultat, prije bacanja i u dvanaest kadrova okreta. Kockica je modelirana i renderovana u Blenderu za ovaj projekt (`scripts/render-dice.py`), a brojevi su u fontu Cinzel iz paketa `@fontsource/cinzel`. Blender nije zavisnost igre; sirovi renderi ostaju u `.local-data/dice/raw`. Opis: [DICE-BLENDER-2026-11-21.md](DICE-BLENDER-2026-11-21.md).
+
 ## Zvuk i muzika (10. do 21. 11. 2026.)
 
 `public/assets/audio/` sadrži 148 MP3 datoteka (4,32 MB) napravljenih vlasnikovim Fish Audio računom:

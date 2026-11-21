@@ -5,9 +5,9 @@
 .campaign-app .combat-room>.modal-head .eyebrow{font-size:8px;color:#93a09c;letter-spacing:2px}
 .campaign-app .combat-room>.modal-head .icon-button{border:1px solid #53605f;background:#263238;border-radius:5px;color:#bdc9c6}
 .combat-room *{box-sizing:border-box}.combat-room button:focus-visible,.combat-room summary:focus-visible,.combat-room input:focus-visible,.combat-room select:focus-visible{outline:2px solid #efd49a;outline-offset:3px}
-.combat-room .blue,.combat-guide-dice .blue{--channel:#76bfff;--die-main:#1f6eb2;--die-deep:#134574;--die-edge:#9acfff}
-.combat-room .red,.combat-guide-dice .red{--channel:#f28e87;--die-main:#b84546;--die-deep:#762a32;--die-edge:#ffb7a5}
-.combat-room .green,.combat-guide-dice .green{--channel:#89d5ae;--die-main:#36946d;--die-deep:#225b48;--die-edge:#a7efd0}
+.combat-room .blue,.combat-guide-dice .blue{--channel:#76bfff}
+.combat-room .red,.combat-guide-dice .red{--channel:#f28e87}
+.combat-room .green,.combat-guide-dice .green{--channel:#89d5ae}
 .combat-room .amber{--channel:#e3b778}
 .combat-toolbar{display:flex;align-items:center;gap:22px;padding:12px 24px;border-bottom:1px solid #344149;background:#121e25}
 .combat-toolbar>span{display:flex;align-items:center;gap:13px;color:#96a7ad;font-size:10px;letter-spacing:1px}
@@ -45,19 +45,12 @@
 /* Real octahedra: all eight faces occupy a plane in 3D, with an outcome-oriented body. */
 .combat-d8{position:relative;flex:0 0 61px;width:61px;height:92px;border:0;border-radius:6px;background:transparent;color:var(--channel);padding:0;perspective:500px;cursor:pointer;isolation:isolate}
 .combat-room .combat-d8:disabled{opacity:1;cursor:default}.combat-d8:enabled:hover{background:#ffffff08}.combat-d8.selected{outline:1px solid #efdb9d;outline-offset:1px;background:#e2c77d0d}
-.d8-tumble{display:block;position:absolute;left:50%;top:35px;width:0;height:0;transform-style:preserve-3d;z-index:2}
-.d8-body{display:block;position:absolute;inset:0;width:0;height:0;transform-style:preserve-3d}
-.d8-face{display:block;position:absolute;top:0;left:0;transform-origin:0 0;backface-visibility:hidden}
-.d8-face svg{width:100%;height:100%;overflow:visible;display:block}.d8-face path{fill:var(--die-deep);stroke:var(--die-edge);stroke-width:.7;stroke-linejoin:round}.d8-face.up path{fill:var(--die-main)}
-.d8-face text{fill:#f4f0dd;font:600 21px var(--serif);text-anchor:middle;stroke:none;paint-order:stroke;text-shadow:0 1px 2px #0005}
-.d8-ground{position:absolute;left:9px;right:9px;top:51px;height:14px;border-radius:50%;background:#0009;filter:blur(4px);z-index:0}
-.combat-d8.hit .d8-ground{background:var(--channel);opacity:.25;filter:blur(8px)}
+.d8-tumble{display:block;position:absolute;left:50%;top:35px;width:0;height:0;z-index:2}
 .d8-result{position:absolute;bottom:3px;left:0;right:0;text-align:center;font:600 8px var(--sans);letter-spacing:.5px;color:#92a1a4;line-height:14px}
 .combat-d8.hit .d8-result{color:var(--channel)}.combat-d8.removed{opacity:.3!important}.combat-d8.removed .d8-result{text-decoration:line-through}
 .d8-selection-order{position:absolute;left:2px;top:2px;display:grid;place-items:center;min-width:15px;height:15px;padding:0 3px;border-radius:50%;background:#efdb9d;color:#172526;font:700 9px var(--sans)}
-.d8-mark{position:absolute;right:1px;top:2px;font-size:11px;color:#eddaa9}.d8-tumble.rolling{animation:d8-toss 1050ms cubic-bezier(.17,.67,.26,1) both;animation-delay:var(--die-delay)}
+.d8-mark{position:absolute;right:1px;top:2px;font-size:11px;color:#eddaa9}
 .d8-tumble.rolling~.d8-result{animation:d8-reveal calc(var(--die-toss,1050ms) + 100ms) both;animation-delay:var(--die-delay)}
-@keyframes d8-toss{0%{transform:translate3d(-12px,-26px,22px) rotateX(-330deg) rotateY(210deg) rotateZ(-130deg)}35%{transform:translate3d(8px,-35px,36px) rotateX(-170deg) rotateY(380deg) rotateZ(-55deg)}68%{transform:translate3d(0,2px,0) rotateX(30deg) rotateY(330deg) rotateZ(12deg)}83%{transform:translate3d(-2px,-7px,3px) rotateX(-12deg) rotateY(365deg) rotateZ(-4deg)}100%{transform:translate3d(0,0,0) rotateX(0) rotateY(360deg) rotateZ(0)}}
 @keyframes d8-reveal{0%,85%{opacity:0}100%{opacity:1}}@keyframes combat-pulse{from{opacity:.45}to{opacity:1}}
 .combat-decisions{margin-top:22px}.combat-decision-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.combat-decision-heading h4{font:600 14px var(--serif);color:#e6ddc7;margin:0}.combat-decision-heading>span{font-size:9px;color:#829996}
 
@@ -84,7 +77,7 @@
 .combat-decisions{position:sticky;bottom:-17px;background:#152127f5;padding:14px 0;margin-top:9px;z-index:3;border-top:1px solid #35474b;box-shadow:0 -5px 15px #0002}.combat-decision-heading{margin-bottom:8px}.combat-action-row{margin-top:9px}
 @media(max-height:800px){.combat-encounter p,.combat-phase-note .sheet-eyebrow,.combat-decision-heading>span{display:none}.combat-arena{padding-top:13px}.combat-encounter{margin-bottom:10px}.combat-timeline{margin-bottom:10px}.combat-phase-note{min-height:40px}.combat-tray-heading .portrait{width:21px;height:21px}.combat-dice-lane{min-height:87px;padding-block:0}.combat-d8{height:85px}.combat-tray-note{font-size:8px}.combat-ledger{padding-top:17px}.combat-total{padding-block:9px}.combat-total output{font-size:23px}.combat-toolbar{padding-block:9px}.combat-room-footer{padding-block:12px}}
 @media(max-width:1250px){.combat-workbench{grid-template-columns:minmax(0,1fr) 255px}.combat-arena{padding:19px}.combat-ledger{padding:22px 16px}.combat-dice-lane{grid-template-columns:118px minmax(0,1fr) 56px;padding-inline:12px}.dice-lane-label strong{font-size:10px}.combat-d8{flex-basis:56px;width:56px}.combat-encounter h3{font-size:25px}.combat-encounter dl{gap:14px}.combat-timeline li{padding:10px 7px;gap:5px}.combat-timeline b{font-size:9px}.combat-room-footer>div:last-child>span{max-width:185px}.combat-switches{gap:17px}.table-navigation .workspace-toggles>button{padding:9px 10px;gap:6px}.table-navigation .turn-preview{display:none}}
-@media(prefers-reduced-motion:reduce){.d8-tumble.rolling,.d8-tumble.rolling~.d8-result,.combat-live-status.running i{animation:none}.combat-switch>i:after{transition:none}}
+@media(prefers-reduced-motion:reduce){.d8-tumble.rolling~.d8-result,.combat-live-status.running i{animation:none}.combat-switch>i:after{transition:none}}
 
 /* The exchange gets its own stage, with a readable pause before and after impact. */
 .combat-room .cinematic-scene{--battle-light:#dfc991;min-height:132px;margin:0 0 10px;padding:20px 38px 12px;gap:30px;border-color:#68705a;background:radial-gradient(ellipse at 25% 100%,#59765e35,transparent 48%),radial-gradient(ellipse at 82% 100%,#874f352e,transparent 48%),linear-gradient(100deg,#182b2b,#101b25 50%,#302521);isolation:isolate}

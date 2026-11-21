@@ -41,7 +41,7 @@ import QuestActivity from './campaign/QuestReveal';
 import CampaignSummary from './campaign/CampaignSummary';
 import { UNDO_DEPTH, undoable, undoName } from './campaign/undo';
 import CharacterSheet, { CardRules, startingHero } from './campaign/CharacterSheet';
-import { AUTO_CONTINUE_MS, AUTO_WOUND_MS, bookkeepingStep, combatCandidates, COMBAT_STEP_MS, DICE_SETTLE_MS, rollSignature, useCombatPresentation } from './campaign/combat-flow';
+import { AUTO_CONTINUE_MS, AUTO_WOUND_MS, bookkeepingStep, combatCandidates, COMBAT_STEP_MS, DICE_SETTLE_MS, rollSignature, thrownDice, useCombatPresentation } from './campaign/combat-flow';
 import ChallengeDialog from './campaign/ChallengeDialog';
 import ChallengeInvite from './campaign/ChallengeInvite';
 import { invitedPlayers, inviteKey, jointChallenges, type Challenge } from './campaign/invitations';
@@ -60,7 +60,7 @@ export default function Campaign(){
  const[recoveredSave]=useState(()=>game.unreadableSave??recoverySave()),[saveUnavailable,setSaveUnavailable]=useState(!!game.storageUnavailable),[importBusy,setImportBusy]=useState(false);
  const[bots,setBots]=useState<string[]>(()=>loadBots(game.session.setup.roster)),[auto,setAuto]=useState(loadAuto),[difficulty,setDifficulty]=useState<Difficulty>('balanced'),[botReason,setBotReason]=useState('');
  const[training,setTraining]=useState<string[]>([]),[exportJSON,setExportJSON]=useState(''),[codexHero,setCodexHero]=useState(DEFAULT_SETUP.roster[0]),[mapFocus,setMapFocus]=useState(false),[detailOpen,setDetailOpen]=useState(false),[summaryHidden,setSummaryHidden]=useState(false),[undoStack,setUndoStack]=useState<{game:ReturnType<typeof loadCampaign>;command:Command}[]>([]);
- const[combatOpen,setCombatOpen]=useState(false),[combatResolve,setCombatResolve]=useState(true),[settledRoll,setSettledRoll]=useState('');
+ const[combatOpen,setCombatOpen]=useState(false),[combatResolve,setCombatResolve]=useState(true),[settledRoll,setSettledRoll]=useState(''),[throwInfo,setThrow]=useState<{at?:unknown;dice:number[];count:number}>({dice:[],count:0});
  const[autoContinue,setAutoContinue]=useState(()=>{try{return localStorage.getItem(AUTO_CONTINUE)!=='false';}catch{return true;}});
  useEffect(()=>{try{localStorage.setItem(AUTO_CONTINUE,String(autoContinue));}catch{/* The preference only lasts this session. */}},[autoContinue]);
  const[questSession,setQuestSession]=useState(0),[revealSetup,setRevealSetup]=useState(false),[questOpen,setQuestOpen]=useState(false),[workspaceOpen,setWorkspaceOpen]=useState(false);
@@ -135,6 +135,8 @@ export default function Campaign(){
  useEffect(()=>{const next=state.heroes.find(h=>faction(p,h.id)===state.faction&&controlled.includes(h.id))??state.heroes.find(h=>faction(p,h.id)===state.faction);if(next){setHeroId(next.id);setSelected(next.location);}},[state.faction]);
  useEffect(()=>{window.scrollTo(0,0);},[page]);
  const send=(c:Command,note?:unknown)=>{if(current.current.needsSetup)return false;try{const before=current.current;const next={state:apply(p,before.state,c),session:{...before.session,commands:[...before.session.commands,c]}};current.current=next;setGame(next);
+  // Which dice this command threw: only they tumble (combat-flow.ts > thrownDice).
+  if(next.state.phase==='combat'){const dice=thrownDice(contentFor(p,next.state),before.state,next.state,c);setThrow(t=>({at:next.state,dice,count:t.count+(dice.length?1:0)}));}
   // Only a human's choice that rolled and revealed nothing can be taken back; anything else closes the undo history.
   const human=decisionOwners(p,before.state,c).some(id=>!currentBots.current.includes(id));
   if(pace!=='off'){const shown=beats(contentFor(p,next.state),before.state,next.state,c,!human,typeof note==='string'?note:undefined);if(shown.length)setQueue(waiting=>[...waiting,...shown]);}
@@ -215,9 +217,10 @@ export default function Campaign(){
  const assessChallenge=async(c:Command)=>{advisor.current??=new PlannerClient();return (await advisor.current.plan(view(current.current.state,controlled),[c],difficulty))?.reason;};
  const passHumanResponse=()=>{if(!botResponsePending||diceRolling||presentation.busy)return;void planMove(afterHumanResponse,()=>true,true);};
  useEffect(()=>{if(!auto||!botReady||automationPaused||state.phase==='combat'||holding&&!early||contested)return;let cancelled=false;const t=setTimeout(()=>{void planMove(tableMoves(game.state,allLegal),()=>!cancelled,false,false,holding);},undoStack.length?Math.max(UNDO_GRACE_MS,botPause):botPause);return()=>{cancelled=true;clearTimeout(t);};},[auto,botReady,automationPaused,game.state,bots,difficulty,tempo,holding,early,contested,undoStack.length>0,orders]);
- const rollingKey=rollSignature(state),diceRolling=!!rollingKey&&rollingKey!==settledRoll;
+ // A throw is told from the one before by its dice and by its number: a reroll may land on the very numbers it began with.
+ const thrown=throwInfo.at===game.state?throwInfo.dice:undefined,signature=rollSignature(state),rollingKey=signature&&`${signature}#${throwInfo.count}`,diceRolling=!!rollingKey&&rollingKey!==settledRoll;
  // The dice land one after another (table-time.ts), so a roll of many dice takes longer to come to rest; a reroll tumbles only the dice rolled again.
- const tossed=(()=>{const dice=state.battle?.active?.dice.filter(d=>!d.removed&&d.value>0)??[],again=dice.filter(d=>d.rerolled);return again.length||dice.length;})();
+ const tossed=thrown?.length??(()=>{const dice=state.battle?.active?.dice.filter(d=>!d.removed&&d.value>0)??[],again=dice.filter(d=>d.rerolled);return again.length||dice.length;})();
  useEffect(()=>{if(!rollingKey){setSettledRoll('');return;}const t=setTimeout(()=>setSettledRoll(rollingKey),live?diceSettleMs(tossed)*tempo:DICE_SETTLE_MS);return()=>clearTimeout(t);},[rollingKey]);
  useEffect(()=>{setCombatOpen(state.phase==='combat');},[state.phase]);
  const automaticCombat=useMemo(()=>combatCandidates(p,state,allLegal,bots,{resolve:combatResolve,campaignAuto:auto,difficulty}),[game.state,allLegal,bots,combatResolve,auto,difficulty]);
@@ -299,7 +302,7 @@ export default function Campaign(){
  {page==='rules'&&<RulesGuide onSetup={()=>open('new')} onDesign={()=>setPage('design')}/>}
  </main>
  {toast&&<div className="toast" role="status"><Icon name="help"/>{toast}<button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast('')}><Icon name="x" size={14}/></button></div>}
- {!game.needsSetup&&<Suspense fallback={combatOpen?<p>Preparing combat…</p>:null}><CampaignCombat state={state} legal={state.battle?.stage==='over'?[...legal,...allLegal.filter(c=>c.type==='closeBattle'&&!legal.some(h=>h.type==='closeBattle'))]:legal} busy={diceRolling} presentation={presentation} send={sendCombat} botStep={botStep} botReady={botReady} auto={auto} toggleBots={toggleBots} open={combatOpen&&!staged} onClose={()=>setCombatOpen(false)} bots={bots} resolve={combatResolve} toggleResolve={()=>setCombatResolve(v=>!v)} botResponsePending={botResponsePending} onPassHumanWindow={passHumanResponse} automationPending={!!automaticCombat.length&&combatDelay!==undefined} autoContinue={autoContinue} toggleAutoContinue={()=>setAutoContinue(v=>!v)} autoStep={autoStep} takeBack={takenBack} live={live?tempo:0}/></Suspense>}
+ {!game.needsSetup&&<Suspense fallback={combatOpen?<p>Preparing combat…</p>:null}><CampaignCombat state={state} legal={state.battle?.stage==='over'?[...legal,...allLegal.filter(c=>c.type==='closeBattle'&&!legal.some(h=>h.type==='closeBattle'))]:legal} busy={diceRolling} thrown={thrown} presentation={presentation} send={sendCombat} botStep={botStep} botReady={botReady} auto={auto} toggleBots={toggleBots} open={combatOpen&&!staged} onClose={()=>setCombatOpen(false)} bots={bots} resolve={combatResolve} toggleResolve={()=>setCombatResolve(v=>!v)} botResponsePending={botResponsePending} onPassHumanWindow={passHumanResponse} automationPending={!!automaticCombat.length&&combatDelay!==undefined} autoContinue={autoContinue} toggleAutoContinue={()=>setAutoContinue(v=>!v)} autoStep={autoStep} takeBack={takenBack} live={live?tempo:0}/></Suspense>}
  {state.phase==='combat'&&!combatOpen&&!staged&&<button className="combat-docked" onClick={()=>setCombatOpen(true)}><Icon name="swords"/><span>Return to combat<small>Round {state.battle?.round} · {phaseLabel[state.battle?.stage??'combat']}</small></span><Icon name="arrow" size={14}/></button>}
  {page==='board'&&!game.needsSetup&&<Stage queue={queue} pace={pace} next={()=>{const head=queue[0];setQueue(waiting=>waiting.slice(1));if(head?.kind==='think')playPending();}} clear={()=>{setQueue([]);playPending();}}/>}
  {onBoard&&!deciding&&!panel&&!detailOpen&&<button className="combat-docked decision-docked" onClick={()=>{setPage('board');setAway('');}}><Icon name="map"/><span>Decide on the map<small>{onBoard.title} · {character(p,onBoard.hero).name.split(' ')[0]}</small></span><Icon name="arrow" size={14}/></button>}

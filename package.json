@@ -19,7 +19,8 @@
     "map:lying": "tsx scripts/prepare-lying-board.ts",
     "scans:fetch": "python3 scripts/fetch-scans.py",
     "scans:prepare": "tsx scripts/prepare-scan-assets.ts",
-    "scans:border": "tsx scripts/border-card-scans.ts"
+    "scans:border": "tsx scripts/border-card-scans.ts",
+    "dice:prepare": "python3 scripts/prepare-dice.py"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.2.0",

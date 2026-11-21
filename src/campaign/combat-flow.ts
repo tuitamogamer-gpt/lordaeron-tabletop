@@ -233,6 +233,23 @@ export function combatAutomation(p:ContentPack,state:GameView,legal:Command[],bo
  return candidates.length===1?candidates[0]:decide(p,state,candidates,options.difficulty)?.command;
 }
 
+/**
+ * The dice that a command threw: all of them on the roll of an attack, only the dice rolled again on a reroll. A die counts as
+ * thrown when the command names it for a reroll (the step's own, or a talent's such as Arcane Focus), when it is new, or when
+ * it shows another result than before. A die that was not rolled again lies as it lay. Until 21 Nov 2026 every die on the table
+ * tumbled with each throw, so a die that had not been touched appeared to be rolled again and to land on the same number.
+ */
+type Throw = { phase: string; battle?: { round: number; active?: { heroId: string; dice: { id: number; value: number; removed: boolean; rerolled: boolean }[] } } };
+export function thrownDice(p: ContentPack, before: Throw | undefined, after: Throw, command?: Command): number[] {
+ const b = after.battle, a = b?.active;
+ if (after.phase !== 'combat' || !a) return [];
+ const same = before?.battle?.round === b!.round && before.battle.active?.heroId === a.heroId, was = new Map((same ? before!.battle!.active!.dice : []).map(d => [d.id, d]));
+ const live = a.dice.filter(d => !d.removed && d.value > 0);
+ // The dice a reroll names are thrown even where one lands on the number it showed.
+ const ops = command?.type === 'ability' ? p.cards.find(c => c.id === command.card)?.abilities.find(v => v.id === command.ability)?.effects.map(e => e.op) ?? [] : [];
+ const named = command?.type === 'reroll' ? command.dice : ops.includes('reroll-all') ? live.map(d => d.id) : ops.includes('reroll-selected') ? command?.type === 'ability' ? command.args?.dice ?? [] : [] : [];
+ return live.filter(d => { const old = was.get(d.id); return named.includes(d.id) || !old || old.value !== d.value || old.rerolled !== d.rerolled; }).map(d => d.id);
+}
 /** A reroll that lands on the same value still has a new signature. Removal/Spot does not roll again. */
 export function rollSignature(state: GameView) {
  const b = state.battle, a = b?.active;

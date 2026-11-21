@@ -1,55 +1,52 @@
-/* A d8 is an octahedron. At rest it lies on one face, and the face that shows its result is level with the table: seen from a
-   player's chair it is an upright triangle over a darker one that points down, a diamond (dice-geometry.ts).
-   The eight planes stay in one 3D context. A filter or an opacity on the body would flatten it, so a die's state is told by
-   the colour of its faces and by what stands around it, never by a filter on the die itself. */
+/* A d8 is a picture of a real one, modelled and rendered in Blender (scripts/render-dice.py, scripts/prepare-dice.py): a
+   rounded octahedron of glossy plastic with white numbers, lying on one face as it lies on a table, with its own shadow.
+   Each colour has one sheet: the die at rest for every result and before the roll, and twelve steps of a turn in the air.
+   D8.tsx chooses the frame and says where in a frame the die lies (--d8-cx, --d8-cy, --d8-fill). */
 
-/* The die's size and the height of its middle in its box. The box differs by layout (combat.css); the die is 48 by 68 at full
-   size, a little wider where it has turned, and stands as large as leaves its box room for the line under it. */
-.combat-d8.physical-d8{--d8-scale:.9;--d8-top:35px;perspective:650px;perspective-origin:50% var(--d8-top)}
-.combat-room .combat-d8.physical-d8{--d8-scale:.8;--d8-top:28px}
-@media(min-width:1050px) and (max-height:850px){.combat-room .combat-d8.physical-d8{--d8-scale:.7;--d8-top:24px}}
-.physical-d8 .d8-tumble{top:var(--d8-top);scale:var(--d8-scale)}
+/* How tall the die itself stands and where its middle is in its box. The box differs by layout (combat.css). The frame is
+   larger than the die by the room its shadow takes. */
+.combat-d8.physical-d8{--d8-height:58px;--d8-top:35px;--d8-size:calc(var(--d8-height)/var(--d8-fill,.85));perspective:none}
+.combat-room .combat-d8.physical-d8{--d8-height:52px;--d8-top:29px}
+@media(min-width:1050px) and (max-height:850px){.combat-room .combat-d8.physical-d8{--d8-height:46px;--d8-top:25px}}
+.physical-d8 .d8-tumble{top:var(--d8-top)}
 /* A prepared die stands by the name of its card, which takes two lines: the die is a little smaller there and leaves them room. */
-.physical-d8.named .d8-tumble{top:calc(var(--d8-top) - 2px);scale:calc(var(--d8-scale)*.92)}
-.physical-d8 .d8-tumble,.physical-d8 .d8-body{transform-style:preserve-3d}
-.physical-d8 .d8-face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.physical-d8 .d8-face svg{overflow:visible}
-.physical-d8 .d8-face .d8-resin{fill:var(--facet);stroke:#05090ccc;stroke-width:.9;stroke-linejoin:round}
-/* A die that missed is dull. It is thrown in its own colour and loses it when it has come to rest, with its result. */
-.physical-d8.miss .d8-face .d8-resin,.physical-d8.removed .d8-face .d8-resin{fill:var(--facet-dull)}
-.physical-d8.miss .d8-tumble.rolling .d8-resin{animation:d8-dull calc(var(--die-toss,1050ms) + 100ms) both;animation-delay:var(--die-delay)}
-@keyframes d8-dull{0%,85%{fill:var(--facet)}}
-.physical-d8 .d8-face .d8-lustre{stroke:none}
-.physical-d8 .d8-face .d8-bevel{fill:none;stroke:#ffffff30;stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round}
-
-/* A real die has a number on every face. Only the one on the result face counts: it is inked, the others are engraved, and a
-   die that is only prepared has no result yet. */
-.physical-d8 .d8-face text{fill:#03080c;font:800 25px/1 var(--sans),Arial,Helvetica,sans-serif;text-anchor:middle;stroke:none;text-shadow:none;opacity:.34}
-.physical-d8 .d8-face .d8-six-mark{fill:none;stroke:#03080c;stroke-width:1.6;stroke-linecap:round;opacity:.34}
-.physical-d8:not(.ready) .d8-face.up text{fill:#fff;stroke:#04090d99;stroke-width:1.2;paint-order:stroke fill;opacity:1}
-.physical-d8:not(.ready) .d8-face.up .d8-six-mark{stroke:#fff;opacity:1}
-.physical-d8.miss .d8-face.up text{fill:#e9e4d6}.physical-d8.miss .d8-face.up .d8-six-mark{stroke:#e9e4d6}
-
-/* The shadow the die casts on the table, behind its lower half and a little to the right. */
-.physical-d8 .d8-ground{left:50%;right:auto;top:calc(var(--d8-top) + 2px);width:calc(52px*var(--d8-scale));height:calc(36px*var(--d8-scale));margin-left:calc(-21px*var(--d8-scale));border-radius:50%;background:#000c;filter:blur(4px);transform:none;opacity:1}
-.physical-d8.hit .d8-ground{background:#000c;opacity:1;filter:blur(4px)}
-/* A die that hit stands in a glow of its own colour; one that missed is dull (dice-geometry.ts) and has none. */
-.physical-d8.hit::before{content:'';position:absolute;z-index:0;left:50%;top:var(--d8-top);width:calc(96px*var(--d8-scale));height:calc(96px*var(--d8-scale));translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,var(--channel) 0,transparent 74%);opacity:.5;pointer-events:none}
+.physical-d8.named .d8-tumble{top:calc(var(--d8-top) - 3px);scale:.9}
+.physical-d8 .d8-sprite{position:absolute;left:calc(var(--d8-size)*var(--d8-cx,.5)*-1);top:calc(var(--d8-size)*var(--d8-cy,.5)*-1);width:var(--d8-size);height:var(--d8-size);background-repeat:no-repeat;pointer-events:none}
+.physical-d8.red .d8-sprite{background-image:url('/assets/dice/red.webp')}
+.physical-d8.blue .d8-sprite{background-image:url('/assets/dice/blue.webp')}
+.physical-d8.green .d8-sprite{background-image:url('/assets/dice/green.webp')}
+/* A die is a button, and a button that cannot be pressed is drawn pale and without colour (warcraft.css). A die cannot be pressed
+   most of the time (while the dice are in the air, in a bot's attack, once the rerolls are over) and is no less a die for it:
+   its colour says which die it is. (Until 21 Nov 2026 every die lost more than half of its colour whenever it could not be
+   selected.) A removed die keeps its own faintness (combat.css). */
+.campaign-app .combat-d8.physical-d8:disabled{opacity:1;filter:none}
+/* A die that missed is dull: it keeps a memory of its colour and loses its shine. One that was removed has no colour left. */
+.physical-d8.miss .d8-rest{filter:saturate(.4) brightness(.78)}
+.physical-d8.removed .d8-rest{filter:grayscale(1) brightness(.62)}
+/* A die that hit stands in a glow of its own colour; one that missed has none. */
+.physical-d8.hit::before{content:'';position:absolute;z-index:0;left:50%;top:var(--d8-top);width:calc(var(--d8-height)*1.7);height:calc(var(--d8-height)*1.7);translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,var(--channel) 0,transparent 72%);opacity:.42;pointer-events:none}
 
 /* Whether the die hit, under it. Its number is on the die. */
 .physical-d8 .d8-result{left:-7px;right:-7px;white-space:nowrap;font-weight:700;letter-spacing:0;color:#96a5a7}
 .physical-d8.hit .d8-result{color:var(--channel)}
 .physical-d8 .d8-result.d8-source{white-space:normal}
 
-.physical-d8 .d8-tumble.rolling{animation-name:physical-d8-toss;animation-duration:var(--die-toss,1050ms);animation-timing-function:cubic-bezier(.2,.65,.3,1);animation-fill-mode:both}
-@keyframes physical-d8-toss{
- 0%{transform:translate3d(-9px,-23px,30px) rotateX(-270deg) rotateY(190deg) rotateZ(-100deg)}
- 38%{transform:translate3d(5px,-30px,16px) rotateX(-135deg) rotateY(310deg) rotateZ(-36deg)}
- 70%{transform:translate3d(0,1px,0) rotateX(15deg) rotateY(358deg) rotateZ(8deg)}
- 85%{transform:translate3d(-1px,-4px,2px) rotateX(-6deg) rotateY(364deg) rotateZ(-3deg)}
- 100%{transform:translate3d(0,0,0) rotateX(0) rotateY(360deg) rotateZ(0)}
-}
+/* A throw. The die is in the air, turning, for four fifths of the toss, then lies with its result and settles. Only a die that
+   was thrown has this: one that was not rolled again lies as it lay. The twelve frames of the turn are the second row of the
+   sheet; the steps below are those twelve. */
+.physical-d8 .d8-tumble.rolling{animation:d8-hop var(--die-toss,1050ms) cubic-bezier(.3,.55,.4,1) var(--die-delay) both}
+@keyframes d8-hop{0%{transform:translateY(-5px) scale(1.05)}45%{transform:translateY(-10px) scale(1.09)}80%{transform:translateY(0) scale(1)}90%{transform:translateY(-3px) scale(1.015)}100%{transform:none}}
+/* Dice thrown together do not turn together: each begins its turn at another step (--d8-phase), and every other one turns the
+   other way (--d8-way). */
+.physical-d8 .d8-air{background-position:0 100%;animation-name:d8-turn,d8-in-air;animation-duration:460ms,var(--die-toss,1050ms);animation-timing-function:steps(12,jump-none),linear;animation-iteration-count:infinite,1;animation-delay:calc(460ms*var(--d8-phase,0)),var(--die-delay);animation-direction:var(--d8-way,normal),normal;animation-fill-mode:none,both}
+@keyframes d8-turn{from{background-position-x:0%}to{background-position-x:100%}}
+@keyframes d8-in-air{0%,79.9%{opacity:1}80%,100%{opacity:0}}
+.physical-d8 .d8-tumble.rolling .d8-rest{animation:d8-landed var(--die-toss,1050ms) linear var(--die-delay) both}
+@keyframes d8-landed{0%,79.9%{opacity:0}80%,100%{opacity:1}}
 /* The glow arrives with the result, when the die has come to rest. */
 .physical-d8.hit:has(.d8-tumble.rolling)::before{animation:d8-glow calc(var(--die-toss,1050ms) + 100ms) both;animation-delay:var(--die-delay)}
 @keyframes d8-glow{0%,85%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.physical-d8 .d8-tumble.rolling,.physical-d8 .d8-tumble.rolling~.d8-result,.physical-d8.hit:has(.d8-tumble.rolling)::before,.physical-d8.miss .d8-tumble.rolling .d8-resin{animation:none}}
+@media(prefers-reduced-motion:reduce){
+ .physical-d8 .d8-tumble.rolling,.physical-d8 .d8-tumble.rolling .d8-rest,.physical-d8 .d8-tumble.rolling~.d8-result,.physical-d8.hit:has(.d8-tumble.rolling)::before{animation:none}
+ .physical-d8 .d8-air{display:none}
+}

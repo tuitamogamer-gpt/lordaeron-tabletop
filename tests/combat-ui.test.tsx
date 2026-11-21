@@ -187,9 +187,9 @@ describe('combat room controls and dice', () => {
   const after = apply(p, s, command);
   expect(after.heroes[0].slots[1].card).toBeUndefined();
  });
- it('shows eight physical faces per D8, hit labels and removed dice', () => {
+ it('shows each D8 as the picture of its result, with hit labels and removed dice', () => {
   const r = render(<Combat {...props(battle())} />);
-  expect(r.container.querySelectorAll('.d8-face')).toHaveLength(24);
+  expect([...r.container.querySelectorAll('.d8-rest')].map(face => face.getAttribute('data-face'))).toEqual(['8', '2', '1']);
   expect(screen.getByRole('button', { name: 'blue D8 8, hit' })).toBeTruthy();
   expect((screen.getByRole('button', { name: 'green D8 1, removed' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByLabelText('Ranged: 1 rolled hits')).toBeTruthy();

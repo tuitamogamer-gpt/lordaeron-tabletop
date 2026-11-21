@@ -1,49 +1,46 @@
-import { useId, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import type { Die } from '../rules/model';
-import { faces, side, height, camera, spinOf, rollOf, facetColor } from './dice-geometry';
+import sheet from '../data/dice-sheet.json';
 
 /** A card name under a die: the first word on one line, the rest on the next, each cut with an ellipsis if it is too long. */
 const sourceLines = (name: string) => { const [first, ...rest] = name.split(' '); return <><i>{first}</i>{rest.length > 0 && <> <i>{rest.join(' ')}</i></>}</>; };
 
+/** A frame of a colour's sheet as a background position: its column and its row (scripts/prepare-dice.py lays the sheet out). */
+export const frameAt = (column: number, row: number) => `${+(column / (sheet.columns - 1) * 100).toFixed(4)}% ${row / (sheet.rows - 1) * 100}%`;
+/** The frame of a die at rest: the one with its result on top, or the die that has not been rolled. */
+export const restFrame = (value: number) => value >= 1 && value <= 8 ? value - 1 : sheet.ready;
+const SHEET_SIZE = `${sheet.columns * 100}% ${sheet.rows * 100}%`;
+
 /**
- * An eight-sided die as it lies on the table (dice-geometry.ts): the face with its result is an upright triangle, the face
- * under it a darker one that points down. A rolled die has one number that counts, in white on its result face; the numbers
- * of the other faces are the engraving of a real die, dark and faint. A die that is only prepared has no result, so all its
- * numbers are engraving. Under a rolled die stands whether it hit: its number is on the die. A die that missed is dull, one
- * that hit keeps its full colour and stands in a glow (dice.css).
+ * An eight-sided die, as a picture of a real one: the die is modelled and rendered in Blender (scripts/render-dice.py), once
+ * for each result as it lies on the table, once before it is rolled, and in twelve steps of a turn in the air. A die at rest
+ * shows the frame of its result, on which the number on top is the bright one. A die that is thrown shows the turning frames
+ * while it is in the air and its result when it lands (dice.css); a die that was not thrown lies still. Under a rolled die
+ * stands whether it hit. A die that missed is dull, one that hit keeps its full colour and stands in a glow.
+ *
+ * (Until 21 Nov 2026 the die was drawn from eight flat triangles turned in the browser. It was an octahedron, but it never
+ * looked like a die: no rounded edges, no gloss, no shadow of its own.)
  */
 export default function D8({ die, hit = false, selected = false, selectionOrder, disabled = true, animate = true, index = 0, delay, source, onSelect }: {
- die: Die; hit?: boolean; selected?: boolean; selectionOrder?: number; disabled?: boolean; animate?: boolean; index?: number; onSelect?: () => void;
+ die: Die; hit?: boolean; selected?: boolean; selectionOrder?: number; disabled?: boolean; index?: number; onSelect?: () => void;
+ /** Whether this die is in the throw that is now in the air: only then does it turn and land. */
+ animate?: boolean;
  /** When this die comes to rest after the first of its throw (ms): dice dropped on a table do not land together. */
  delay?: number;
  /** The card this die was taken for: named under the die until it is rolled, as each die on the table lies by its card. */
  source?: string;
 }) {
  const result = die.removed ? 'removed' : die.value ? hit ? 'hit' : 'miss' : 'ready';
- const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
- const face = faces.find(f => f.value === (die.value || [8, 5, 3][index % 3])) ?? faces[0];
  const label = `${die.color} D8 ${die.value || 'prepared'}, ${result}${die.rerolled ? ', rerolled' : ''}${die.spotted ? ', spotted' : ''}`;
- const spin = spinOf(index), roll = rollOf(index), named = !die.removed && !die.value && !!source;
- const style = { '--die-delay': `${delay ?? index % 7 * 20}ms` } as CSSProperties;
+ const named = !die.removed && !die.value && !!source, rolling = animate && die.value > 0;
+ // Where the die lies in its frame, for the stylesheet to place and size it by.
+ // and by the die's number where in its turn it begins and which way it turns, so that dice thrown together differ.
+ const style = { '--die-delay': `${delay ?? index % 7 * 20}ms`, '--d8-cx': sheet.centre[0], '--d8-cy': sheet.centre[1], '--d8-fill': sheet.body[1], '--d8-phase': -(die.id * 5 % sheet.spin) / sheet.spin, '--d8-way': die.id % 2 ? 'reverse' : 'normal' } as CSSProperties;
  return <button type="button" className={`combat-d8 physical-d8 ${die.color} ${result} ${named ? 'named' : ''} ${selected ? 'selected' : ''}`} style={style}
   aria-label={label} aria-description={`Die #${die.id}${source ? ` · from ${source}` : ''}${selected && selectionOrder ? ` · selection ${selectionOrder}` : ''}`} aria-pressed={selected} disabled={disabled || die.removed} onClick={onSelect} title={`${label} · #${die.id}${source ? ` · from ${source}` : ''}`}>
-  <span className="d8-ground" aria-hidden="true" />
-  <span key={`${die.value}:${die.rerolled}`} className={`d8-tumble ${animate && die.value ? 'rolling' : ''}`} aria-hidden="true">
-   <span className="d8-body" style={{ transform: `${camera(spin, roll)} ${face.facing}` }}>
-    {faces.map(f => <span key={f.value} className={`d8-face ${f.value === face.value ? 'up' : ''}`} data-face={f.value} style={{ width: side, height, transform: f.transform }}>
-     <svg viewBox={`0 0 ${side} ${height}`}>
-      <defs><linearGradient id={`${id}-facet-${f.value}`} x1=".2" y1="0" x2=".8" y2="1">
-       <stop offset="0" stopColor="#ffffff" stopOpacity=".3" /><stop offset=".5" stopColor="#ffffff" stopOpacity=".02" /><stop offset="1" stopColor="#000000" stopOpacity=".2" />
-      </linearGradient></defs>
-      {/* Both colours of the face: the stylesheet shows the dull one once a die that missed has come to rest (dice.css). */}
-      <path className="d8-resin" d={`M${side / 2},.4 L${side - .4},${height - .3} L.4,${height - .3} Z`} style={{ '--facet': facetColor(f.normal, face, spin, roll, die.color), '--facet-dull': facetColor(f.normal, face, spin, roll, die.color, true) } as CSSProperties} />
-      <path className="d8-lustre" d={`M${side / 2},1 L${side - 1},${height - .7} L1,${height - .7} Z`} style={{ fill: `url(#${id}-facet-${f.value})` }} />
-      <path className="d8-bevel" d={`M2.6,${height - 1.9} L${side / 2},2.9 L${side - 2.6},${height - 1.9}`} />
-      <text x={side / 2} y={height * .83}>{f.value}</text>
-      {f.value === 6 && <path className="d8-six-mark" d={`M${side / 2 - 4},${height * .9} h8`} />}
-     </svg>
-    </span>)}
-   </span>
+  <span key={`${die.value}:${die.rerolled}`} className={`d8-tumble ${rolling ? 'rolling' : ''}`} aria-hidden="true">
+   <span className="d8-sprite d8-rest" data-face={die.value || 'ready'} style={{ backgroundPosition: frameAt(restFrame(die.value), 0), backgroundSize: SHEET_SIZE }} />
+   {rolling && <span className="d8-sprite d8-air" style={{ backgroundSize: SHEET_SIZE }} />}
   </span>
   <span className={`d8-result ${named ? 'd8-source' : ''}`} aria-hidden="true">{die.removed ? 'Removed' : die.value ? hit ? 'HIT' : 'MISS' : source ? sourceLines(source) : 'D8'}</span>
   {(die.spotted || die.rerolled) && <span className="d8-mark" aria-hidden="true">{die.spotted ? '✦' : '↻'}</span>}
