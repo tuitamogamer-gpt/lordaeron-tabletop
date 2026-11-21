@@ -26,7 +26,7 @@ describe('the rail of the New campaign wizard', () => {
   expect(step('Overlord').textContent).toContain('The common enemy');
   expect((step('Overlord') as HTMLButtonElement).disabled).toBe(true);
   // The other table, without companions: the first step follows the choice at once, and so does what the next will ask.
-  fireEvent.click(screen.getByRole('button', { name: /^4 characters/ })); fireEvent.click(screen.getByRole('checkbox', { name: /^Play with AI companions/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^4 characters/ })); fireEvent.click(screen.getByRole('radio', { name: /^Every hero/ }));
   expect(step('Table').textContent).toContain('4 characters · one device');
   expect(step('Characters').textContent).toContain('2 characters per faction');
   next();
@@ -69,7 +69,7 @@ describe('the steps of the wizard', () => {
   fireEvent.change(screen.getByRole('combobox', { name: 'Your character' }), { target: { value: DEFAULT_SETUP.roster[4] } });
   expect(yours()).toEqual([name(DEFAULT_SETUP.roster[4])]);
   expect(container.querySelector<HTMLImageElement>('.setup-you-face')!.getAttribute('src')).toBe(`/assets/portraits/${DEFAULT_SETUP.roster[4]}.webp`);
-  fireEvent.click(screen.getByRole('button', { name: 'Back' })); fireEvent.click(screen.getByRole('checkbox', { name: /^Play with AI companions/ })); next();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' })); fireEvent.click(screen.getByRole('radio', { name: /^Every hero/ })); next();
   expect(yours()).toEqual([]);
   expect(screen.queryByRole('combobox', { name: 'Your character' })).toBeNull();
  });
@@ -102,7 +102,7 @@ describe('the steps of the wizard', () => {
 
  it('names the other rules and the player who holds every hero', () => {
   const { container } = render(<CampaignSetup onStart={() => {}} onCancel={() => {}}/>);
-  fireEvent.click(screen.getByRole('checkbox', { name: /^Play with AI companions/ })); fireEvent.click(screen.getByRole('radio', { name: /^Defeat the Overlord/ })); fireEvent.click(screen.getByRole('checkbox', { name: /^Deadly PvP/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /^Every hero/ })); fireEvent.click(screen.getByRole('radio', { name: /^Defeat the Overlord/ })); fireEvent.click(screen.getByRole('checkbox', { name: /^Deadly PvP/ }));
   next(); next(); next();
   expect(container.querySelector('.setup-summary-you')!.textContent).toContain('All 6 heroes');
   expect(container.querySelectorAll('.setup-summary-faces img.yours')).toHaveLength(0);

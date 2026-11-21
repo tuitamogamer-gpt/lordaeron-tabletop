@@ -31,9 +31,6 @@
 .setup-flow .table-size-options strong { font-size: 22px; }
 .setup-flow .table-size-options span { font-size: 13px; }
 .setup-flow .table-size-options small { font-size: 10px; }
-.setup-flow .setup-ai-option { gap: 10px; padding: 12px; border-radius: 5px; }
-.setup-flow .setup-ai-option input { flex-shrink: 0; }
-.setup-flow .setup-ai-option small { margin-top: 4px; font-size: 11px; line-height: 1.5; }
 .setup-flow .setup-rule-note { margin-top: 12px; gap: 10px; padding: 11px 13px; border-radius: 0 5px 5px 0; }
 .setup-flow .setup-rule-note p { font: 11px/1.6 var(--sans); }
 .setup-flow .setup-objective { margin-top: 0; padding: 15px; }

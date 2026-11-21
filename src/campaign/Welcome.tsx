@@ -18,7 +18,7 @@ export function Welcome({ onSetup, onRules, onSaves }: { onSetup: () => void; on
   <h2 id="welcome-title">Your adventure begins here.</h2>
   <p>Prepare the table, choose your characters and discover how your first turn works.</p>
   <ol className="welcome-steps" aria-label="Setting up a campaign">
-   <li><b>1</b><strong>Set the table</strong><span>Four or six characters. AI companions can play the heroes you leave to them.</span></li>
+   <li><b>1</b><strong>Set the table</strong><span>Four or six characters. Play one hero, a whole faction or all of them; the AI plays the rest.</span></li>
    <li><b>2</b><strong>Gather your party</strong><span>Two or three heroes for each faction, every one of a different class.</span></li>
    <li><b>3</b><strong>Choose the Overlord</strong><span>{named}: the first faction to defeat him wins.</span></li>
   </ol>

@@ -83,7 +83,7 @@ describe('class deck and equipment interface',()=>{
  it('defaults to six heroes and lets either added faction seat be the human-controlled hero',()=>{
   const start=vi.fn();render(<CampaignSetup onStart={start} onCancel={()=>{}}/>);
   expect(screen.getByRole('button',{name:/^6 characters/}).getAttribute('aria-pressed')).toBe('true');
-  expect(screen.getByText('You control one hero; AI controls the other 5. Turn this off to play all 6 heroes on this device.')).toBeTruthy();
+  expect(screen.getByText('You control one hero. AI plays your 2 companions and the opposing faction.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:/^Continue/}));
   const picker=screen.getByRole('combobox',{name:'Your character'});
   expect(within(picker).getAllByRole('option')).toHaveLength(6);
@@ -92,7 +92,7 @@ describe('class deck and equipment interface',()=>{
   fireEvent.click(screen.getByRole('tab',{name:'Starting quests'}));
   expect(screen.getByRole('region',{name:'Starting quests and creature placement'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:/Begin campaign/}));
-  expect(start).toHaveBeenCalledWith(expect.objectContaining({roster:DEFAULT_SETUP.roster,variants:{...DEFAULT_SETUP.variants,overlordOnly:false}}),DEFAULT_SETUP.roster[5],true);
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({roster:DEFAULT_SETUP.roster,variants:{...DEFAULT_SETUP.variants,overlordOnly:false}}),DEFAULT_SETUP.roster[5],DEFAULT_SETUP.roster.slice(0,5));
  });
  it.each(['v4','v6'])('preserves the %s save and presents a fresh setup under the new rules',version=>{
   const key=`lordaeron-base-save-${version}`;

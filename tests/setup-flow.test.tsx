@@ -45,7 +45,7 @@ describe('compact campaign setup', () => {
   expect(seed.getAttribute('aria-invalid')).toBe('false');
   expect(launch.disabled).toBe(false);
   fireEvent.click(launch);
-  expect(start).toHaveBeenCalledWith(expect.objectContaining({ seed: 42, roster: DEFAULT_SETUP.roster }), DEFAULT_SETUP.roster[0], true);
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({ seed: 42, roster: DEFAULT_SETUP.roster }), DEFAULT_SETUP.roster[0], DEFAULT_SETUP.roster.slice(1));
  });
 
  it('preserves a drafted hero when revisiting the same table size', () => {
