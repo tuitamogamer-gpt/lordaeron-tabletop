@@ -53,3 +53,42 @@
  .party-plan-actions{width:100%}
  .party-plan-actions>button{flex:1}
 }
+
+/* ---------- Objective and tactics (21. 11. 2026.) ----------
+   Under each ally: which objective it goes for, how ready it is to take a fight, how freely it spends energy in one. The
+   section is closed while everything is the ally's own choice, with what holds said on its heading, and open once anything
+   is agreed. */
+/* The section is one of the ally's rows, and a row of a grid is as wide as its longest unbroken line unless told otherwise:
+   its heading is one line that is cut with an ellipsis, so the row must not grow to hold it. */
+.party-plan-allies>li{grid-template-columns:minmax(0,1fr)}
+.party-plan-more{min-width:0;border-top:1px solid #5d533866;padding-top:6px}
+.party-plan-more>summary{display:flex;align-items:center;gap:7px;min-height:26px;cursor:pointer;list-style:none;font:12px/1.3 var(--sans);color:#bdb298}
+.party-plan-more>summary::-webkit-details-marker{display:none}
+.party-plan-more>summary::after{content:'';flex:none;width:7px;height:7px;margin-left:auto;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform 140ms}
+.party-plan-more[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.party-plan-more>summary>svg{flex:none;color:#d9b867}
+.party-plan-more>summary>b{flex:none;font-weight:600;color:#e8dab3}
+.party-plan-more>summary>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.party-plan-more.custom>summary>span{color:#f0dca8}
+.party-plan-more>summary:hover>b,.party-plan-more>summary:focus-visible>b{color:#fff0c4}
+.party-plan-note{margin:6px 0 0;font:11.5px/1.45 var(--sans);color:#a99c80}
+.party-plan-targets{display:grid;gap:4px;margin-top:6px}
+.campaign-app .party-plan-target{display:grid;gap:1px;padding:6px 9px 7px 30px;position:relative;border:1px solid #5d533899;border-radius:6px;background:#1b1d16;text-align:left;color:inherit;cursor:pointer}
+.campaign-app .party-plan-target::before{content:'';position:absolute;left:9px;top:9px;width:12px;height:12px;border:1.5px solid #8b7a52;border-radius:50%}
+.campaign-app .party-plan-target.chosen{border-color:#e7c67b;background:linear-gradient(120deg,#3b311c,#262a1e)}
+.campaign-app .party-plan-target.chosen::before{border-color:#e7c67b;background:radial-gradient(#e7c67b 0 42%,#0000 46%)}
+.campaign-app .party-plan-target:hover,.campaign-app .party-plan-target:focus-visible{border-color:#c9a35f}
+.party-plan-target>strong{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;font:600 12.5px/1.3 var(--sans);color:#f0e2bd}
+.party-plan-target>strong>em{font:600 10.5px/1.3 var(--sans);font-style:normal;letter-spacing:.2px;padding:0 6px;border-radius:8px;border:1px solid #7f8f6a88;color:#c5d3ae}
+.party-plan-target>strong>em.moderate{border-color:#b39a5a88;color:#e2cd92}
+.party-plan-target>strong>em.high{border-color:#b3705a99;color:#eeb09a}
+.party-plan-target>small{font:11.5px/1.4 var(--sans);color:#b3a88e;overflow-wrap:anywhere}
+.party-plan-target.prepare>strong{color:#cfd8c0}
+.party-plan-tactics{display:grid;gap:5px;margin-top:8px}
+.party-plan-tactics>div{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));align-items:center;gap:4px}
+.party-plan-tactics>div>span{font:600 10.5px/1.3 var(--sans);letter-spacing:.8px;text-transform:uppercase;color:#a99c80}
+.campaign-app .party-plan-tactics>div>button{min-height:28px;padding:3px 6px;border:1px solid #5d533899;border-radius:6px;background:#1b1d16;color:#cfc5ab;font:600 11.5px/1.2 var(--sans);cursor:pointer}
+.campaign-app .party-plan-tactics>div>button[aria-checked=true]{border-color:#e7c67b;background:#3a301c;color:#f6e4b3}
+.campaign-app .party-plan-tactics>div>button:hover,.campaign-app .party-plan-tactics>div>button:focus-visible{border-color:#c9a35f}
+.party-plan-tactics>.party-plan-note{margin-top:1px}
+@media(prefers-reduced-motion:reduce){.party-plan-more>summary::after{transition:none}}

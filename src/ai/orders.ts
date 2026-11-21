@@ -19,22 +19,51 @@ import type { GameView } from '../rules/view.js';
  *   first so that the player sees where, and waits there: it does not begin that fight without him.
  *
  * A bot without an order (the other faction's, a table with no player on that side) plans as before.
+ *
+ * From 21. 11. 2026 the party can agree more than who goes with whom:
+ *
+ * - `target`: what the bot goes for. A bot going its own way or leading can be told which of the faction's objectives it
+ *   takes (`id@region`, see targetKey), or to take none this turn and rest, train and shop instead (PREPARE). It walks to a
+ *   named objective though it would have chosen another; whether it starts the fight there is still its own judgement, by
+ *   its stance. An objective that is gone (the quest was completed) is no longer named, and the bot chooses again.
+ * - `stance`: how ready the bot is to take a fight: careful, steady or bold. It is the planner's own weight of a lost fight
+ *   and of lost health, for this bot alone: a careful bot rests sooner and declines fights a bold one takes.
+ * - `energy`: how freely the bot pays for powers in a fight: it saves its energy, spends it as it judges, or spends freely.
  */
 export type OrderMode = 'alone' | 'follow' | 'lead';
-export interface PartyOrder { mode: OrderMode; /** The player's characters of the bot's faction: whom it follows, or who comes along. */ partners: string[] }
+export type Stance = 'careful' | 'steady' | 'bold';
+export type EnergyUse = 'save' | 'normal' | 'spend';
+/** What the party agreed for one bot beyond its mode. Nothing named means the bot's own choice, a steady stance, energy as it judges. */
+export interface Tactics { target?: string; stance?: Stance; energy?: EnergyUse }
+export interface PartyOrder extends Tactics { mode: OrderMode; /** The player's characters of the bot's faction: whom it follows, or who comes along. */ partners: string[] }
 export type Orders = Record<string, PartyOrder>;
-export const ORDER_MODES: OrderMode[] = ['alone', 'follow', 'lead'];
+export const ORDER_MODES: OrderMode[] = ['alone', 'follow', 'lead'], STANCES: Stance[] = ['careful', 'steady', 'bold'], ENERGY_USES: EnergyUse[] = ['save', 'normal', 'spend'];
+/** The target that names no objective: this turn the bot takes no fight, and rests, trains and shops. */
+export const PREPARE = 'prepare';
+/** An objective as an order names it: what it is and where. */
+export const targetKey = (o: { id: string; region: string }) => `${o.id}@${o.region}`;
+/** The planner's weight of a lost fight and of lost health under a stance (the same weights as the table's AI difficulty). */
+export const stanceRisk = (order?: Tactics) => order?.stance === 'careful' ? 1.5 : order?.stance === 'bold' ? .65 : 1;
+/** What a point of energy is worth to a bot in a fight, against what it is worth to one that spends as it judges. */
+export const energyWorth = (order?: Tactics) => order?.energy === 'save' ? 2.5 : order?.energy === 'spend' ? .35 : 1;
+/** Whether a bot was told to take no fight this turn. A bot that comes with the player's character fights where he fights. */
+export const preparing = (order?: PartyOrder) => !!order && order.target === PREPARE && order.mode !== 'follow';
 
 /** A bot under `follow` or `lead` is spoken for this turn: no other bot counts on it for a plan of its own. */
 export const committed = (orders: Orders, id: string) => !!orders[id] && orders[id].mode !== 'alone';
 
-/** The orders of every bot that has a player's character on its side; `chosen` holds what the party agreed, `alone` otherwise. */
-export function partyOrders(p: ContentPack, heroes: Pick<Hero, 'id'>[], bots: string[], chosen: Partial<Record<string, OrderMode>>): Orders {
+/**
+ * The orders of every bot that has a player's character on its side; `chosen` holds what the party agreed, `alone` otherwise,
+ * and `tactics` what else it agreed for each bot.
+ */
+export function partyOrders(p: ContentPack, heroes: Pick<Hero, 'id'>[], bots: string[], chosen: Partial<Record<string, OrderMode>>, tactics: Partial<Record<string, Tactics>> = {}): Orders {
  const out: Orders = {};
  for (const h of heroes) {
   if (!bots.includes(h.id)) continue;
   const partners = heroes.filter(a => !bots.includes(a.id) && faction(p, a.id) === faction(p, h.id)).map(a => a.id);
-  if (partners.length) out[h.id] = { mode: chosen[h.id] ?? 'alone', partners };
+  if (!partners.length) continue;
+  const t = tactics[h.id] ?? {};
+  out[h.id] = { mode: chosen[h.id] ?? 'alone', partners, ...(t.target ? { target: t.target } : {}), ...(t.stance && t.stance !== 'steady' ? { stance: t.stance } : {}), ...(t.energy && t.energy !== 'normal' ? { energy: t.energy } : {}) };
  }
  return out;
 }

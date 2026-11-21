@@ -8,7 +8,7 @@ import type { Boxes, ContentPack, DiceFilter, Die, Effect, Enemy, Faction, Hero,
 import type { GameView } from '../rules/view.js';
 import { abilityScore, chance, dieHazard, projectedBoxes } from './tactics.js';
 import { factionView, publicState } from './public-state.js';
-import { committed, leaderOf, type Orders } from './orders.js';
+import { committed, leaderOf, PREPARE, preparing, stanceRisk, targetKey, type Orders } from './orders.js';
 
 export interface Objective {
  id: string; region: string; label: string; enemies: Enemy[]; boss?: string;
@@ -23,7 +23,11 @@ export interface Plan { objective: Objective; party: string[]; score: number; tr
  /** The player's character this plan follows ("come with me"), or the ones it expects to come along ("I go with you"). */
  following?: string; leading?: string[];
  /** The bot was told to go its own way (or to lead) and found nothing it can win so: it joins the player's character instead of standing still. */
- joined?: boolean; }
+ joined?: boolean;
+ /** The party named this objective (ai/orders.ts > target): the bot goes for it though it would have chosen another. */
+ pinned?: boolean;
+ /** The objective was named for this ally, whose plan counts on the bot: it comes along, so that the fight is taken as the party was told. */
+ called?: string; }
 /** The least a plan must be worth for a character to walk toward it. Below it nothing is undertaken: the fight is too likely lost. */
 export const WORTH_WALKING = -.5;
 /** What staying beside the player's character is worth to a bot told to come with him: more than a rest, less than a good fight. */
@@ -285,6 +289,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   return distances.get(key)!;
  };
  const targets = (side: Faction) => { if (!goals.has(side)) goals.set(side, objectives(p, s, side)); return goals.get(side)!; };
+ /** How heavily a character weighs a lost fight and lost health: the table's weight, by the stance the party agreed for it. */
+ const riskOf = (id: string) => risk * stanceRisk(orders[id]);
  const forecast = (o: Objective, party: Hero[]): Forecast => {
   const key = JSON.stringify([o.id, o.region, party.map(h => [h.id, h.health, h.energy, h.curse, h.stun, h.slots, h.talents])]);
   if (forecasts.has(key)) return forecasts.get(key)!;
@@ -352,7 +358,7 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   const levelUp = party.some(h => h.level < 5 && h.xp + r.xp / party.length >= p.xp[h.level]) ? 3 : 0;
   return (5 + xp * 2.8 + r.gold * .45 + r.items.length * 3 + (r.special?.length ?? 0) * 3 + levelUp) * fraction * (peak(party) ? PEAK_QUESTS : 1);
  };
- const value = (o: Objective, party: Hero[], f = forecast(o, party)) => {
+ const value = (o: Objective, party: Hero[], f = forecast(o, party), risk = riskOf(party[0].id)) => {
   // The forecast of an Overlord fight has been wrong by half in both directions (a party given 9% won at its first attempt). A whole
   // faction at its peak therefore counts on at least PEAK_FLOOR, and a lost attempt costs it time, not standing.
   const final = lastStand(o, party), win = final ? Math.max(f.win, PEAK_FLOOR / Math.max(1, risk)) : f.win;
@@ -360,6 +366,9 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
  };
  const assignments = new Map<Faction, WarPost[]>();
  /** The War the side goes for: the two characters who reach its regions soonest, and what holding them is worth. */
+ /** What a bot's own agreement holds it to: the objective named for it while that stands on the board, or no fight at all
+  *  (ai/orders.ts > PREPARE). No other bot counts on it for anything else. */
+ const bound = (a: Hero) => { const o = orders[a.id]; return o?.target && o.mode !== 'follow' && (o.target === PREPARE || targets(faction(p, a.id)).some(t => targetKey(t) === o.target)) ? o.target : undefined; };
  const posts = (side: Faction): WarPost[] => {
   if (assignments.has(side)) return assignments.get(side)!;
   const team = s.heroes.filter(a => faction(p, a.id) === side && a.health > 0), result: WarPost[] = [];
@@ -370,7 +379,7 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
    const value = (5 + xp * 2.8 + r.gold * each * team.length * .45 + levelUp) * (peak(team) ? PEAK_QUESTS : 1) - 1.6;
    let chosen: WarPost | undefined;
    for (const a of team) for (const b of team) {
-    if (a.id === b.id || committed(orders, a.id) || committed(orders, b.id)) continue;
+    if (a.id === b.id || committed(orders, a.id) || committed(orders, b.id) || bound(a) || bound(b)) continue;
     // A character these bots do not steer holds a region only if he already stands in it.
     if (independent.includes(a.id) && a.location !== war.regions[0] || independent.includes(b.id) && b.location !== war.regions[1]) continue;
     const ta = Math.ceil(distance(a.location, war.regions[0], side) / 2), tb = Math.ceil(distance(b.location, war.regions[1], side) / 2);
@@ -414,23 +423,36 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   const side = faction(p, h.id), allies = s.heroes.filter(a => faction(p, a.id) === side && a.id !== h.id && a.health > 0);
   const order = orders[h.id], partner = (id: string) => !!order?.partners.includes(id);
   if (order?.mode === 'follow') { const kept = escort(h); plans.set(key, kept); return kept; }
+  // Told to rest and resupply: no objective this turn.
+  if (preparing(order)) { plans.set(key, undefined); return undefined; }
+  // The objective the party named for this bot, while it is still on the board.
+  const pin = order?.target ? targets(side).find(o => targetKey(o) === order.target) : undefined;
   // "I go with you": the player's characters come along, so the bot plans for them as for its own, and never without one of them.
   const leading = order?.mode === 'lead' && allies.some(a => partner(a.id));
   // Whom a plan may count on. A bot going its own way counts on no player's character, and no bot counts on one that is spoken for.
   const friends = leading ? allies.filter(a => partner(a.id)) : allies.filter(a => !committed(orders, a.id) && !(order && independent.includes(a.id)));
   // Going its own way, a bot leaves alone what stands where a player's character is: that fight is his.
   const taken = order && !leading ? new Set(allies.filter(a => independent.includes(a.id)).map(a => a.location)) : undefined;
+  // An ally's named objective that counts on this bot: it comes along, so that the fight is taken by the party the council named.
+  if (!pin && !leading) for (const a of allies) {
+   if (!bound(a) || bound(a) === PREPARE || !friends.includes(a)) continue;
+   const theirs = plan(a);
+   if (theirs?.pinned && theirs.party.includes(h.id)) { const called = { ...theirs, travelActions: Math.ceil(distance(h.location, theirs.objective.region, side) / 2), called: a.id }; plans.set(key, called); return called; }
+  }
   let best: Plan | undefined;
   const eligible=targets(side).filter(o=>{
    if (o.boss && !o.reward && h.level < 3) return false;
    if (taken?.has(o.region) && o.region !== h.location) return false;
    return o.enemies[0]?.color !== 'blue' || o.region === h.location || s.enemies.some(e => e.region === o.region && e.faction === side);
   }).sort((a,b)=>distance(h.location,a.region,side)-distance(h.location,b.region,side));
-  for (const o of candidateObjectives(eligible, s.overlord.id)) {
+  // A named objective is the only one considered: with whom it is taken is still worked out below.
+  for (const o of pin ? [pin] : candidateObjectives(eligible, s.overlord.id)) {
    const d = distance(h.location, o.region, side);
    for (let mask = leading ? 1 : 0; mask < 1 << friends.length; mask++) {
     const party = [h, ...friends.filter((_, i) => mask & (1 << i))];
     if (o.clue && party.length > 1) continue;
+    // An ally with an agreement of its own fights for what was named for it, and one told to rest fights for nothing.
+    if (party.some(a => a.id !== h.id && bound(a) && bound(a) !== targetKey(o))) continue;
     if (!leading && party.some(a => a.id !== h.id && independent.includes(a.id) && a.location !== o.region)) continue;
     const travels = party.map(a => Math.ceil(distance(a.location, o.region, side) / 2));
     if (travels.some((t,i) => t > 6 || (!s.variants?.overlordOnly && t+1>party[i].actions+2*Math.floor((30-s.turn)/2)))) continue;
@@ -440,6 +462,9 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
     if (!best || score > best.score) best = { objective: o, party: party.map(h => h.id), score, travelActions: Math.ceil(d / 2), forecast: f, ...(leading ? { leading: party.slice(1).map(a => a.id) } : {}) };
    }
   }
+  // What the party named is what the bot does, however it rates it. Where no party can reach it in time, the bot chooses for itself.
+  if (pin && best) { best = { ...best, pinned: true }; plans.set(key, best); return best; }
+  if (pin) { const free = createStrategy(pack, s, risk, independent, { ...orders, [h.id]: { ...order!, target: undefined } }).plan(h); plans.set(key, free); return free; }
   // Nothing worth leading the party to: the bot stays with the player's character instead of waiting where it stands.
   if (leading) { if (!(best && best.score > WORTH_WALKING)) { const kept = escort(h); if (kept) best = { ...kept, joined: true }; } plans.set(key, best); return best; }
   // A War asks for no fight: two characters standing in its two regions when the enemy's turn ends win its reward for every

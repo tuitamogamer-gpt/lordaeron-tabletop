@@ -7,8 +7,8 @@ import { bagSize, equipped } from '../rules/inventory.js';
 import { apply } from '../rules/game.js';
 import { abilityCommands } from '../rules/legal.js';
 import { publicState } from './public-state.js';
-import { createStrategy, nefarianSteps, WORTH_WALKING, type Objective } from './strategy.js';
-import { partnerNames, type Orders } from './orders.js';
+import { createStrategy, nefarianSteps, WORTH_WALKING, type Objective, type Plan } from './strategy.js';
+import { energyWorth, partnerNames, preparing, stanceRisk, targetKey, type Orders } from './orders.js';
 import { abilityScore, healthValue, tacticalScore } from './tactics.js';
 export type Difficulty = 'cautious' | 'balanced' | 'aggressive';
 /** An objective in the words of the table: a quest by its name, a creature or a boss as it is called. */
@@ -52,6 +52,13 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  const risk = difficulty === 'cautious' ? 1.5 : difficulty === 'aggressive' ? .65 : 1;
  const orders = options.orders ?? {}, first = (id: string) => p.characters.find(c => c.id === id)?.name.split(' ')[0] ?? id;
  const strategy = createStrategy(p,s,risk,options.independent,orders), training = new Map<string,number>();
+ // What the party agreed for each bot beyond its mode (ai/orders.ts): how heavily it weighs a lost fight and lost health, and
+ // what a point of energy is worth to it in a fight.
+ const riskOf=(id?:string)=>risk*stanceRisk(id?orders[id]:undefined);
+ const worth=Object.fromEntries(Object.entries(orders).map(([id,order])=>[id,energyWorth(order)]));
+ /** The allies an agreed fight still waits for: those of the named plan's party who cannot join it yet, being on their way or
+  *  having arrived with no action left (a Challenge costs each of the party an action). */
+ const awaited=(plan:Plan|undefined,who:string)=>plan?.pinned?plan.party.filter(id=>id!==who&&s.heroes.some(v=>v.id===id&&v.health>0&&(v.location!==plan.objective.region||v.actions<1))):[];
  let equipment=equipmentCaches.get(p);if(!equipment){equipment=new Map();equipmentCaches.set(p,equipment);}
  const bestEquipment = (h:Hero) => {
   const key=JSON.stringify([h.id,h.level,h.learned,h.bag,h.slots,h.energy,h.talents,h.auctionItems,h.pets]);
@@ -76,7 +83,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  // One Fate event from the Bulwark, Nefarian can begin the closing battles at any moment; heroes fight them as they stand.
  const steps=nefarianSteps(p,s),readiness=steps!==undefined&&steps<=2?2.5:1;
  const recovery=(h:Hero,next:Hero)=>{
-  const cap=capacity(p,h),health=(healthValue(next)-healthValue(h))*risk;
+  const cap=capacity(p,h),health=(healthValue(next)-healthValue(h))*riskOf(h.id);
   const energy=(next.energy-h.energy)*(h.energy<Math.max(2,cap.energy*.3)?1.5:.65);
   return (health+energy+(h.curse-next.curse)*2.5)*readiness;
  };
@@ -112,6 +119,8 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     if(next.health===h!.health&&next.energy===h!.energy&&next.curse===h!.curse){score=IDLE;reason='Nothing to recover.';break;}
     score=recovery(h!,next)-1.3-(command.food?.length?.15:0);
     const plan=strategy.plan(h!);
+    // Told to rest and resupply, a rest that recovers anything is what was agreed.
+    if(preparing(orders[h!.id]))score+=2.5;
     // Close to the Overlord, a worn member of a faction at its peak rests before anything else.
     if(plan&&plan.objective.boss===s.overlord.id&&worn(h!)&&strategy.lastStand(plan.objective,plan.party.map(id=>s.heroes.find(v=>v.id===id)!))&&strategy.distance(h!.location,plan.objective.region,f)<=2)score+=7;
     if(plan&&!plan.objective.clue&&!plan.objective.war&&!plan.objective.escort&&plan.objective.region===h!.location&&h!.actions>1){
@@ -119,22 +128,22 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      const ready=strategy.forecast(plan.objective,party);
      score+=Math.max(0,ready.win-plan.forecast.win)*8;
     }
-    {const gained=[[next.health-h!.health,'health'],[next.energy-h!.energy,'energy']].filter(([n])=>Number(n)>0).map(([n,what])=>`${n} ${what}`).join(' and ');reason=`Recovering ${gained||'nothing'}${plan?plan.objective.war?` while holding a region for ${plan.objective.label}`:plan.objective.escort?` beside ${plan.objective.label}`:` before ${named(plan.objective)}`:''}.`;}break;
+    {const gained=[[next.health-h!.health,'health'],[next.energy-h!.energy,'energy']].filter(([n])=>Number(n)>0).map(([n,what])=>`${n} ${what}`).join(' and ');reason=`Recovering ${gained||'nothing'}${preparing(orders[h!.id])?', as agreed: no fight this turn':plan?plan.objective.war?` while holding a region for ${plan.objective.label}`:plan.objective.escort?` beside ${plan.objective.label}`:` before ${named(plan.objective)}`:''}.`;}break;
    }
    case 'travel': {
     if (!command.path.length) {
      // Passing is the honest way to do nothing: it says what the character waits for. It is worth what a rest that recovered
      // nothing used to be worth, so that a fight likely lost or a purchase not worth its gold is still declined for it.
-     const waiting=strategy.plan(h!);score=PASS;
-     reason=!waiting?'Nothing within reach is worth a fight: waiting for the next turn.':waiting.following?`Staying beside ${first(waiting.following)}: nothing to fight here until ${first(waiting.following)} moves on.`:waiting.leading?.length?`Waiting for ${waiting.leading.map(first).join(' and ')} to come along to ${named(waiting.objective)}.`:waiting.objective.war?`Holding this region for ${waiting.objective.label}.`:`Not strong enough yet for ${named(waiting.objective)}: waiting for the party or the next turn.`;
+     const waiting=strategy.plan(h!),late=awaited(waiting,h!.id);score=PASS;
+     reason=preparing(orders[h!.id])?'As agreed, no fight this turn: nothing more to recover, learn or buy here.':waiting&&late.length&&h!.location===waiting.objective.region?`Waiting for ${late.map(first).join(' and ')}: the fight for ${named(waiting.objective)} was agreed together.`:!waiting?'Nothing within reach is worth a fight: waiting for the next turn.':waiting.following?`Staying beside ${first(waiting.following)}: nothing to fight here until ${first(waiting.following)} moves on.`:waiting.leading?.length?`Waiting for ${waiting.leading.map(first).join(' and ')} to come along to ${named(waiting.objective)}.`:waiting.objective.war?`Holding this region for ${waiting.objective.label}.`:`Not strong enough yet for ${named(waiting.objective)}: waiting for the party or the next turn.`;
      break;
     }
     const at = command.path.at(-1)!;
     const plan=strategy.plan(h!);score=-50;
     if(plan){
      const before=strategy.distance(h!.location,plan.objective.region,f),after=strategy.distance(at,plan.objective.region,f);
-     if(after<before&&plan.score>WORTH_WALKING){
-      score=2+Math.min(3,plan.score*.7)+Math.min(2,before-after)*1.2+(after===0?1.5:0);
+     if(after<before&&(plan.score>WORTH_WALKING||plan.pinned)){
+      score=2+Math.min(3,Math.max(0,plan.score)*.7)+Math.min(2,before-after)*1.2+(after===0?1.5:0);
       if(after===0&&h!.actions>1&&plan.forecast.win>.75)score+=2;
      }
      {const more=Math.ceil(after/2),allies=plan.party.length-1;const company=allies?`, to fight there with ${allies===1?'an ally':`${allies} allies`}`:'';reason=more?`Heading for ${named(plan.objective)} in ${p.regions.find(r=>r.id===plan.objective.region)?.name??plan.objective.region}${company}; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`This move reaches ${named(plan.objective)}${company}.`;}
@@ -143,16 +152,19 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      if(plan.following){const more=Math.ceil(after/2),why=plan.joined?' (nothing to win alone yet)':'',fight=plan.objective.escort?'':`: ${named(plan.objective)} is fought at ${first(plan.following)}’s side`;reason=more?`Following ${first(plan.following)} to ${place(plan.objective.region)}${why}${fight}; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`Joining ${first(plan.following)} in ${place(plan.objective.region)}${why}${fight}.`;}
      if(plan.leading?.length){const more=Math.ceil(after/2),who=plan.leading.map(first).join(' and ');reason=more?`Leading the way to ${named(plan.objective)} in ${place(plan.objective.region)}, for ${who} to come along; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`Leading the way: this move reaches ${named(plan.objective)}, and waits there for ${who}.`;}
      // While the player still has actions, a leader sets off at once, and a follower moves once his partner has, or at once when there is something to fight where the partner stands.
-     if(after<before&&plan.score>WORTH_WALKING&&order){const partner=s.heroes.find(v=>v.id===plan.following);early=order.mode==='lead'&&!!plan.leading?.length||!!plan.following&&!!partner&&(partner.actions<2||!plan.objective.escort);}
+     if(after<before&&(plan.score>WORTH_WALKING||plan.pinned)&&order){const partner=s.heroes.find(v=>v.id===plan.following);early=order.mode==='lead'&&!!plan.leading?.length||!!plan.following&&!!partner&&(partner.actions<2||!plan.objective.escort);}
+     if(plan.pinned&&!plan.leading?.length)reason=`As agreed: ${reason[0].toLowerCase()}${reason.slice(1)}`;
      if(plan.objective.war){const more=Math.ceil(after/2);reason=`Going to hold ${place(plan.objective.region)} for ${plan.objective.label}${more?` (${more} more Travel ${more===1?'action':'actions'})`:''}: with ${p.characters.find(c=>c.id===plan.objective.war!.partner)?.name.split(' ')[0]} in ${place(plan.objective.war.other)} when the enemy’s turn ends, the whole faction is rewarded.`;}
     }
-    if(s.enemies.some(e=>e.region===at&&e.color==='blue'))score-=4*risk;
+    if(s.enemies.some(e=>e.region===at&&e.color==='blue'))score-=4*riskOf(h!.id);
     if(command.power){const power=card(p,command.power);score-=power.actionPower==='teleport'?command.path.length*.55:power.travelPower?.unequip?1:0;}
     // Retreat to a friendly town only when its recovery is worth the detour.
     const cap=capacity(p,h!),towns=p.regions.filter(r=>r.town===f||r.town==='both');
     const townBefore=Math.min(...towns.map(r=>strategy.distance(h!.location,r.id,f))),townAfter=Math.min(...towns.map(r=>strategy.distance(at,r.id,f)));
     if(h!.health<cap.health*.35&&townAfter<townBefore)score=Math.max(score,4+(townAfter===0?3:0));
     // With the gold in hand and something in the Merchant's row worth having, a friendly town is worth the walk.
+    // Told to rest and resupply: the nearest friendly town is where that is done.
+    if(preparing(orders[h!.id])&&townAfter<townBefore){const trip=5+(townAfter===0?2:0);if(trip>score){score=trip;reason=`As agreed, no fight this turn: going to town to rest, train and shop${townAfter?` (${Math.ceil(townAfter/2)} more Travel ${Math.ceil(townAfter/2)===1?'action':'actions'})`:''}.`;}}
     const want=shopping(h!);
     if(want.value>SHOP_WORTH&&townAfter<townBefore){const trip=Math.min(8.5,2.5+want.value*.55)+(townAfter===0?1:0);if(trip>score){score=trip;reason=`Going to town for ${want.name}: it improves this character’s equipment, and the gold is there.`;}}
     break;
@@ -168,18 +180,24 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     const order=orders[h!.id],beside=party.some(a=>a.id!==h!.id&&order?.partners.includes(a.id)),forced=s.enemies.some(e=>e.region===at&&e.color==='blue');
     // A bot that joined the player because it can win nothing alone fights at his side like one told to come with him.
     const together=!!order&&(order.mode!=='alone'||!!strategy.plan(h!)?.following);
+    if(preparing(order)&&!forced){score=HOLD;reason=`As agreed, ${first(h!.id)} takes no fight this turn: resting, training and shopping instead.`;break;}
     if(order&&!forced&&command.target!=='pvp'){
      if(!together&&beside){score=HOLD;reason=`Going its own way this turn: ${first(h!.id)} does not ask ${partnerNames(p,s,order)} along.`;break;}
      if(order.mode!=='alone'&&!beside){score=HOLD;reason=order.mode==='follow'?`Waiting for ${partnerNames(p,s,order)}: this turn ${first(h!.id)} fights only at ${partnerNames(p,s,order)}’s side.`:`Waiting for ${partnerNames(p,s,order)} to arrive: this fight was agreed together.`;break;}
     }
+    // A fight the party named is taken by the party the council named: a bot that got there first waits for the allies who cannot join yet.
+    const mine=strategy.plan(h!),isNamed=!!mine?.pinned&&targetKey(mine.objective)===targetKey(objective),late=isNamed?awaited(mine,h!.id).filter(id=>!party.some(a=>a.id===id)):[];
+    if(late.length&&!forced&&command.target!=='pvp'){score=HOLD;reason=`Waiting for ${late.map(first).join(' and ')}: this fight was agreed together.`;break;}
     const forecast=strategy.forecast(objective,party);
-    score=strategy.value(objective,party,forecast);
+    score=strategy.value(objective,party,forecast,riskOf(h!.id));
+    // The fight the party named: the bot takes it on a little sooner than one it only happened upon.
+    const agreed=order?.mode!=='follow'&&(order?.target===targetKey(objective)||isNamed);if(agreed)score+=2;
     // A faction at its peak fights the Overlord rested: it waits until every member has most of his health and energy.
     if(strategy.lastStand(objective,party)&&party.some(worn)){score=-6;reason='Resting first: the party is not at full strength for the Overlord.';break;}
     if(objective.enemies[0]?.color==='blue')score+=5;
     // A leader calls the fight as soon as the party stands together.
     early=order?.mode==='lead'&&beside&&score>0;
-    reason=`Fighting ${objective.quest?'for ':''}${named(objective)} ${party.length>1?`with ${party.length} characters`:'alone'}: about ${forecast.rounds} ${forecast.rounds===1?'round':'rounds'} and ${forecast.wounds.toFixed(1)} wounds expected; ${forecast.win>.8?'low':forecast.win>.5?'moderate':'high'} risk.`;break;
+    reason=`${agreed?'As agreed, fighting':'Fighting'} ${objective.quest?'for ':''}${named(objective)} ${party.length>1?`with ${party.length} characters`:'alone'}: about ${forecast.rounds} ${forecast.rounds===1?'round':'rounds'} and ${forecast.wounds.toFixed(1)} wounds expected; ${forecast.win>.8?'low':forecast.win>.5?'moderate':'high'} risk.`;break;
    }
    case 'ability': {
     const a = card(p, command.card).abilities.find(a => a.id === command.ability)!;
@@ -203,7 +221,9 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     const next=apply(p,publicState(s),command).heroes.find(v=>v.id===h!.id)!;
     // A visit to town that buys, sells, learns and recovers nothing is no action: the character passes instead.
     if(!op&&next.health===h!.health&&next.energy===h!.energy&&next.curse===h!.curse){score=IDLE;reason='Nothing to do in town.';break;}
-    score+=recovery(h!,next);reason = "The best mix of recovery, purchases and training this Town action allows."; break;
+    score+=recovery(h!,next);reason = "The best mix of recovery, purchases and training this Town action allows.";
+    if(preparing(orders[h!.id])){score+=1.5;reason='As agreed, no fight this turn: the best mix of recovery, purchases and training this Town action allows.';}
+    break;
    }
    case 'reward': score=itemGain(h!,command.card,command.discard);reason="Assigning the reward by its improvement to each hero’s complete equipment.";break;
    case 'talent': score = itemValue(p, command.card,h!); reason = "Choosing a talent that supports learned powers and equipment."; break;
@@ -272,7 +292,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    case 'loot':score=cardValue(p,command.card,h!)+(usableItem(p,h!,card(p,command.card))?2:0)-(command.discard?cardValue(p,command.discard,h!):0);reason='Taking useful loot without discarding a stronger item.';break;
    default: score = 0;
   }
-  const tactical=tacticalScore(p,s,command,risk);if(tactical){score=tactical.score;reason=tactical.reason;}
+  const tactical=tacticalScore(p,s,command,riskOf(h?.id),worth);if(tactical){score=tactical.score;reason=tactical.reason;}
   return { command, score, reason, index, early };
  }).filter(v=>!options.early||v.early);
  if(s.battle&&s.battle.stage!=='over'){
@@ -288,7 +308,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      const next=apply(p,publicState(s),v.command);
      if(next.battle?.stage!=='pool'||next.respawns.length)continue;
      const follow=abilityCommands(p,next).filter((c):c is Extract<Command,{type:'ability'}>=>c.type==='ability').slice(0,24);
-     const gain=Math.max(0,...follow.map(c=>abilityScore(p,next,c)));
+     const gain=Math.max(0,...follow.map(c=>abilityScore(p,next,c,worth)));
      const combo=(v.score+gain)*.85-.05;
      if(combo>v.score){v.score=combo;v.reason+=' Preparing a useful follow-up power.';}
     }catch{/* The supplied legal list remains the sole source of actual commands. */}

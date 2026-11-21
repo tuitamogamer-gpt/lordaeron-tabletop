@@ -53,13 +53,13 @@ const stage = () => screen.queryByRole('status', { name: 'What just happened at 
 
 describe('the plan that is kept', () => {
  it('is empty at first, is remembered, and is not asked for in tests unless they ask', () => {
-  expect(loadPartyPlan()).toEqual({ modes: {}, ask: false });
-  savePartyPlan({ modes: { [MAGE]: 'lead', [SHAMAN]: 'follow' }, ask: true });
-  expect(loadPartyPlan()).toEqual({ modes: { [MAGE]: 'lead', [SHAMAN]: 'follow' }, ask: true });
+  expect(loadPartyPlan()).toEqual({ modes: {}, ask: false, tactics: {}, targets: {} });
+  savePartyPlan({ modes: { [MAGE]: 'lead', [SHAMAN]: 'follow' }, ask: true, tactics: {}, targets: {} });
+  expect(loadPartyPlan()).toEqual({ modes: { [MAGE]: 'lead', [SHAMAN]: 'follow' }, ask: true, tactics: {}, targets: {} });
   // A value from another version is dropped, not obeyed.
   localStorage.setItem('lordaeron-party-plan-v1', JSON.stringify({ modes: { [MAGE]: 'charge', [SHAMAN]: 'alone' }, ask: 'yes' }));
-  expect(loadPartyPlan()).toEqual({ modes: { [SHAMAN]: 'alone' }, ask: false });
-  localStorage.setItem('lordaeron-party-plan-v1', '{broken'); expect(loadPartyPlan()).toEqual({ modes: {}, ask: false });
+  expect(loadPartyPlan()).toEqual({ modes: { [SHAMAN]: 'alone' }, ask: false, tactics: {}, targets: {} });
+  localStorage.setItem('lordaeron-party-plan-v1', '{broken'); expect(loadPartyPlan()).toEqual({ modes: {}, ask: false, tactics: {}, targets: {} });
  });
  it('has a name for each of the three agreements', () => {
   expect(Object.keys(ORDER_WORDS)).toEqual(['alone', 'follow', 'lead']);
@@ -136,7 +136,7 @@ describe('before the player’s turn', () => {
   await open(); await wait(300);
   fireEvent.click(within(within(council()!).getByRole('radiogroup', { name: /Plan for Sofeea/ })).getByRole('radio', { name: /Lead, I follow/ }));
   await wait(100);
-  expect(JSON.parse(localStorage.getItem('lordaeron-party-plan-v1')!)).toEqual({ modes: { [MAGE]: 'lead' }, ask: true });
+  expect(JSON.parse(localStorage.getItem('lordaeron-party-plan-v1')!)).toEqual({ modes: { [MAGE]: 'lead' }, ask: true, tactics: {}, targets: {} });
   fireEvent.click(within(council()!).getByRole('button', { name: /Play the turn/ }));
   expect(council()).toBeNull();
   // A leader sets off while the player still has his actions: the planner is asked for the moves the plan calls for.

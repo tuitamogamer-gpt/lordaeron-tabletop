@@ -16,8 +16,10 @@ export function healthValue(h: Hero): number {
  // The final health points preserve a participant, their actions and their equipment.
  return h.health > 0 ? h.health + 3 * Math.log(1 + h.health) + 9 : -14;
 }
-function resources(p: ContentPack, h: Hero) {
- return healthValue(h) + Math.min(h.energy, capacity(p, h).energy + 3) * .55
+/** What energy is worth to each character, against the usual: a bot told to save its energy counts a point of it for more (ai/orders.ts). */
+export type EnergyWorth = Record<string, number>;
+function resources(p: ContentPack, h: Hero, worth = 1) {
+ return healthValue(h) + Math.min(h.energy, capacity(p, h).energy + 3) * .55 * worth
   - h.curse * 1.8 - h.stun * 1.5 + sum(Object.values(h.pets)) * .8
   + sum(equipped(p, h).map(id => cardValue(p, id, h))) * .24;
 }
@@ -64,11 +66,11 @@ export function projectedBoxes(p: ContentPack, s: State, side: Faction): Boxes {
 }
 
 /** A common utility for before/after previews: useful damage, survival and resources. */
-export function combatValue(p: ContentPack, s: State, side: Faction): number {
+export function combatValue(p: ContentPack, s: State, side: Faction, worth: EnergyWorth = {}): number {
  const b = s.battle;
  if (!b) return 0;
  const ids = b.participants, team = s.heroes.filter(h => ids.includes(h.id) && faction(p, h.id) === side);
- let value = sum(team.map(h => resources(p, h) - (b.defeated.includes(h.id) ? 25 : 0)));
+ let value = sum(team.map(h => resources(p, h, worth[h.id]) - (b.defeated.includes(h.id) ? 25 : 0)));
  if (b.winner) return value + (b.winner === side ? 100 : b.winner === 'draw' ? -25 : -100);
  const box = projectedBoxes(p, s, side);
  if (b.kind === 'pve') {
@@ -109,8 +111,8 @@ function randomEffect(e: import('../rules/model.js').Effect): boolean {
 }
 const SAMPLE_SEEDS = [0x912bc41, 0xa31790d3, 0x7fac1035, 0x5e973ba1, 0x39a27f61, 0xe45298b7];
 
-export function abilityScore(p: ContentPack, state: State, command: Extract<Command, { type: 'ability' }>): number {
- const side = faction(p, command.hero), before = combatValue(p, state, side);
+export function abilityScore(p: ContentPack, state: State, command: Extract<Command, { type: 'ability' }>, worth: EnergyWorth = {}): number {
+ const side = faction(p, command.hero), before = combatValue(p, state, side, worth);
  const ability = card(p, command.card).abilities.find(a => a.id === command.ability)!;
  const stochastic = state.battle?.stage !== 'pool' && ability.effects.some(randomEffect);
  let total = 0;
@@ -119,28 +121,28 @@ export function abilityScore(p: ContentPack, state: State, command: Extract<Comm
    const next = apply(p, { ...state, rng: seed }, command);
    if (!state.battle) {
     const h = state.heroes.find(h => h.id === command.hero)!, n = next.heroes.find(v => v.id === h.id)!;
-    total += resources(p, n) - resources(p, h);
-   } else total += combatValue(p, next, side) - before;
+    total += resources(p, n, worth[h.id]) - resources(p, h, worth[h.id]);
+   } else total += combatValue(p, next, side, worth) - before;
   } catch { return -Infinity; }
  }
  return total / (stochastic ? SAMPLE_SEEDS.length : 1) - .08;
 }
 
-export function tacticalScore(p: ContentPack, view: GameView, command: Command, risk: number): ScoredMove | undefined {
+export function tacticalScore(p: ContentPack, view: GameView, command: Command, risk: number, worth: EnergyWorth = {}): ScoredMove | undefined {
  if (!view.battle && command.type !== 'ability') return;
  const s = publicState(view), b = s.battle, a = b?.active;
  switch (command.type) {
-  case 'ability': return { score: abilityScore(p, s, command), reason: `Using ${card(p, command.card).name} for its benefit with the current dice, targets and energy.` };
+  case 'ability': return { score: abilityScore(p, s, command, worth), reason: `Using ${card(p, command.card).name} for its benefit with the current dice, targets and energy.` };
   case 'reroll': {
    if (!a) return;
-   const side = faction(p, a.heroId), before = combatValue(p, s, side);
+   const side = faction(p, a.heroId), before = combatValue(p, s, side, worth);
    // Enumerate all eight faces for a single die; never consult the game's PRNG.
    const die = a.dice.find(d => d.id === command.dice[0])!;
    let expected = 0;
    for (let value = 1; value <= 8; value++) {
     const n = structuredClone(s), na = n.battle!.active!, nd = na.dice.find(d => d.id === die.id)!;
     nd.value = value; nd.rerolled = true; na.reroll = Math.max(0, na.reroll - 1);
-    expected += combatValue(p, n, side) / 8;
+    expected += combatValue(p, n, side, worth) / 8;
    }
    return { score: expected - before, reason: `Rerolling ${die.color} ${die.value}: comparing all eight outcomes, including creature penalties.` };
   }
@@ -153,7 +155,7 @@ export function tacticalScore(p: ContentPack, view: GameView, command: Command, 
   case 'penalty': {
    const side = faction(p, a!.heroId), n = structuredClone(s);
    for (const d of n.battle!.active!.dice) if (command.dice.includes(d.id)) d.removed = true;
-   return { score: combatValue(p, n, side), reason: 'Removing the least useful dice for this opponent and current defense.' };
+   return { score: combatValue(p, n, side, worth), reason: 'Removing the least useful dice for this opponent and current defense.' };
   }
   case 'monster': return { score: -(command.unequip ?? []).reduce((n, id) => n + cardValue(p, id, s.heroes.find(h => h.id === a?.heroId)), 0), reason: 'Keeping the strongest powers when the creature forces unequipping.' };
   case 'armor': {
@@ -169,7 +171,7 @@ export function tacticalScore(p: ContentPack, view: GameView, command: Command, 
   case 'advance': {
    if (!command.targets) return { score: 0, reason: 'Continuing after all useful tactical choices have been considered.' };
    const next = apply(p, s, command);
-   return { score: combatValue(p, next, b!.first), reason: 'Resolving targets to remove the most dangerous surviving creatures.' };
+   return { score: combatValue(p, next, b!.first, worth), reason: 'Resolving targets to remove the most dangerous surviving creatures.' };
   }
   default: return;
  }
