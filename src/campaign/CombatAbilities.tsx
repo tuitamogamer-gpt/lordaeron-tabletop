@@ -7,6 +7,7 @@ import { abilityEnergyCost, availableCards, condition, previewAbilityDice } from
 import type { AbilityArgs, Command, Effect } from '../rules/model';
 import type { GameView } from '../rules/view';
 import { effectText } from './rules-text';
+import { trayChoice, trayLimit, trayRerolls } from './tray-reroll';
 import RulesText from './RulesText';
 export type AbilityCommand=Extract<Command,{type:'ability'}>;
 
@@ -50,16 +51,18 @@ export default function CombatAbilities({commands,state,dice,send,busy,owner=fal
   const args=command.args??{};
   return [args.target&&`Target: ${nameFor(args.target)}`,args.secondaryTarget&&`Also heal ${nameFor(args.secondaryTarget)}`,args.targets&&`Targets: ${args.targets.map(nameFor).join(', ')}`,args.dice&&`Dice: ${diceText(args.dice)}`,args.removeDice&&`Remove: ${diceText(args.removeDice)}`,args.color&&`${args.color} result`,args.colors&&`Add ${args.colors.join(' / ')} dice`,args.health!==undefined&&`Restore ${args.health} health`,args.slot!==undefined&&`Equip in slot ${args.slot+1}`,args.discard&&`Discard ${nameFor(args.discard)}`].filter(Boolean).join(' · ');
  };
+ // A talent that rerolls chosen dice is played from the tray selection, like the reroll itself (tray-reroll.ts).
+ const tray=trayRerolls(p,choices).find(r=>r.card===chosen.card&&r.ability===chosen.ability),trayPick=tray?trayChoice(tray,dice):undefined;
  const draftArgs={...chosen.args,...override&&chosen.args?.dice!==undefined?{dice}:{},...remove&&chosen.args?.removeDice!==undefined?{removeDice:dice}:{}};
  const requested=(override&&chosen.args?.dice!==undefined)||(remove&&chosen.args?.removeDice!==undefined);
  const listedChoice=choices.find(command=>command.hero===chosen.hero&&command.card===chosen.card&&command.ability===chosen.ability&&sameArgs(command.args??{},draftArgs,containsPreset(a.effects)));
  const validation=requested&&!listedChoice?previewAbilityDice(p,state,chosen,{...override&&chosen.args?.dice!==undefined?{dice}:{},...remove&&chosen.args?.removeDice!==undefined?{removeDice:dice}:{}}):undefined;
- const legalChoice=listedChoice??validation?.command;
+ const legalChoice=tray?trayPick:listedChoice??validation?.command;
  const cost=costFor(legalChoice??chosen),remaining=h.energy-cost;
- const invalidDice=requested&&!legalChoice;
+ const invalidDice=!tray&&requested&&!legalChoice;
  const expectedCounts=[...new Set(variants.flatMap(command=>override?command.args?.dice?[command.args.dice.length]:[]:command.args?.removeDice?[command.args.removeDice.length]:[]))].sort((x,y)=>x-y);
  const conditionalFree=!!a.freeIf&&condition(p,state,h,c.id,a.freeIf);
- const effectDescription=a.effects.map(effectText).join(' · ');
+ const effectDescription=tray?`Roll ${trayLimit(tray)} of your choice again. This is apart from your rerolls: a die may be rolled again by both.`:a.effects.map(effectText).join(' · ');
  const targetDescription=configuration(legalChoice??chosen);
  const used=state.battle?.current[h.id]?.cards??[];
  const bonuses=availableCards(p,h).flatMap(id=>{
@@ -71,7 +74,7 @@ export default function CombatAbilities({commands,state,dice,send,busy,owner=fal
  const payment=chosen.args?.free?`Free cast · ${cost?`${cost} energy repeat cost`:'no energy cost'}`:conditionalFree?`Condition met · ${cost?`${cost} energy repeat cost`:'no energy cost'}`:'';
  const strengthCost=(id:string)=>{const options=choices.filter(command=>command.ability===id),low=Math.min(...options.map(costFor)),high=Math.max(...options.map(costFor));return low===high?`${low}`:`${low}–${high}`;};
  const chip=(key:string,label:string,checked:boolean,choose:()=>void,title?:string)=><button type="button" key={key} role="radio" aria-checked={checked} className="combat-power-chip" disabled={busy} title={title} onClick={choose}>{label}</button>;
- const hasOptions=strengthOptions.length>1||paymentOptions.length>1||distinct.length>1;
+ const hasOptions=!tray&&(strengthOptions.length>1||paymentOptions.length>1||distinct.length>1);
  const usable=!busy&&!!legalChoice&&remaining>=0;
  return <section className={`combat-power ${hasOptions?'with-options':''}`} aria-label={`${c.name} power`}>
   <CardThumbnail card={c} className="combat-power-thumbnail" footer="Preview full rules" />
@@ -89,8 +92,9 @@ export default function CombatAbilities({commands,state,dice,send,busy,owner=fal
     ?<div role="radiogroup" aria-label={`Ability choice ${c.name}`}><span>Choice</span>{distinct.map(command=>chip(keyFor(command),configuration(command)||'Default',keyFor(command)===keyFor(chosen),()=>select(command)))}</div>
     :<label><span>Choice</span><select aria-label={`Ability choice ${c.name}`} disabled={busy} value={keyFor(chosen)} onChange={event=>select(distinct.find(command=>keyFor(command)===event.target.value)!)}>{distinct.map(command=><option key={keyFor(command)} value={keyFor(command)}>{configuration(command)}</option>)}</select></label>)}
   </div>}
-  {!hasOptions&&targetDescription&&<p className="combat-power-target">{targetDescription}</p>}
-  {(chosen.args?.dice||chosen.args?.removeDice)&&<div className="combat-power-dice">
+  {tray&&<p className="combat-power-target combat-power-tray" role="status">{trayPick?`${dice.length} selected: ${dice.map(id=>{const die=state.battle?.active?.dice.find(value=>value.id===id);return die?`${die.color} ${die.value}`:'';}).join(', ')}. Use rolls ${dice.length===1?'it':'them'} again.`:dice.length?`${tray.name} takes ${trayLimit(tray)}. Change the selection in the tray.`:`Select ${trayLimit(tray)} in the tray, then press Use.`}</p>}
+  {!tray&&!hasOptions&&targetDescription&&<p className="combat-power-target">{targetDescription}</p>}
+  {!tray&&(chosen.args?.dice||chosen.args?.removeDice)&&<div className="combat-power-dice">
    {chosen.args?.dice&&<label><input type="checkbox" disabled={busy} checked={override} onChange={event=>setOverride(event.target.checked)}/>Use selected tray dice ({dice.length})</label>}
    {chosen.args?.removeDice&&<label><input type="checkbox" disabled={busy} checked={remove} onChange={event=>setRemove(event.target.checked)}/>Remove selected tray dice ({dice.length})</label>}
    {requested&&<small>{dice.length?`Selected: ${diceText(dice)}`:'Select dice in the tray above.'}</small>}

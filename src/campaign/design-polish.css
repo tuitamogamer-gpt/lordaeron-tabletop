@@ -126,3 +126,9 @@
  .rules-flow .rules-grid>article>ul{margin:0 0 12px}
  .rules-flow .rules-grid>article>small{display:block;margin-bottom:6px}
 }
+
+/* A talent's own reroll (Arcane Focus, Nature's Grasp, Opportunity) stands beside the step's "Reroll selected" and takes the same
+   selection. A line under its name says what sets it apart: it does not spend one of the rerolls. */
+.campaign-app .player-driven-combat .combat-action-row>.combat-extra-reroll{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:7px;row-gap:1px;padding-block:5px}
+.campaign-app .player-driven-combat .combat-action-row>.combat-extra-reroll>small{flex-basis:100%;margin:0;font:500 10.5px/1.25 var(--sans);letter-spacing:.2px;text-transform:none;color:inherit;opacity:.82}
+.campaign-app .combat-power>.combat-power-tray{color:#d9cba3}

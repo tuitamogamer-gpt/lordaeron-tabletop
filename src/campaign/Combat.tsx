@@ -10,6 +10,7 @@ import type { GameView } from '../rules/view';
 import CombatArea from './CombatArea';
 import EnemyInfo from './CombatEnemyInfo';
 import { type AbilityCommand } from './CombatAbilities';
+import { trayChoice, trayLimit, trayRerolls } from './tray-reroll';
 import CombatCharacterSheet, { type TakeBack } from './CombatCharacterSheet';
 import CombatLoadout from './CombatLoadout';
 import { combatPool } from './combat-pool';
@@ -149,6 +150,10 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const rerollable = (d: Die) => legal.some(c => c.type === 'reroll' && c.dice.includes(d.id));
  const selectable = (d: Die) => !d.removed && (usable('penalty') || rerollable(d) || skills.some(c => c.args?.dice !== undefined || c.args?.removeDice !== undefined));
  const canReroll = selectedDice.length > 0 && selectedDice.length <= (a?.reroll ?? 0) && selectedDice.every(rerollable);
+ // Talents that roll chosen dice again by themselves (Arcane Focus, Nature's Grasp, Opportunity) are played as the reroll is:
+ // the dice are selected in the tray and a button beside "Reroll selected" rolls them (tray-reroll.ts).
+ const extraRerolls = trayRerolls(p, skills), extraNote = extraRerolls.map(r => `${r.name} rolls ${trayLimit(r)} again, apart from your rerolls.`).join(' ');
+ const rerollHelp = selectedIds.length > (a?.reroll ?? 0) && !extraRerolls.some(r => trayChoice(r, selectedIds)) ? `Choose at most ${a?.reroll ?? 0} dice. Deselect ${selectedIds.length - (a?.reroll ?? 0)} to reroll.` : selectedIds.length ? `${selectedIds.length} selected · up to ${Math.max(0, a?.reroll ?? 0)} rerolls available` : '';
  const penaltyCount = a ? Math.min(a.dice.filter(d => !d.removed).length, (state.heroes.find(h => h.id === a.heroId)?.stun ?? 0) * 2 + (state.heroes.find(h => h.id === a.heroId)?.curse ?? 0)) : 0;
  const step = combatStep(b.stage, b.afterWounds), actingBot = !!a && bots.includes(a.heroId);
  const stateText = busy ? 'Rolling D8s…' : presentation?.busy ? 'Battle in motion…' : autoStep ? 'Continuing automatically…' : botResponsePending?'Your reaction before the bot continues':b.stage === 'over' ? automationPending ? 'Result ready · closes by itself' : 'Result ready' : automationPending ? 'AI is playing…' : legal.length ? 'Your decision · waiting for you' : 'Waiting for another character';
@@ -161,6 +166,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const onlyStep=choices.length===1&&!roll&&!usable('reroll')&&!usable('penalty');
  // The misses that can still be rolled again. With none left, keeping the results is the way on.
  const misses=a&&usable('reroll')?a.dice.filter(d=>!hit(d)&&rerollable(d)):[],keepOnly=usable('reroll')&&!misses.length,respawnChoices=choices.filter(c=>c.type==='respawn').length;
+ const rerollLine=rerollHelp||(keepOnly&&!extraRerolls.length?'No miss is left to roll again: keep the results.':keepOnly?'No miss is left for your rerolls.':'Click a die to select it, or use Select misses.');
  // Where the scene is hidden (a low screen, a phone) the line above the buttons says what the exchange came to.
  const spoken=presentation?.cue&&!lightCue(presentation.cue)&&['impact','recovery'].includes(presentation.phase)?presentation.cue.detail:'';
  // Choosing an attacker starts that character's Dice Pool step: say what he brings to it before the choice is made.
@@ -232,12 +238,14 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
       {rollCommand&&!poolShown&&<button type="button" className="quiet-button combat-pool-toggle" disabled={locked} onClick={()=>setPoolOpen(true)}>Roll fewer dice</button>}
       {botResponsePending&&<button className="gold-button" disabled={locked||!onPassHumanWindow} onClick={onPassHumanWindow}>Pass · continue bot turn</button>}
       {usable('reroll') && <><button className="gold-button" disabled={!canReroll || locked} onClick={() => { send({ type: 'reroll', dice: selectedIds }); setSelected([]); }}><Icon name="reset" />Reroll selected ({selectedIds.length})</button><button className="quiet-button" disabled={locked || !misses.length} title={misses.length ? undefined : 'No miss is left that can be rolled again'} onClick={() => setSelected(misses.slice(0, Math.max(0, a!.reroll)).map(d => d.id))}>Select misses</button></>}
+      {extraRerolls.map(r => { const choice = trayChoice(r, selectedIds); return <button key={`${r.card}:${r.ability}`} className="gold-button combat-extra-reroll" disabled={!choice || locked} title={choice ? `${r.name}: these dice are rolled again, and may still be rerolled` : `Select ${trayLimit(r)} in the tray`} onClick={() => { if (choice) { send(choice); setSelected([]); } }}><Icon name="reset" />{r.name} · reroll selected ({selectedIds.length})<small>does not spend a reroll</small></button>; })}
       {usable('penalty') && <button className="gold-button" disabled={selectedDice.length !== penaltyCount || locked} onClick={() => send({ type: 'penalty', dice: selectedIds })}>Remove {selectedIds.length} / {penaltyCount} dice & roll</button>}
       {!!selectedIds.length && <button className="quiet-button" disabled={locked} onClick={() => setSelected([])}>Clear selection</button>}
       {choices.map(c => <button key={JSON.stringify([state.turn, b.round, b.stage, c])} className={c.type === 'attacker' ? 'gold-button combat-attacker-choice' : c.type === 'closeBattle' || onlyStep || keepOnly && c.type === 'advance' || c.type === 'respawn' && respawnChoices === 1 ? 'gold-button' : c.type === 'respawn' ? 'quiet-button combat-return-choice' : 'quiet-button'} disabled={locked} onClick={() => send(c)}>{actionLabel(c)}{c.type === 'respawn' && <small>{p.regions.find(r => r.id === c.region)?.graveyard ? 'Graveyard' : 'Starting region'} · with 1 health and 1 energy{(() => { /* The board is behind the combat room: say how far the place is from where the character fell. */ const from = state.heroes.find(h => h.id === c.hero)?.location, far = from ? distances(p, from)[c.region] : undefined; return far === undefined ? '' : far === 0 ? ' · right here' : ` · ${far} ${far === 1 ? 'region' : 'regions'} from ${regionName(from!)}`; })()}</small>}{c.type === 'attacker' && attackerBrings(c.hero)}{c.type === 'tokens' && c.toAttrition && <small>To attrition: {c.toAttrition.map(id => `#${id}`).join(', ')}</small>}{c.type === 'advance' && c.targets && <small>{state.enemies.find(e => e.id === c.targets?.[0])?.color} enemies first</small>}{c.type === 'loot' && c.discard && <small>Discard {pretty(card(p, c.discard).name)}</small>}{c.type === 'monster' && !!c.unequip?.length && <small>{c.unequip.map(id => card(p, id).name).join(', ')}</small>}</button>)}
       {!legal.length && <p className="muted">{automationPending ? 'The bot is making its move.' : 'Waiting for the player or bot making this decision.'}</p>}
      </div>
-     {usable('reroll') && !locked && <p className="dice-selection-help" role="status">{selectedIds.length > (a?.reroll ?? 0) ? `Choose at most ${a?.reroll ?? 0} dice. Deselect ${selectedIds.length - (a?.reroll ?? 0)} to reroll.` : selectedIds.length ? `${selectedIds.length} selected · up to ${Math.max(0, a?.reroll ?? 0)} rerolls available` : keepOnly ? 'No miss is left to roll again: keep the results.' : 'Click a die to select it, or use Select misses.'}</p>}
+     {usable('reroll') && !locked && <p className="dice-selection-help" role="status">{rerollLine}{extraNote && `${/[.!?]$/.test(rerollLine) ? '' : '.'} ${extraNote}`}</p>}
+     {!usable('reroll') && !usable('penalty') && !!extraRerolls.length && !locked && <p className="dice-selection-help" role="status">{selectedIds.length ? `${selectedIds.length} selected. ` : 'Click dice to select them. '}{extraNote}</p>}
      {usable('penalty') && !locked && <p className="dice-selection-help" role="status">{selectedIds.length === penaltyCount ? `${diceCount(penaltyCount)} selected. Confirm removal to roll the remaining dice.` : selectedIds.length > penaltyCount ? `Deselect ${diceCount(selectedIds.length - penaltyCount)} to confirm Stun / Curse losses.` : `Select ${diceCount(penaltyCount - selectedIds.length)} to complete your Stun / Curse losses.`}</p>}
      </CombatCharacterSheet>
     </section>
