@@ -27,7 +27,9 @@ export interface Plan { objective: Objective; party: string[]; score: number; tr
  /** The party named this objective (ai/orders.ts > target): the bot goes for it though it would have chosen another. */
  pinned?: boolean;
  /** The objective was named for this ally, whose plan counts on the bot: it comes along, so that the fight is taken as the party was told. */
- called?: string; }
+ called?: string;
+ /** One of Kazzak's tokens looked at on the way: what the character was going for, and goes for again once it has looked. */
+ onTheWay?: string; }
 /** The least a plan must be worth for a character to walk toward it. Below it nothing is undertaken: the fight is too likely lost. */
 export const WORTH_WALKING = -.5;
 /** What staying beside the player's character is worth to a bot told to come with him: more than a rest, less than a good fight. */
@@ -36,24 +38,26 @@ interface WarPost { id: string; label: string; value: number; wait: number; cost
 const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
 
 /** Public map path cost includes flights, enemy homes and costly blue roadblocks. */
-export function routeDistance(p: ContentPack, s: GameView, from: string, to: string, side: Faction): number {
- const costs = new Map([[from, 0]]), queue: [string, number][] = [[from, 0]];
+export function routeDistance(p: ContentPack, s: GameView, from: string, to: string, side: Faction): number { return route(p, s, from, to, side).cost; }
+/** The cheapest route and the regions with blue creatures it crosses on the way (the destination is not one of them): each is a fight for whoever walks it. */
+export function route(p: ContentPack, s: GameView, from: string, to: string, side: Faction): { cost: number; blocks: string[] } {
+ const costs = new Map([[from, 0]]), queue: [string, number][] = [[from, 0]], before = new Map<string, string>();
+ const blue = (id: string) => s.enemies.some(e => e.region === id && e.color === 'blue');
  while (queue.length) {
   queue.sort((a, b) => a[1] - b[1]);
   const [at, cost] = queue.shift()!;
-  if (at === to) return cost;
+  if (at === to) { const blocks: string[] = []; for (let v = before.get(to); v && v !== from; v = before.get(v)) if (blue(v)) blocks.unshift(v); return { cost, blocks }; }
   if (cost !== costs.get(at)) continue;
   const r = p.regions.find(r => r.id === at)!;
   const next = [...r.neighbors, ...([side, 'both'].includes(r.flight ?? '') ? p.regions.filter(r => [side, 'both'].includes(r.flight ?? '')).map(r => r.id) : [])];
   for (const id of next) {
    const region = p.regions.find(r => r.id === id)!;
    if (region.home && region.home !== side) continue;
-   const extra = s.enemies.some(e => e.region === id && e.color === 'blue') ? 3 : 0;
-   const value = cost + 1 + extra;
-   if (value < (costs.get(id) ?? Infinity)) { costs.set(id, value); queue.push([id, value]); }
+   const value = cost + 1 + (blue(id) ? 3 : 0);
+   if (value < (costs.get(id) ?? Infinity)) { costs.set(id, value); before.set(id, at); queue.push([id, value]); }
   }
  }
- return 100;
+ return { cost: 100, blocks: [] };
 }
 
 export function objectives(p: ContentPack, v: GameView, side: Faction): Objective[] {
@@ -189,6 +193,21 @@ export function nefarianSteps(p: ContentPack, s: Pick<GameView, 'overlord'>): nu
  * and a failed one still leaves both closing battles, so attacking grows more valuable with every region he advances.
  */
 export const nefarianUrgency = (steps: number | undefined) => steps === undefined ? 0 : Math.max(0, 6 - steps) * 14;
+/**
+ * Against Nefarian a faction is short of time, not of turns (21. 11. 2026.). His sheet: "Every time an Event card is drawn, the
+ * active faction must move him a number of regions equal to the Fate number ... When Nefarian reaches The Bulwark, the game
+ * immediately ends. The stronger faction ... must immediately enter into combat with Nefarian as a group." Measured over eight
+ * AI campaigns he arrived around turn 24 with both factions near level 3, and in five of them both fell. While he is on his way,
+ * the experience of a quest therefore counts for more against everything else a character could do (NEFARIAN_HASTE), and a rest
+ * for less (NEFARIAN_REST). Three other things were measured and left out because they slowed the factions down: the same
+ * weight on a War's experience (two characters then stood on its posts turn after turn), taking fights at worse odds, and
+ * drawing the next quest above the faction's level.
+ */
+export const NEFARIAN_HASTE = 1.5, NEFARIAN_REST = .8;
+/** True while Nefarian is the Overlord and still on his way to the Bulwark. */
+export const nefarianComing = (p: ContentPack, s: Pick<GameView, 'overlord'>) => nefarianSteps(p, s) !== undefined;
+/** What looking at one of Kazzak's tokens is worth to a faction at its peak: nothing else is left for it to do but find him. */
+export const CLUE_PEAK = 28;
 type UpsetRound ={ hits: number; guard: number; wounds: number; hazard: number; heal: number };
 /** Standard normal CDF (Abramowitz–Stegun 7.1.26). */
 function normal(z: number) {
@@ -280,14 +299,15 @@ function oRule(p: ContentPack, s: State) { return p.creatures.find(c => c.id ===
  */
 export function createStrategy(pack: ContentPack, s: GameView, risk: number, independent: string[] = [], orders: Orders = {}) {
  const p = contentFor(pack, s);
- const nefarian = nefarianSteps(p, s);
- const distances = new Map<string, number>(), forecasts = new Map<string, Forecast>(), plans = new Map<string, Plan | undefined>();
+ const nefarian = nefarianSteps(p, s), haste = nefarian === undefined ? 1 : NEFARIAN_HASTE;
+ const routes = new Map<string, { cost: number; blocks: string[] }>(), forecasts = new Map<string, Forecast>(), plans = new Map<string, Plan | undefined>();
  const goals = new Map<Faction, Objective[]>();
- const distance = (from: string, to: string, side: Faction) => {
+ const way = (from: string, to: string, side: Faction) => {
   const key = `${side}:${from}:${to}`;
-  if (!distances.has(key)) distances.set(key, routeDistance(p, s, from, to, side));
-  return distances.get(key)!;
+  if (!routes.has(key)) routes.set(key, route(p, s, from, to, side));
+  return routes.get(key)!;
  };
+ const distance = (from: string, to: string, side: Faction) => way(from, to, side).cost;
  const targets = (side: Faction) => { if (!goals.has(side)) goals.set(side, objectives(p, s, side)); return goals.get(side)!; };
  /** How heavily a character weighs a lost fight and lost health: the table's weight, by the stance the party agreed for it. */
  const riskOf = (id: string) => risk * stanceRisk(orders[id]);
@@ -342,12 +362,56 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   const result = { win, wounds, rounds: round, damage: totalDamage / Math.max(1, round), health: initialHealth };
   forecasts.set(key, result); return result;
  };
+ /**
+  * The blue creatures of a region, as the fights they are (21. 11. 2026.). Whoever ends a move where they stand must challenge
+  * them with his next action, cannot leave, and his faction cannot end its actions until he has (rules/game.ts > actionable).
+  * A plan for anything in such a region, a quest's creature, a War's post or one of Kazzak's tokens, is a plan to win that fight
+  * first. Plans did not count it: in one measured campaign a faction of level 1 walked into the same Naga for thirty turns, each
+  * character alone, to hold a region for a War, and ended the campaign at level 1.
+  */
+ const guards = (region: string, side: Faction) => targets(side).filter(o => o.region === region && o.enemies[0]?.color === 'blue');
+ /** The fight a party has to win to stand in a region: undefined where nothing guards it. Several groups are fought one after another. */
+ const guardFight = (region: string, party: Hero[]): Forecast | undefined => {
+  const fights = guards(region, faction(p, party[0].id)).map(o => forecast(o, party));
+  return fights.length ? { win: fights.reduce((n, v) => n * v.win, 1), wounds: sum(fights.map(v => v.wounds)), rounds: sum(fights.map(v => v.rounds)), damage: fights[0].damage, health: sum(fights.map(v => v.health)) } : undefined;
+ };
+ /** The least chance against a region's guards for which a character walks in. */
+ const GUARD_ODDS = .6;
  // A faction is at its peak when every one of its characters is level 5. More quests then bring gold and items but no growth, and
  // waiting cannot improve the odds against the Overlord: the whole faction together makes its attempt.
  const peak = (party: Hero[]) => party.every(h => h.level === 5);
  const lastStand = (o: Objective, party: Hero[]) => o.boss === s.overlord.id && peak(party) && party.length === s.heroes.filter(a => faction(p, a.id) === faction(p, party[0].id)).length;
+ /**
+  * What looking at one of Kazzak's tokens is worth (21. 11. 2026.). His sheet: "At any time, a character in the same region as a
+  * Lord Kazzak Overlord token may reveal the identity of the token to his faction." It costs the walk and nothing else, and a
+  * faction that has not found him cannot fight him however strong it is. It was worth 7 to a character of level 3 and nothing
+  * below: measured, factions looked at two or three tokens in thirty turns and most never learned where he was. It is now worth
+  * something at every level, more as the faction grows and as fewer tokens are left to look at, and everything at its peak.
+  */
+ const clueWorth = (side: Faction) => {
+  const team = s.heroes.filter(a => faction(p, a.id) === side), open = targets(side).filter(o => o.clue).length;
+  if (!open) return 0;
+  return (peak(team) ? CLUE_PEAK : 3 + sum(team.map(a => a.level)) / Math.max(1, team.length) * 1.6) * (1 + 1 / open);
+ };
+ /**
+  * Who looks at which token: each character of the side that these bots steer takes the nearest token nobody nearer has taken,
+  * so that three characters walk to three tokens. A character with something better to do leaves its token for later.
+  */
+ const errands = new Map<Faction, Map<string, string>>();
+ const errand = (h: Hero) => {
+  const side = faction(p, h.id);
+  if (!errands.has(side)) {
+   const seekers = s.heroes.filter(a => faction(p, a.id) === side && a.health > 0 && !independent.includes(a.id) && orders[a.id]?.mode !== 'follow' && !preparing(orders[a.id]));
+   const pairs = seekers.flatMap(a => targets(side).filter(o => o.clue).map(o => ({ hero: a.id, region: o.region, d: distance(a.location, o.region, side) })))
+    .sort((a, b) => a.d - b.d || a.hero.localeCompare(b.hero) || a.region.localeCompare(b.region));
+   const taken = new Map<string, string>(), regions = new Set<string>();
+   for (const v of pairs) if (!taken.has(v.hero) && !regions.has(v.region)) { taken.set(v.hero, v.region); regions.add(v.region); }
+   errands.set(side, taken);
+  }
+  return errands.get(side)!.get(h.id);
+ };
  const rewardValue = (o: Objective, party: Hero[]) => {
-  if (o.clue) return party.some(h => h.level >= 3) ? 7 : 0;
+  if (o.clue) return clueWorth(faction(p, party[0].id));
   // Urgency grows toward the end of a 30-turn game; in Defeat the Overlord it grows with each extra lap instead.
   if (o.boss === s.overlord.id) return 65 + (!s.variants?.overlordOnly ? s.turn * .7 : ((s.lap ?? 1) - 1) * 21 + ((s.lap ?? 1) > 1 ? s.turn * .7 : 0)) + nefarianUrgency(nefarian) + (lastStand(o, party) ? PEAK_URGENCY : 0);
   if (!o.reward) return o.enemies.some(e => e.color === 'blue') ? 3 : 5;
@@ -355,8 +419,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   const left = q ? s.enemies.filter(e => e.quest === q.id).length : o.enemies.length;
   const fraction = o.enemies.length ? Math.min(1, o.enemies.length / Math.max(1, left)) : 1;
   const xp = sum(party.map(h => h.level === 5 ? 0 : Math.max(0, r.xp / party.length - Math.max(0, h.level - (q?.level ?? h.level)))));
-  const levelUp = party.some(h => h.level < 5 && h.xp + r.xp / party.length >= p.xp[h.level]) ? 3 : 0;
-  return (5 + xp * 2.8 + r.gold * .45 + r.items.length * 3 + (r.special?.length ?? 0) * 3 + levelUp) * fraction * (peak(party) ? PEAK_QUESTS : 1);
+  const levelUp = party.some(h => h.level < 5 && h.xp + r.xp / party.length >= p.xp[h.level]) ? 3 * haste : 0;
+  return (5 + xp * 2.8 * haste + r.gold * .45 + r.items.length * 3 + (r.special?.length ?? 0) * 3 + levelUp) * fraction * (peak(party) ? PEAK_QUESTS : 1);
  };
  const value = (o: Objective, party: Hero[], f = forecast(o, party), risk = riskOf(party[0].id)) => {
   // The forecast of an Overlord fight has been wrong by half in both directions (a party given 9% won at its first attempt). A whole
@@ -384,6 +448,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
     if (independent.includes(a.id) && a.location !== war.regions[0] || independent.includes(b.id) && b.location !== war.regions[1]) continue;
     const ta = Math.ceil(distance(a.location, war.regions[0], side) / 2), tb = Math.ceil(distance(b.location, war.regions[1], side) / 2);
     if (ta > 6 || tb > 6) continue;
+    // A post with blue creatures in it is held only by a character who can clear them alone: he fights them the moment he arrives.
+    if ([[a, war.regions[0]], [b, war.regions[1]]].some(([who, at]) => (who as Hero).location !== at && (guardFight(at as string, [who as Hero])?.win ?? 1) < GUARD_ODDS)) continue;
     const wait = Math.max(0, ta - a.actions, tb - b.actions), cost = wait * 100 + ta + tb;
     if (!chosen || cost < chosen.cost) chosen = { id: war.id, label: p.events.find(e => e.id === war.id)?.name ?? 'the War', value, wait, cost, holders: [{ hero: a.id, region: war.regions[0], travel: ta }, { hero: b.id, region: war.regions[1], travel: tb }] };
    }
@@ -441,6 +507,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   }
   let best: Plan | undefined;
   const eligible=targets(side).filter(o=>{
+   // Kazzak's tokens are looked at, not fought: a character of any level can do that, and each goes to the one told off for it.
+   if (o.clue) return o.region === h.location || errand(h) === o.region;
    if (o.boss && !o.reward && h.level < 3) return false;
    if (taken?.has(o.region) && o.region !== h.location) return false;
    return o.enemies[0]?.color !== 'blue' || o.region === h.location || s.enemies.some(e => e.region === o.region && e.faction === side);
@@ -457,7 +525,14 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
     const travels = party.map(a => Math.ceil(distance(a.location, o.region, side) / 2));
     if (travels.some((t,i) => t > 6 || (!s.variants?.overlordOnly && t+1>party[i].actions+2*Math.floor((30-s.turn)/2)))) continue;
     const wait = Math.max(...travels.map((t, i) => Math.max(0, t + 1 - party[i].actions)));
-    const f = o.clue ? { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 } : forecast(o, party);
+    // Blue creatures on the way are fought by whoever walks that way: those of the party who set out from where this character
+    // stands, together. A way they would likely lose is no way to this objective.
+    const company = party.filter(a => a.location === h.location);
+    if (way(h.location, o.region, side).blocks.some(at => (guardFight(at, company)?.win ?? 1) < GUARD_ODDS)) continue;
+    const own = o.clue ? { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 } : forecast(o, party);
+    // What stands in the region besides is fought first: the plan is worth the chance of winning both.
+    const guard = o.enemies[0]?.color === 'blue' ? undefined : guardFight(o.region, party);
+    const f = guard ? { ...own, win: own.win * guard.win, wounds: own.wounds + guard.wounds, rounds: own.rounds + guard.rounds } : own;
     const score = (value(o, party, f) - wait * .9) / (1 + sum(travels) * .65) - Math.max(0, d - 8) * .2;
     if (!best || score > best.score) best = { objective: o, party: party.map(h => h.id), score, travelActions: Math.ceil(d / 2), forecast: f, ...(leading ? { leading: party.slice(1).map(a => a.id) } : {}) };
    }
@@ -479,7 +554,18 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   // level 1 or 2 has no fight worth walking to, and "alone" forbade it the player's company. It now joins the player's
   // character until there is something it can take on by itself.
   if (order?.mode === 'alone' && !(best && best.score > WORTH_WALKING)) { const kept = escort(h); if (kept) best = { ...kept, joined: true }; }
+  // An opportunity to look at one of Kazzak's tokens (21. 11. 2026.): the token told off for this character, when going by it
+  // costs at most one Travel action more than going straight to what it was going for. The look itself is free.
+  const token = targets(side).find(o => o.clue && o.region === errand(h));
+  if (token && best && !best.objective.clue && !best.following && best.score > WORTH_WALKING && !lastStand(best.objective, best.party.map(id => s.heroes.find(a => a.id === id)!))) {
+   const trip = (from: string, to: string) => Math.ceil(distance(from, to, side) / 2), direct = trip(h.location, best.objective.region);
+   const via = trip(h.location, token.region) + trip(token.region, best.objective.region);
+   if (via - direct <= 1 && (guardFight(token.region, [h])?.win ?? 1) >= GUARD_ODDS)
+    best = { objective: token, party: [h.id], score: best.score, travelActions: trip(h.location, token.region), forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, onTheWay: best.objective.war || best.objective.escort ? best.objective.label : best.objective.boss ? best.objective.label : best.objective.quest ? `the quest “${best.objective.label}”` : `the ${best.objective.label}` };
+  }
   plans.set(key, best); return best;
  };
- return { distance, targets, forecast, rewardValue, value, plan, lastStand };
+ /** Whether one of Kazzak's tokens that this side has not looked at lies in a region. */
+ const clueAt = (region: string, side: Faction) => targets(side).some(o => o.clue && o.region === region);
+ return { distance, targets, forecast, rewardValue, value, plan, lastStand, clueAt, guardFight, GUARD_ODDS };
 }

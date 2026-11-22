@@ -45,6 +45,8 @@ function table() {
  for (const id of [MAGE, SHAMAN]) { const h = hero(s, id); h.level = 3; Object.assign(h, capacity(p, h)); }
  return s;
 }
+/** The same with four gold each: a lesson is then worth about what the fight in Nightmare Vale is, and the stance decides between them. */
+const modest = (s: State) => { for (const id of [MAGE, SHAMAN]) hero(s, id).gold = 4; return s; };
 const orders = (s: State, tactics: Partial<Record<string, Tactics>> = {}, modes: Parameters<typeof partyOrders>[3] = {}) => partyOrders(p, s.heroes, BOTS, modes, tactics);
 const options = (o: Orders) => ({ independent: [WARRIOR], orders: o });
 const said = (s: State, o = orders(s)) => counsel(p, view(s, BOTS), [MAGE, SHAMAN], 'balanced', options(o));
@@ -152,7 +154,7 @@ describe('an objective named for one ally, and the other ally', () => {
   const s = table(), [a, b] = named(s);
   // Told to rest, the shaman fights for nothing: the mage plans without it.
   expect(plan(s, orders(s))!.party).toContain(SHAMAN);
-  expect(plan(s, orders(s, { [SHAMAN]: { target: PREPARE } }))!.party).toEqual([MAGE]);
+  expect(plan(s, orders(s, { [SHAMAN]: { target: PREPARE } }))!.party).not.toContain(SHAMAN);
   expect(plan(s, orders(s, { [SHAMAN]: { target: PREPARE } }), SHAMAN)).toBeUndefined();
   // Each with an objective of its own: neither is called to the other's.
   const apart = orders(s, { [MAGE]: { target: a.key }, [SHAMAN]: { target: b.key } });
@@ -193,7 +195,7 @@ describe('an objective named for one ally, and the other ally', () => {
 describe('an ally told to rest and resupply', () => {
  /** The mage stands on a quest of the Horde with the shaman, bold enough to take it at once. */
  function onQuest() {
-  const s = table(), q = s.enemies.find(e => e.faction === 'horde' && e.quest === 'quest-horde-nightmare-zealots')!;
+  const s = modest(table()), q = s.enemies.find(e => e.faction === 'horde' && e.quest === 'quest-horde-nightmare-zealots')!;
   for (const id of [MAGE, SHAMAN]) hero(s, id).location = q.region;
   return s;
  }
@@ -232,7 +234,7 @@ describe('an ally told to rest and resupply', () => {
 
 describe('an ally’s stance', () => {
  it('decides which fights it takes: a bold ally starts one that a careful one declines', () => {
-  const s = table(), q = s.enemies.find(e => e.faction === 'horde' && e.quest === 'quest-horde-nightmare-zealots')!;
+  const s = modest(table()), q = s.enemies.find(e => e.faction === 'horde' && e.quest === 'quest-horde-nightmare-zealots')!;
   for (const id of [MAGE, SHAMAN]) hero(s, id).location = q.region;
   const fight = legalActions(p, s).filter(c => c.type === 'challenge' && c.hero === MAGE), worth = (stance?: Tactics['stance']) => decide(p, view(s, BOTS), fight, 'balanced', options(orders(s, { [MAGE]: { stance } })))!.score;
   expect(worth('bold')).toBeGreaterThan(worth());

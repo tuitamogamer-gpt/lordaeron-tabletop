@@ -1,5 +1,5 @@
 import type { State, Faction } from '../rules/model.js';
-import type { GameView } from '../rules/view.js';
+import { kazzakByElimination, type GameView } from '../rules/view.js';
 
 /** A sandbox for local rule previews, never a reconstruction of hidden information.
  * Empty decks deliberately prevent lookahead across draws. The caller must stop
@@ -13,8 +13,9 @@ export function publicState(view: GameView, seed = 0x51f15e): State {
   kazzak: kazzak?.map(t => ({ ...t, real: t.real === true })) };
 }
 
-/** A local table may control bots on both sides. A bot must only use its own clues. */
+/** A local table may control bots on both sides. A bot must only use its own clues, and what follows from them: the last token
+ *  left when every other is known to it as false is Kazzak (rules/view.ts > kazzakByElimination). */
 export function factionView(view: GameView, side: Faction): GameView {
- return { ...view, kazzak: view.kazzak?.map(({ real, ...t }) =>
-  ({ ...t, ...(t.revealed || t.known.includes(side) ? { real } : {}) })) };
+ return { ...view, kazzak: view.kazzak && kazzakByElimination(view.kazzak.map(({ real, ...t }) =>
+  ({ ...t, ...(t.revealed || t.known.includes(side) ? { real } : {}) }))) };
 }

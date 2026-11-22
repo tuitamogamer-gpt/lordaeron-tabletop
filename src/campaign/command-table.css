@@ -72,3 +72,10 @@
 .campaign-app .turn-guidance.advisor[aria-busy=true]>svg{animation:advisor-turn 1.6s linear infinite}
 @keyframes advisor-turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.campaign-app .turn-guidance.advisor[aria-busy=true]>svg{animation:none}}
+/* Lord Kazzak's token under one of the player's characters (21. 11. 2026.): what it is, or the offer to look at it. */
+.campaign-app .turn-guidance.clue{border-left-color:#c9a05e;background:linear-gradient(135deg,#3b2a1ee6,#1c1712f0)}
+.campaign-app .turn-guidance.clue>svg{color:#e3c07e}
+.campaign-app .turn-guidance.clue.found{border-left-color:#e06a4c;background:linear-gradient(135deg,#4a2218e6,#1f1310f0)}
+.campaign-app .turn-guidance.clue.found>svg{color:#ff9d7c}
+.campaign-app .turn-guidance.clue.false{border-left-color:#8a8a80;background:linear-gradient(135deg,#2a2b27e6,#171814f0)}
+.campaign-app .turn-guidance.clue.false>svg{color:#b9b8ab}

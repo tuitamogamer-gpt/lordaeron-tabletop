@@ -4,7 +4,7 @@ import { availableCards, condition, immune, matches, timing } from './effects.js
 import { eventCommands } from './legal-events.js';
 import { apply } from './game.js';
 import { bagSize, classDeck, equipped, heroSlots } from './inventory.js';
-import { loadouts } from '../ai/loadout.js';
+import { buildBias, loadouts } from '../ai/loadout.js';
 import { reachable, respawnRegions } from './movement.js';
 import type { AbilityArgs, Command, ContentPack, Effect, Hero, State } from './model.js';
 
@@ -95,6 +95,12 @@ export function legalActions(pack: ContentPack, s: State): Command[] {
     list.push({ type: 'town', hero: h.id, health, operations: [] });
     for(const bundle of bundles)list.push({type:'town',hero:h.id,health,operations:bundle.map(c=>({op:'train',card:c.id}))});
     for (const id of s.merchant) for (const discard of discards(p, h, id)) list.push({ type: 'town', hero: h.id, health, operations: [{ op: 'buy', card: id, discard }] });
+    // Two purchases in one visit: a Town action is one action however much is bought. Offered where the purse pays for both and
+    // the bag holds both; a visit that also gives something up is still composed by hand.
+    for (let i = 0; i < s.merchant.length; i++) for (let j = i + 1; j < s.merchant.length; j++) {
+     const pair = [s.merchant[i], s.merchant[j]];
+     if (card(p, pair[0]).price + card(p, pair[1]).price <= h.gold && bagSize(p, [...h.bag, ...pair]) <= 3) list.push({ type: 'town', hero: h.id, health, operations: pair.map(id => ({ op: 'buy' as const, card: id, discard: undefined })) });
+    }
     for (const id of [...h.bag, ...equipped(p, h)]) list.push({ type: 'town', hero: h.id, health, operations: [{ op: 'sell', card: id }] });
    }
    const allies = s.heroes.filter(a => a.id !== h.id && a.location === h.location && faction(p, a.id) === s.faction && a.actions > 0).map(a => a.id);
@@ -114,7 +120,8 @@ export function legalActions(pack: ContentPack, s: State): Command[] {
   for (const h of s.heroes) {
    if (s.phase === 'management' && s.managed.includes(h.id)) continue;
    list.push({ type: 'manage', hero: h.id, slots: structuredClone(h.slots), discard: [] });
-   if((s.phase==='management'&&faction(p,h.id)===s.faction)||(s.phase==='final-management'&&!s.finalReady.includes(h.id)))list.push(...loadouts(p,h));
+   // The strongest loadouts as a character usually counts them, and as it counts them against this campaign's Overlord (ai/loadout.ts > BuildBias).
+   if((s.phase==='management'&&faction(p,h.id)===s.faction)||(s.phase==='final-management'&&!s.finalReady.includes(h.id))){const usual=loadouts(p,h),seen=new Set(usual.map(c=>JSON.stringify(c)));list.push(...usual,...loadouts(p,h,buildBias(p,s.overlord.id)).filter(c=>!seen.has(JSON.stringify(c))));}
    for (const id of [...h.bag, ...h.learned].filter(id => !equipped(p, h).includes(id))) for (let i = 0; i < h.slots.length; i++) {
     const slots = structuredClone(h.slots); if (card(p, id).addon) slots[i].addons.push(id); else slots[i].card = id;
     list.push({ type: 'manage', hero: h.id, slots, discard: [] });

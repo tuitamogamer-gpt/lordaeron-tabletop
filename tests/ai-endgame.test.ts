@@ -22,8 +22,9 @@ const score = (s: State, command: Command) => decide(p, all(s), [command])!;
 const challenge = (s: State, leader: string) => legalActions(p, s).find((c): c is Extract<Command, { type: 'challenge' }> => c.type === 'challenge' && c.hero === leader && c.target === s.overlord.id && c.allies.length === 2)!;
 
 describe('what gold is worth to a bot', () => {
- const learner = (gold: number) => {
-  const s = createGame(p, DEFAULT_SETUP), h = s.heroes[0]; h.level = 3; full(h); h.gold = gold;
+ // Against Lord Kazzak, where gold is weighed as usual: against Kel’Thuzad a smaller reserve is kept (tests/overlord-strategy.test.tsx).
+ const learner = (gold: number, overlord = 'kazzak') => {
+  const s = createGame(p, { ...DEFAULT_SETUP, overlord }), h = s.heroes[0]; h.level = 3; full(h); h.gold = gold;
   const command = legalActions(p, s).filter((c): c is Extract<Command, { type: 'train' }> => c.type === 'train' && c.hero === h.id && c.cards.length === 1).sort((a, b) => card(p, b.cards[0]).price - card(p, a.cards[0]).price)[0];
   return { s, command, price: command ? card(p, command.cards[0]).price : 0 };
  };

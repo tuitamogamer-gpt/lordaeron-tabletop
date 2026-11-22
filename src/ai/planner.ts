@@ -2,12 +2,12 @@ import { capacity, card, contentFor, faction } from '../rules/common.js';
 import type { Command, ContentPack, Hero, Pool } from '../rules/model.js';
 import type { GameView } from '../rules/view.js';
 import { availableCards } from '../rules/effects.js';
-import { cardValue, loadouts, scoreLoadout, usableItem } from './loadout.js';
+import { buildBias, cardValue, loadouts, scoreLoadout, usableItem } from './loadout.js';
 import { bagSize, equipped } from '../rules/inventory.js';
 import { apply } from '../rules/game.js';
 import { abilityCommands } from '../rules/legal.js';
 import { publicState } from './public-state.js';
-import { createStrategy, nefarianSteps, WORTH_WALKING, type Objective, type Plan } from './strategy.js';
+import { createStrategy, nefarianComing, nefarianSteps, NEFARIAN_REST, WORTH_WALKING, type Objective, type Plan } from './strategy.js';
 import { energyWorth, partnerNames, preparing, stanceRisk, targetKey, type Orders } from './orders.js';
 import { abilityScore, healthValue, tacticalScore } from './tactics.js';
 export type Difficulty = 'cautious' | 'balanced' | 'aggressive';
@@ -28,9 +28,17 @@ function distance(p: ContentPack, from: string, to: string, f: string): number {
   for (const id of adjacent) if (!seen.has(id) && (!p.regions.find(r => r.id === id)?.home || p.regions.find(r => r.id === id)?.home === f)) { seen.add(id); queue.push([id, n + 1]); }
  } return 100;
 }
-const itemValue=cardValue;
 /** Gold a purchase should leave for the next one, and the least worth of a purchase for which a character walks to town. */
 const GOLD_RESERVE = 20, SHOP_WORTH = 4;
+/**
+ * Against Kel’Thuzad a faction arms itself with everything it has (21. 11. 2026.): he takes six ranged hits back every round he
+ * survives and two health for every low die, so the fight is won by what the party carries into it. Measured over eight AI
+ * campaigns, the six characters ended with some 85 gold unspent between them. A purchase there leaves a smaller reserve, a
+ * smaller improvement is worth the walk to town, and an auction is bid to the item's full worth.
+ */
+const LICH_RESERVE = 6, LICH_SHOP_WORTH = 2.5;
+/** What stopping where one of Kazzak's tokens lies is worth on the way to something else: more than the region of progress it can cost. */
+const CLUE_STOP = 1.5;
 /** The score of a move that is never worth making, such as a transfer that improves nobody's equipment. */
 const NEVER = -1000;
 /** The score of passing: the floor under every action. What is worth less than doing nothing is not done. */
@@ -55,33 +63,43 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  // What the party agreed for each bot beyond its mode (ai/orders.ts): how heavily it weighs a lost fight and lost health, and
  // what a point of energy is worth to it in a fight.
  const riskOf=(id?:string)=>risk*stanceRisk(id?orders[id]:undefined);
+ // What the campaign's Overlord makes of a build, and of gold (ai/loadout.ts > BuildBias).
+ const foe=p.overlords.find(o=>o.id===s.overlord.id)?.combat,bias=buildBias(p,s.overlord.id),itemValue=(pack:ContentPack,id:string,h?:Hero)=>cardValue(pack,id,h,bias);
+ const reserve=foe==='kelthuzad'?LICH_RESERVE:GOLD_RESERVE,shopWorth=foe==='kelthuzad'?LICH_SHOP_WORTH:SHOP_WORTH;
  const worth=Object.fromEntries(Object.entries(orders).map(([id,order])=>[id,energyWorth(order)]));
  /** The allies an agreed fight still waits for: those of the named plan's party who cannot join it yet, being on their way or
   *  having arrived with no action left (a Challenge costs each of the party an action). */
  const awaited=(plan:Plan|undefined,who:string)=>plan?.pinned?plan.party.filter(id=>id!==who&&s.heroes.some(v=>v.id===id&&v.health>0&&(v.location!==plan.objective.region||v.actions<1))):[];
  let equipment=equipmentCaches.get(p);if(!equipment){equipment=new Map();equipmentCaches.set(p,equipment);}
  const bestEquipment = (h:Hero) => {
-  const key=JSON.stringify([h.id,h.level,h.learned,h.bag,h.slots,h.energy,h.talents,h.auctionItems,h.pets]);
+  const key=JSON.stringify([foe,h.id,h.level,h.learned,h.bag,h.slots,h.energy,h.talents,h.auctionItems,h.pets]);
   if(!equipment!.has(key)){
    if(equipment!.size>=1024)equipment!.delete(equipment!.keys().next().value!);
-   equipment!.set(key,Math.max(...loadouts(p,h).map(c=>scoreLoadout(p,h,c))));
+   equipment!.set(key,Math.max(...loadouts(p,h,bias).map(c=>scoreLoadout(p,h,c,bias))));
   }
   return equipment!.get(key)!;
  };
  // What gold is worth depends on what is left after spending it. A purchase that leaves a reserve for the next one is not weighed by
  // its price; one that empties the purse is weighed in full. A flat price penalty kept characters with hundreds of gold from buying.
- const dear=(h:Hero,cost:number)=>cost*Math.max(0,Math.min(1,1-(h.gold-cost)/GOLD_RESERVE));
+ const dear=(h:Hero,cost:number)=>cost*Math.max(0,Math.min(1,1-(h.gold-cost)/reserve));
+ /**
+  * A character with no fight worth walking to (21. 11. 2026.). It used to pass, turn after turn, with gold in its purse: a lesson
+  * or a purchase scored a little under passing because of what it cost. In one measured campaign a faction of level 2 stood so
+  * in its town for ten turns. With nothing else to do, whatever makes the character stronger is worth more than waiting.
+  */
+ const IDLE_GAIN=1.5,stalled=(h:Hero)=>{const plan=strategy.plan(h);return !plan||!plan.following&&!plan.objective.war&&!plan.objective.escort&&plan.score<=WORTH_WALKING;};
  const trainValue=(h:Hero,ids:string[])=>{
   const key=`${h.id}:${[...ids].sort().join(',')}`;
   if(!training.has(key)){
    const next={...h,learned:[...h.learned,...ids]};
    const gain=bestEquipment(next)-bestEquipment(h),cost=ids.reduce((n,id)=>n+card(p,id).price,0);
-   training.set(key,gain*3-dear(h,cost)*.3-1.2+(ids.length>1?.25:0));
+   training.set(key,gain*3-dear(h,cost)*.3-1.2+(ids.length>1?.25:0)+(gain>.05&&stalled(h)?IDLE_GAIN:0));
   }
   return training.get(key)!;
  };
  // One Fate event from the Bulwark, Nefarian can begin the closing battles at any moment; heroes fight them as they stand.
- const steps=nefarianSteps(p,s),readiness=steps!==undefined&&steps<=2?2.5:1;
+ // While he is still far, a rest is time a faction short of levels does not have.
+ const steps=nefarianSteps(p,s),readiness=steps!==undefined&&steps<=2?2.5:nefarianComing(p,s)?NEFARIAN_REST:1;
  const recovery=(h:Hero,next:Hero)=>{
   const cap=capacity(p,h),health=(healthValue(next)-healthValue(h))*riskOf(h.id);
   const energy=(next.energy-h.energy)*(h.energy<Math.max(2,cap.energy*.3)?1.5:.65);
@@ -90,7 +108,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  const itemGain=(h:Hero,id:string,discard?:string)=>{
   if(discard===id)return 0;
   const next=structuredClone(h);next.bag=[...next.bag.filter(v=>v!==discard),id];
-  return (bestEquipment(next)-bestEquipment(h))*3+Math.ceil(card(p,id).price/2)*.12-(discard?cardValue(p,discard,h)*.35:0);
+  return (bestEquipment(next)-bestEquipment(h))*3+Math.ceil(card(p,id).price/2)*.12-(discard?itemValue(p,discard,h)*.35:0);
  };
  // The best purchase the Merchant's row holds for a character who can pay for it, as a Town action would score it.
  const wants=new Map<string,{value:number;name:string}>();
@@ -147,6 +165,9 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
       if(after===0&&h!.actions>1&&plan.forecast.win>.75)score+=2;
      }
      {const more=Math.ceil(after/2),allies=plan.party.length-1;const company=allies?`, to fight there with ${allies===1?'an ally':`${allies} allies`}`:'';reason=more?`Heading for ${named(plan.objective)} in ${p.regions.find(r=>r.id===plan.objective.region)?.name??plan.objective.region}${company}; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`This move reaches ${named(plan.objective)}${company}.`;}
+     if(plan.onTheWay)reason=`${reason.replace(/\.$/,'')}, on the way to ${plan.onTheWay}: looking at one of his tokens costs nothing once a character stands on it.`;
+     // On the way to something else, a move that ends where one of Kazzak's tokens lies lets the faction look at it for nothing.
+     if(after<before&&score>0&&!plan.objective.clue&&strategy.clueAt(at,f)){score+=CLUE_STOP;reason+=` Stopping in ${p.regions.find(r=>r.id===at)?.name??at} on the way: one of Kazzak’s tokens lies there, and looking at it costs nothing.`;}
      // What the party agreed: a follower goes where the player's character is, a leader says where it expects him.
      const place=(id:string)=>p.regions.find(r=>r.id===id)?.name??id,order=orders[h!.id];
      if(plan.following){const more=Math.ceil(after/2),why=plan.joined?' (nothing to win alone yet)':'',fight=plan.objective.escort?'':`: ${named(plan.objective)} is fought at ${first(plan.following)}’s side`;reason=more?`Following ${first(plan.following)} to ${place(plan.objective.region)}${why}${fight}; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`Joining ${first(plan.following)} in ${place(plan.objective.region)}${why}${fight}.`;}
@@ -165,8 +186,25 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     // With the gold in hand and something in the Merchant's row worth having, a friendly town is worth the walk.
     // Told to rest and resupply: the nearest friendly town is where that is done.
     if(preparing(orders[h!.id])&&townAfter<townBefore){const trip=5+(townAfter===0?2:0);if(trip>score){score=trip;reason=`As agreed, no fight this turn: going to town to rest, train and shop${townAfter?` (${Math.ceil(townAfter/2)} more Travel ${Math.ceil(townAfter/2)===1?'action':'actions'})`:''}.`;}}
-    const want=shopping(h!);
-    if(want.value>SHOP_WORTH&&townAfter<townBefore){const trip=Math.min(8.5,2.5+want.value*.55)+(townAfter===0?1:0);if(trip>score){score=trip;reason=`Going to town for ${want.name}: it improves this character’s equipment, and the gold is there.`;}}
+    // A character standing where its plan needs it, on a War's post or beside the fight it came for, does not leave to shop.
+    const want=shopping(h!),posted=!!plan&&plan.objective.region===h!.location&&(!!plan.objective.war||plan.score>WORTH_WALKING);
+    if(want.value>shopWorth&&townAfter<townBefore&&!posted){const trip=(foe==='kelthuzad'?Math.min(10,3.5+want.value*.8):Math.min(8.5,2.5+want.value*.55))+(townAfter===0?1:0);if(trip>score){score=trip;reason=`Going to town for ${want.name}: it improves this character’s equipment, and the gold is there.`;}}
+    if(s.enemies.some(e=>e.region===at&&e.color==='blue')){
+     // Blue creatures are fought by whoever ends a move beside them, with his very next action, and he cannot leave or wait: it is
+     // a fight walked into. It is weighed with those who will be there for it: allies already in the region, and the plan's own
+     // party when it can still arrive in time. A fight likely lost is not walked into, whatever lies behind it.
+     // Who comes: an ally already there, or one these bots steer whose own plan leads through this region and who can still
+     // get there in time for the fight (with an action to spare when it is fought this turn).
+     const moves=h!.actions-1,comes=(a:Hero)=>{
+      if(a.location===at)return a.actions>0||!moves;
+      if(options.independent?.includes(a.id)||distance(p,a.location,at,f)>2||moves&&a.actions<2)return false;
+      const theirs=strategy.plan(a);
+      return !!theirs&&(theirs.objective.region===at||strategy.distance(at,theirs.objective.region,f)<strategy.distance(a.location,theirs.objective.region,f));
+     };
+     const mates=s.heroes.filter(a=>a.id!==h!.id&&faction(p,a.id)===f&&a.health>0&&comes(a));
+     const fight=strategy.guardFight(at,[h!,...mates]);
+     if(fight&&fight.win<strategy.GUARD_ODDS&&!equipped(p,h!).some(id=>card(p,id).leaveBlue||card(p,id).travelThroughBlue)){score=Math.min(score,PASS-2-(1-fight.win)*8);reason=`Not walking into the blue creatures in ${p.regions.find(r=>r.id===at)?.name??at}: whoever stops there must fight them at once, and ${mates.length?'the party':first(h!.id)+' alone'} would likely lose.`;}
+    }
     break;
    }
    case 'challenge': {
@@ -210,11 +248,20 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    case 'reroll': { const d = s.battle!.active!.dice.find(d => d.id === command.dice[0])!; score = d.value < s.battle!.active!.threat ? 12 - d.value : -5; reason = "Rerolling a miss or a dangerous low result."; break; }
    case 'wound': score = command.pet ? 30 : h!.health * 2 + h!.energy * .1; reason = "Assigning wounds while keeping participants alive."; break;
    case 'penalty': score = command.dice.reduce((n, id) => n + (s.battle!.active!.dice.find(d => d.id === id)?.color === 'green' ? 0 : -1), 0); break;
-   case 'manage': score = scoreLoadout(p,h!,command); reason = "Choosing a complete loadout within slot, category and energy limits."; break;
+   case 'manage': score = scoreLoadout(p,h!,command,bias); reason = "Choosing a complete loadout within slot, category and energy limits."; break;
    case 'train': score = trainValue(h!,command.cards); reason = "These powers improve the strongest loadout this character can equip."; break;
    case 'town': {
     const op = command.operations[0];
-    if (op?.op === 'buy') { const c = card(p, op.card); score = c.level <= h!.level&&usableItem(p,h!,c) ? itemGain(h!,c.id,op.discard)-dear(h!,c.price)*.4-1.2 : -5; if(score>SHOP_WORTH)score+=4; if (op.discard === op.card) score = -20; }
+    if (op?.op === 'buy') {
+     // Every purchase of the visit, each weighed with the gold and the bag the ones before it left: the visit is one action.
+     let buyer=h!,worth=0,usable=true;
+     for(const buy of command.operations)if(buy.op==='buy'){
+      const c=card(p,buy.card);if(!(c.level<=buyer.level&&usableItem(p,buyer,c))){usable=false;break;}
+      worth+=itemGain(buyer,c.id,buy.discard)-dear(buyer,c.price)*.4;
+      buyer={...buyer,gold:buyer.gold-c.price,bag:[...buyer.bag.filter(v=>v!==buy.discard),c.id]};
+     }
+     score=usable?worth-1.2+(worth>.2&&stalled(h!)?IDLE_GAIN:0):-5; if(score>shopWorth)score+=4; if (command.operations.some(o=>o.op==='buy'&&o.discard===o.card)) score = -20;
+    }
     else if (op?.op === 'sell') score = h!.bag.includes(op.card) && bagSizeValue(p, h!) >= 3 ? 2 : -5;
     else if(op?.op==='train')score=trainValue(h!,command.operations.filter(o=>o.op==='train').map(o=>o.card))+.1;
     else score = -1;
@@ -230,8 +277,8 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    case 'quest': { const level = s.heroes.filter(h => faction(p, h.id) === s.reward?.faction).reduce((n,h) => n + h.level,0) / (s.heroes.length/2); score = 5 - Math.abs((command.tier === 'green' ? 2 : command.tier === 'yellow' ? 3 : 4) - level) * 3; reason = "Choosing quest difficulty for the faction’s level."; break; }
    case 'skip-quest': score=5;reason='All replacement quest decks are empty; continuing the campaign.';break;
    case 'bid': {
-    const value=s.auction?cardValue(p,s.auction.item,h!):0;
-    const reserve=h!.level<4?3:1,limit=Math.max(0,Math.min(h!.gold-reserve,Math.floor(value*.8)));
+    const value=s.auction?itemValue(p,s.auction.item,h!):0;
+    const kept=foe==='kelthuzad'?0:h!.level<4?3:1,limit=Math.max(0,Math.min(h!.gold-kept,Math.floor(value*(foe==='kelthuzad'?1:.8))));
     score=-Math.abs(command.amount-limit);reason = "Valuing this auction item while reserving gold for class development.";break;
    }
    case 'peek':score=40;reason="Investigating the clue before spending an action on Kazzak.";break;
@@ -289,7 +336,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     if(p.regions.find(r=>r.id===h!.location)?.home===f)score=-20;
     reason='Using Portal to bring a badly injured party home for recovery.';break;
    }
-   case 'loot':score=cardValue(p,command.card,h!)+(usableItem(p,h!,card(p,command.card))?2:0)-(command.discard?cardValue(p,command.discard,h!):0);reason='Taking useful loot without discarding a stronger item.';break;
+   case 'loot':score=itemValue(p,command.card,h!)+(usableItem(p,h!,card(p,command.card))?2:0)-(command.discard?itemValue(p,command.discard,h!):0);reason='Taking useful loot without discarding a stronger item.';break;
    default: score = 0;
   }
   const tactical=tacticalScore(p,s,command,riskOf(h?.id),worth);if(tactical){score=tactical.score;reason=tactical.reason;}
