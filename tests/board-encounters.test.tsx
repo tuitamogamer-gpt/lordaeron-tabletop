@@ -8,6 +8,7 @@ import { addWorld } from '../src/rules/events';
 import { legalActions } from '../src/rules/legal';
 import type { State } from '../src/rules/model';
 import { view } from '../src/rules/view';
+import { bossToken } from '../src/campaign/event-tokens';
 import CampaignMap from '../src/campaign/Map';
 import EncounterPanel from '../src/campaign/EncounterPanel';
 import { questMarkers } from '../src/campaign/map-state';
@@ -58,10 +59,14 @@ describe('a War on the board', () => {
 });
 
 describe('a Boss that has come up as an encounter', () => {
- it('stands in its region as the painted Boss token', () => {
+ it('stands in its region as a Boss token of its own: the face its card names, a crown and its name', () => {
   const ui = render(board(atWar()));
   const boss = screen.getByRole('button', { name: `${BOSS.name} · ${p.regions.find(r => r.id === BOSS.boss!.region)!.name}` });
-  expect(boss.querySelector('image')?.getAttribute('href')).toBe('/assets/tokens/boss-encounter.webp');
+  // Every boss used to be the same grey token (tests/events-and-bots.test.tsx has each of the seven).
+  expect(boss.querySelector('image')?.getAttribute('href')).toBe(bossToken(BOSS.id).src);
+  expect(boss.querySelector('image')?.getAttribute('href')).not.toBe('/assets/tokens/boss-encounter.webp');
+  expect(boss.querySelector('.boss-token-name')?.textContent).toBe(bossToken(BOSS.id).name);
+  expect(boss.querySelector('.boss-token-crown')).not.toBeNull();
   expect(ui.container.querySelectorAll('.encounter-token-halo.boss')).toHaveLength(1);
  });
 });

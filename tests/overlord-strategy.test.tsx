@@ -358,7 +358,8 @@ describe('Kel’Thuzad: the best equipment a faction can get', () => {
   // Six items in the Merchant's row: fifteen pairs, every one within the purse and the bag.
   expect(pairs).toHaveLength(15);
   for (const c of pairs) expect(c.operations.reduce((n, o) => n + card(p, o.card).price, 0)).toBeLessThanOrEqual(30);
-  const best = visits.map(c => ({ c, d: decide(p, everyone(s), [c])! })).sort((a, b) => b.d.score - a.d.score)[0];
+  // Among the visits that buy: a lesson, where one improves the character, comes before either (tests/events-and-bots.test.tsx).
+  const best = visits.filter(c => c.operations.length > 0 && c.operations.every(o => o.op === 'buy')).map(c => ({ c, d: decide(p, everyone(s), [c])! })).sort((a, b) => b.d.score - a.d.score)[0];
   expect(buys(best.c)).toEqual(['Scimitar', 'Ravenwood Bow']);
   // The pair is worth more than its better half alone, and the rules take it as one action.
   const single = visits.find(c => c.operations.length === 1 && buys(c)[0] === 'Ravenwood Bow')!;

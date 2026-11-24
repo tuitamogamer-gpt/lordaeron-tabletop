@@ -117,6 +117,8 @@ describe('a faction at its peak', () => {
 
  it('attacks once everyone is rested', () => {
   const { s, horde } = atTheGates();
+  // With gold for a lesson that improved it, a character would learn it first (tests/events-and-bots.test.tsx).
+  for (const h of horde) h.gold = 0;
   const choice = decide(p, all(s), legalActions(p, s).filter(c => 'hero' in c && faction(p, c.hero) === 'horde' && ['challenge', 'rest', 'travel', 'train'].includes(c.type)))!;
   expect(choice.command).toMatchObject({ type: 'challenge', target: s.overlord.id });
   expect(choice.command.type === 'challenge' && choice.command.allies.length).toBe(2);

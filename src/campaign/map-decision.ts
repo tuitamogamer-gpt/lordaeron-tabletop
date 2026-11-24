@@ -21,6 +21,8 @@ export type MapDecision = {
  rule: string;
  /** Which of several such choices this is: "Horde · group 1 of 2". */
  progress?: string;
+ /** The Event asks a faction, not a character: anyone playing a character of that faction answers (multiplayer/ownership.ts). */
+ faction?: Faction;
  /** The pieces that may be picked up. Without them one given piece moves: `piece`, standing in `from`. */
  sources?: MapSource[];
  from?: string;
@@ -74,14 +76,14 @@ export function mapDecision(state: GameView, legal: Command[]): MapDecision | un
    targets.push({ region: c.choice.region!, command: c, source: key });
   }
   const left = state.eventFlow!.steps.filter(v => v.kind === 'beasts' && v.faction === step.faction).length;
-  return { ...base, kind: 'beasts', progress: `${factionWord(step.faction)} · group ${Math.max(1, 3 - left)} of 2`, sources: [...sources.values()], targets, verb: 'Move the group here', skip: skipCommand && { command: skipCommand, label: 'Move no group' } };
+  return { ...base, kind: 'beasts', faction: step.faction, progress: `${factionWord(step.faction)} · group ${Math.max(1, 3 - left)} of 2`, sources: [...sources.values()], targets, verb: 'Move the group here', skip: skipCommand && { command: skipCommand, label: 'Move no group' } };
  }
  if (step.kind === 'zeppelin' || step.kind === 'nefarian') {
   const targets = choices.filter(c => c.choice.region).map(c => ({ region: c.choice.region!, command: c as Command }));
   if (!targets.length) return undefined;
   if (step.kind === 'zeppelin') return { ...base, kind: 'zeppelin', from: state.heroes.find(h => h.id === step.hero)!.location, piece: { name: first(step.hero), token: `h:${step.hero}` }, targets, verb: 'Fly here', skip: skipCommand && { command: skipCommand, label: `${first(step.hero)} stays` } };
   const boss = p.overlords.find(o => o.id === state.overlord.id)!;
-  return { ...base, kind: 'nefarian', title: `${boss.name} advances`, rule: `Fate moves ${boss.name} toward the Bulwark. Several regions are equally close: choose where he lands. ${event.name}: ${eventText(event)}`, from: state.overlord.region, piece: { name: boss.name, token: 'overlord' }, targets, verb: `Move ${boss.name.split(' ')[0]} here` };
+  return { ...base, kind: 'nefarian', faction: step.faction, progress: factionWord(step.faction) || undefined, title: `${boss.name} advances`, rule: `Fate moves ${boss.name} toward the Bulwark. Several regions are equally close: choose where he lands. ${event.name}: ${eventText(event)}`, from: state.overlord.region, piece: { name: boss.name, token: 'overlord' }, targets, verb: `Move ${boss.name.split(' ')[0]} here` };
  }
  return undefined;
 }

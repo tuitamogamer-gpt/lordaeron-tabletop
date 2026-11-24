@@ -227,5 +227,25 @@
 .encounter-token-halo.boss{stroke:#d9b3ff;filter:drop-shadow(0 0 5px #a45cff)}
 /* On the table overview the board is small: the War and Boss tokens are drawn larger there, as the town marks are. */
 .territorial-map.overview .world-map-marker>.encounter-token-art,.territorial-map.overview .world-map-marker>.encounter-token-halo{transform:scale(1.35);transform-box:fill-box;transform-origin:center}
+/* ---------- What an Event puts on the board (24. 11. 2026.): a boss with its own face and name, the plague, a bounty ---------- */
+.boss-token-ring{fill:none;stroke:#e9cfff;stroke-width:3;vector-effect:non-scaling-stroke}
+.boss-token-pulse{fill:none;stroke:#c58cff;stroke-width:2.5;opacity:.5;vector-effect:non-scaling-stroke;pointer-events:none}
+.boss-token-body .boss-token-crown{fill:#f0cf74;stroke:#3c2445;stroke-width:1.6;stroke-linejoin:round}
+.boss-token-name{font:800 10.5px var(--sans);fill:#f4e3ff;paint-order:stroke;stroke:#1d0f29;stroke-width:3.4;stroke-linejoin:round;letter-spacing:.02em;pointer-events:none}
+.world-map-marker:hover .boss-token-ring,.world-map-marker:focus-visible .boss-token-ring{stroke:#fff6ca;stroke-width:4}
+.encounter-token-halo.plague{fill:#12200c;stroke:#b9e86a;filter:drop-shadow(0 0 4px #7fd22e)}
+.plague-token-ring{fill:none;stroke:#d6f59a;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.plague-token-body .encounter-token-art{opacity:.82}
+.plague-token-skull{fill:#f3ffd9;stroke:#16240c;stroke-width:.9;paint-order:stroke;pointer-events:none}
+.portrait-token-bounty{pointer-events:none}
+.bounty-mark-plate{fill:#7a1710;stroke:#ffd98a;stroke-width:1.6}
+.bounty-mark-ring{fill:none;stroke:#ffe9b8;stroke-width:1.4}
+.bounty-mark-cross{fill:none;stroke:#ffe9b8;stroke-width:1.4;stroke-linecap:round}
+.bounty-mark-dot{fill:#ffe9b8}
+.territorial-map.overview .boss-token-body,.territorial-map.overview .plague-token-body{transform:scale(1.25)}
+@media(prefers-reduced-motion:no-preference){
+ .boss-token-pulse{transform-box:fill-box;transform-origin:center;animation:boss-pulse 2.4s ease-out infinite}
+ @keyframes boss-pulse{0%{transform:scale(.86);opacity:.75}80%,100%{transform:scale(1.34);opacity:0}}
+}
 /* The mat the trays lie on: the war table's leather under the three circles. */
 .combat-token-area .combat-token-boxes{border-radius:5px;background:url('/assets/combat/mat.webp') center / 100% 100% no-repeat;box-shadow:0 3px 10px #000a,inset 0 0 0 1px #00000066}

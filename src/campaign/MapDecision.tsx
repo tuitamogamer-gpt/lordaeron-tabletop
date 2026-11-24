@@ -35,7 +35,8 @@ export function MapDecisionBar({ decision, source, target, arrival, overlord, on
  return <section className={`map-decision-bar kind-${decision.kind}`} role="group" aria-label={`Decision on the map: ${decision.title}`}>
   {face && <img className="map-decision-card" src={face.src} width={face.width} height={face.height} alt={`${decision.title} event card`} tabIndex={0} draggable={false} />}
   <div className="map-decision-text">
-   <span className="eyebrow">{who}{decision.progress ? ` · ${decision.progress}` : ''}</span>
+   {/* An Event that asks a faction names the faction, not the character the rules happen to point at: that one may be a bot. */}
+   <span className="eyebrow">{decision.faction ? `${decision.progress ? `${decision.progress} · ` : ''}the faction decides` : `${who}${decision.progress ? ` · ${decision.progress}` : ''}`}</span>
    <h3>{decision.title}</h3>
    <p>{decision.rule}</p>
   </div>

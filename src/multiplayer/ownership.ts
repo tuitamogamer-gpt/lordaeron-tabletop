@@ -1,6 +1,6 @@
 import { faction } from '../rules/common.js';
 import type { Command, ContentPack, State } from '../rules/model.js';
-type DecisionState=Pick<State,'heroes'|'faction'|'phase'|'battle'|'reward'>;
+type DecisionState=Pick<State,'heroes'|'faction'|'phase'|'battle'|'reward'>&Partial<Pick<State,'eventFlow'>>;
 export function decisionOwners(p:ContentPack,s:DecisionState,c:Command):string[]{
  const team=(f=s.faction)=>s.heroes.filter(h=>faction(p,h.id)===f).map(h=>h.id);
  if(c.type==='attacker'){
@@ -19,6 +19,10 @@ export function decisionOwners(p:ContentPack,s:DecisionState,c:Command):string[]
  // A reward is the party's to hand out: every surviving participant has a say, so a player can give an item to the ally beside him
  // and a bot does not take one while a player stands in the same party. Who receives it is still asked (server/rooms.ts > requiredFor).
  if((c.type==='reward'||c.type==='claim-relic')&&s.phase==='reward'&&s.reward?.eligible.includes(c.hero))return[...s.reward.eligible];
+ // An Event that asks a faction, not a character (pushing the blue creatures of The Beasts of Lordaeron, replacing a quest under
+ // New Horizons, moving Nefarian) is the whole faction's to answer (24. 11. 2026.). The rules name one character for it, the one
+ // with the most experience; where that was a bot, the bot answered though a player sat at the table.
+ if(c.type==='event-choice'){const step=s.eventFlow?.steps[0];if(step?.faction&&step.hero===c.hero)return team(step.faction);}
  if('hero'in c)return[c.hero];
  if(c.type==='armor')return team(c.faction);
  if(c.type==='quest')return s.reward?.replacementFaction?team(s.reward.replacementFaction):s.reward?.eligible??[];

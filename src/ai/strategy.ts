@@ -3,7 +3,7 @@ import { beginBattle, poolPenalties, stats } from '../rules/combat.js';
 import { apply } from '../rules/game.js';
 import { abilityCommands } from '../rules/legal.js';
 import { availableCards, immune } from '../rules/effects.js';
-import { activeEvent, distances } from '../rules/world.js';
+import { activeEvent, distances, plagued } from '../rules/world.js';
 import type { Boxes, ContentPack, DiceFilter, Die, Effect, Enemy, Faction, Hero, Reward, State } from '../rules/model.js';
 import type { GameView } from '../rules/view.js';
 import { abilityScore, chance, dieHazard, projectedBoxes } from './tactics.js';
@@ -421,11 +421,26 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   }
   return errands.get(side)!.get(h.id);
  };
+ /**
+  * What the Events on the table pay for blue creatures (24. 11. 2026.; rules/event-rewards.ts). Bots counted every blue creature
+  * for 3 whatever was in play: Ears of the Scourge (1 XP each and gold for half its attack), The Winds of Plague (2 XP each in the
+  * Plaguelands) and Cleanse the Land (4 gold and 2 XP for every character of the first faction to bring down an attack of 10).
+  */
+ const blueBonus = (o: Objective, party: Hero[]) => {
+  const blue = o.enemies.filter(e => e.color === 'blue'), attack = (e: Enemy) => p.creatures.find(c => c.id === e.creature)?.stats.blue.attack ?? 0, table = s as unknown as State;
+  const ears = activeEvent(p, table, 'ears'), winds = activeEvent(p, table, 'winds'), cleanse = activeEvent(p, table, 'cleanse'), side = faction(p, party[0].id);
+  const counted = winds ? blue.filter(e => plagued(p, e.region)) : ears ? blue : [];
+  let worth = counted.length * (winds ? 2 : 1) * 2.8 + (ears ? sum(counted.map(e => Math.floor(attack(e) / 2))) * .45 : 0);
+  if (cleanse) { const team = s.heroes.filter(a => faction(p, a.id) === side), have = sum((cleanse.trophies?.[side] ?? []).map(attack)); worth += Math.min(1, sum(blue.map(attack)) / Math.max(1, 10 - have)) * (sum(team.map(a => a.level === 5 ? 0 : 2)) * 2.8 + team.length * 4 * .45); }
+  return worth;
+ };
  const rewardValue = (o: Objective, party: Hero[]) => {
   if (o.clue) return clueWorth(faction(p, party[0].id));
   // Urgency grows toward the end of a 30-turn game; in Defeat the Overlord it grows with each extra lap instead.
   if (o.boss === s.overlord.id) return 65 + (!s.variants?.overlordOnly ? s.turn * .7 : ((s.lap ?? 1) - 1) * 21 + ((s.lap ?? 1) > 1 ? s.turn * .7 : 0)) + nefarianUrgency(nefarian) + (lastStand(o, party) ? PEAK_URGENCY : 0);
-  if (!o.reward) return o.enemies.some(e => e.color === 'blue') ? 3 : 5;
+  // The opposing party itself: under Mounting Hatreds the first faction to win a PvP fight is paid for each victorious participant.
+  if (o.pvp && !o.bounty) { const feud = activeEvent(p, s as unknown as State, 'hatreds'), strong = feud && sum(s.heroes.filter(a => faction(p, a.id) === faction(p, party[0].id)).map(a => a.xp)) >= sum(s.heroes.filter(a => faction(p, a.id) !== faction(p, party[0].id)).map(a => a.xp)); return 5 + (feud ? party.length * ((strong ? 1 : 2) * 2.8 + (strong ? 8 : 4) * .45) : 0); }
+  if (!o.reward) return o.enemies.some(e => e.color === 'blue') ? 3 + blueBonus(o, party) : 5;
   // A bounty pays every character of the faction, whoever fought.
   if (o.bounty) { const team = s.heroes.filter(a => faction(p, a.id) === faction(p, party[0].id)); return 5 + sum(team.map(a => a.level === 5 ? 0 : o.reward!.xp)) * 2.8 + (team.some(a => a.level < 5 && a.xp + o.reward!.xp >= p.xp[a.level]) ? 3 : 0); }
   const q = p.quests.find(q => q.id === o.quest), r = o.reward;
@@ -542,7 +557,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
    if (o.clue) return o.region === h.location || errand(h) === o.region;
    if (o.boss && !o.reward && h.level < 3) return false;
    if (taken?.has(o.region) && o.region !== h.location) return false;
-   return o.enemies[0]?.color !== 'blue' || o.region === h.location || s.enemies.some(e => e.region === o.region && e.faction === side);
+   // Blue creatures are gone for only where they stand in the way, unless an Event on the table pays for them.
+   return o.enemies[0]?.color !== 'blue' || o.region === h.location || s.enemies.some(e => e.region === o.region && e.faction === side) || blueBonus(o, [h]) > 0;
   }).sort((a,b)=>distance(h.location,a.region,side)-distance(h.location,b.region,side));
   // A named objective is the only one considered: with whom it is taken is still worked out below.
   for (const o of pin ? [pin] : candidateObjectives(eligible, s.overlord.id)) {

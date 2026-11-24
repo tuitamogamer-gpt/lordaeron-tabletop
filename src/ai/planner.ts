@@ -88,12 +88,35 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
   * in its town for ten turns. With nothing else to do, whatever makes the character stronger is worth more than waiting.
   */
  const IDLE_GAIN=1.5,stalled=(h:Hero)=>{const plan=strategy.plan(h);return !plan||!plan.following&&!plan.objective.war&&!plan.objective.escort&&plan.score<=WORTH_WALKING;};
+ /**
+ * Bots sat on their gold (24. 11. 2026.). The report: "instead of preparing for the Lich and taking spells, they beat quests."
+ * Measured at turn 20 of a campaign against Kel’Thuzad: a hunter with 33 gold had learned 3 of his 11 powers, a druid with 32
+ * gold 2 of 12, though lessons that improved their loadouts were on offer. A lesson was weighed like an item (3 per point of
+ * improvement), and every step toward a quest scored higher: the lesson waited until there was nothing else to do.
+ *
+ * A lesson is worth half as much again (LESSON_DUE against LESSON_WORTH) once it is due: when the character carries a full
+ * purse (PURSE), in the last turns of a 30-turn campaign (LAST_TURNS), after which the gold buys nothing, and on the way to
+ * the Overlord. It then comes before the walk. It is not due from the first turn: sixteen campaigns were played with every
+ * lesson weighed so, and the factions were a quarter of a level behind at turn 12 and lost more fights, because the actions
+ * spent learning at level 1 were the ones that reach the first quests.
+ *
+ * One thing a lesson does not take: the last action of a character whose fight is at hand, the one it came for, with its
+ * party standing there able to fight. The party fights this turn, and the lesson is learned at the start of the next one. With
+ * both actions in hand a lesson that is due comes first and the fight second, fought with what was learned. An ally told to be
+ * careful is the exception: it learns before it fights, whichever action that takes.
+ */
+ const LESSON_WORTH=3,LESSON_DUE=4.5,PURSE=10,LAST_TURNS=24,BEFORE_OVERLORD=5;
+ const due=(h:Hero)=>h.gold>=PURSE||!s.variants?.overlordOnly&&s.turn>=LAST_TURNS;
+ const fightAtHand=(h:Hero)=>{const plan=strategy.plan(h);return h.actions<2&&!!plan&&!plan.objective.clue&&!plan.objective.war&&plan.objective.region===h.location&&plan.score>0&&plan.party.every(id=>s.heroes.some(v=>v.id===id&&v.location===h.location&&v.actions>0&&v.health>0));};
  const trainValue=(h:Hero,ids:string[])=>{
   const key=`${h.id}:${[...ids].sort().join(',')}`;
   if(!training.has(key)){
    const next={...h,learned:[...h.learned,...ids]};
    const gain=bestEquipment(next)-bestEquipment(h),cost=ids.reduce((n,id)=>n+card(p,id).price,0);
-   training.set(key,gain*3-dear(h,cost)*.3-1.2+(ids.length>1?.25:0)+(gain>.05&&stalled(h)?IDLE_GAIN:0));
+   // On the way to the Overlord a character first learns what its gold still buys.
+   const plan=strategy.plan(h),ahead=!!plan&&plan.objective.boss===s.overlord.id&&!plan.objective.clue&&gain>.2;
+   const worth=gain*(ahead||due(h)?LESSON_DUE:LESSON_WORTH)-dear(h,cost)*.3-1.2+(ids.length>1?.25:0)+(gain>.05&&stalled(h)?IDLE_GAIN:0)+(ahead?BEFORE_OVERLORD:0);
+   training.set(key,!ahead&&fightAtHand(h)&&orders[h.id]?.stance!=='careful'?Math.min(worth,PASS+.5):worth);
   }
   return training.get(key)!;
  };
@@ -253,7 +276,9 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    case 'wound': score = command.pet ? 30 : h!.health * 2 + h!.energy * .1; reason = "Assigning wounds while keeping participants alive."; break;
    case 'penalty': score = command.dice.reduce((n, id) => n + (s.battle!.active!.dice.find(d => d.id === id)?.color === 'green' ? 0 : -1), 0); break;
    case 'manage': score = scoreLoadout(p,h!,command,bias); reason = "Choosing a complete loadout within slot, category and energy limits."; break;
-   case 'train': score = trainValue(h!,command.cards); reason = "These powers improve the strongest loadout this character can equip."; break;
+   case 'train': {
+    score = trainValue(h!,command.cards); const plan=strategy.plan(h!);
+    reason = plan&&plan.objective.boss===s.overlord.id&&!plan.objective.clue?`Learning these before facing ${named(plan.objective)}: they improve the strongest loadout this character can equip, and the gold buys nothing after that fight.`:"These powers improve the strongest loadout this character can equip."; break; }
    case 'town': {
     const op = command.operations[0];
     if (op?.op === 'buy') {
@@ -291,26 +316,51 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    case 'event-choice':{
     const step=s.eventFlow?.steps[0],a=command.choice;
     score=a.mode==='skip'?0:1;reason="Choosing an event benefit for the hero’s current needs.";
-    if(a.mode==='skip')break;
+    if(a.mode==='skip'){
+     if(step?.kind==='zeppelin'){const plan=strategy.plan(h!);reason=plan?h!.location===plan.objective.region?`Staying: ${first(h!.id)} already stands where ${named(plan.objective)} is.`:`Staying: no flight point is a Travel action nearer to ${named(plan.objective)}.`:'Staying: nothing to fly to.';}
+     break;
+    }
     if(step?.kind==='professions')score=a.mode==='gold'?h!.level:Math.min(capacity(p,h!).health-h!.health,a.health??0)*2+Math.min(capacity(p,h!).energy-h!.energy,h!.level-(a.health??0));
     if(step?.kind==='retrain')score=a.mode==='gold'?h!.level*2:(a.talents??[]).reduce((n,id)=>n+itemValue(p,id),0)-h!.talents.reduce((n,id)=>n+itemValue(p,id),0);
     if(step?.kind==='tribute')score=-itemValue(p,a.card!);
     if(step?.kind==='sell')score=Math.floor(card(p,a.card!).price/2)-itemValue(p,a.card!)*2;
-    if(step?.kind==='merchants')score=card(p,a.card!).level<=h!.level?itemValue(p,a.card!)+2-Math.ceil(card(p,a.card!).price/2)*.2-(a.discard?itemValue(p,a.discard):0):-1;
+    // At half price: by what the item adds to what the character can equip, as a purchase in town is weighed.
+    if(step?.kind==='merchants'){const c=card(p,a.card!),gain=c.level<=h!.level&&usableItem(p,h!,c)?itemGain(h!,c.id,a.discard):0;score=gain>.3?gain+1-Math.ceil(c.price/2)*.15:-1;}
     if(step?.kind==='zeppelin'){
-     const goals=s.enemies.filter(e=>e.faction===f);score=Math.max(0,...goals.map(e=>distance(p,h!.location,e.region,f)-distance(p,a.region!,e.region,f)))-1;
-     if(s.enemies.some(e=>e.color==='blue'&&e.region===a.region))score-=5;
+     // The Goblin Zeppelin carries a character to a flight point of its own faction (24. 11. 2026.). A bot used to take it wherever it
+     // came nearer to any quest creature of its faction: one that had walked two Travel actions to the fight it agreed on flew off
+     // to another quest. It now flies only where that saves it at least a Travel action on the way to what it is going for, its
+     // plan, which holds what the party agreed; a character already there stays.
+     const plan=strategy.plan(h!),before=plan?strategy.distance(h!.location,plan.objective.region,f):0,after=plan?strategy.distance(a.region!,plan.objective.region,f):0;
+     const fight=strategy.guardFight(a.region!,[h!]);
+     score=!plan||before-after<2?-3:fight&&fight.win<strategy.GUARD_ODDS?-20:(before-after)*.9;
+     if(plan)reason=`Flying to ${p.regions.find(r=>r.id===a.region)?.name??a.region}: ${Math.floor((before-after)/2)} Travel ${Math.floor((before-after)/2)===1?'action':'actions'} nearer to ${named(plan.objective)}.`;
     }
     if(step?.kind==='horizons'){
      const q=p.quests.find(q=>q.id===a.quest)!,level=s.heroes.filter(h=>faction(p,h.id)===f).reduce((n,h)=>n+h.level,0)/(s.heroes.length/2),tier=a.tier==='green'?2:a.tier==='yellow'?3:4;
      score=Math.abs(q.level-level)-Math.abs(tier-level)-1;
+     // A quest a character of the faction is going for, or one the party named for an ally, is not the one to give up.
+     const team=s.heroes.filter(v=>faction(p,v.id)===f);
+     if(team.some(v=>strategy.plan(v)?.objective.quest===q.id)||strategy.targets(f).some(o=>o.quest===q.id&&team.some(v=>orders[v.id]?.target===targetKey(o)))){score=-6;reason=`Keeping “${q.name}”: the faction is going for it.`;}
     }
     if(step?.kind==='beasts'){
+     // The Beasts of Lordaeron: a faction pushes a group of blue creatures up to two regions (24. 11. 2026.). A push used to be
+     // weighed by where the group ends alone, so a group was moved for the sake of moving it and one that stood on the faction's own
+     // quest was as likely to stay. A push is now worth what the new region is worth over the one the group leaves: away from this
+     // faction's characters, its quest creatures and where its characters are headed, toward the other faction's and onto its quests.
      const friendly=s.heroes.filter(h=>faction(p,h.id)===f),enemy=s.heroes.filter(h=>faction(p,h.id)!==f);
-     score=Math.min(...friendly.map(h=>distance(p,a.region!,h.location,f)))-Math.min(...enemy.map(h=>distance(p,a.region!,h.location,f)));
-     if(s.enemies.some(e=>e.region===a.region&&e.faction===f))score-=4;
+     const headed=new Set(friendly.map(v=>strategy.plan(v)?.objective.region));
+     const ours=(at:string)=>headed.has(at)||s.enemies.some(e=>e.region===at&&e.faction===f),theirs=(at:string)=>s.enemies.some(e=>e.region===at&&!!e.faction&&e.faction!==f);
+     const worth=(at:string)=>Math.min(...friendly.map(h=>distance(p,at,h.location,f)))-Math.min(...enemy.map(h=>distance(p,at,h.location,f)))-(ours(at)?4:0)+(theirs(at)?3:0);
+     const from=s.enemies.find(e=>e.id===a.enemy)?.region??a.region!,name=(id:string)=>p.regions.find(r=>r.id===id)?.name??id;
+     score=worth(a.region!)-worth(from);
+     reason=ours(from)&&!ours(a.region!)?`Pushing the blue creatures out of ${name(from)}, where the faction is headed.`:theirs(a.region!)?`Pushing the blue creatures into ${name(a.region!)}, onto a quest of the other faction.`:`Pushing the blue creatures to ${name(a.region!)}: away from the faction’s characters, toward the other’s.`;
     }
-    if(step?.kind==='nefarian')score=1;
+    if(step?.kind==='nefarian'){
+     // Every region offered is as near the Bulwark as the others; what differs is who can reach him there.
+     const near=(side:boolean)=>Math.min(...s.heroes.filter(v=>(faction(p,v.id)===f)===side).map(v=>distance(p,a.region!,v.location,faction(p,v.id))));
+     score=1+(near(false)-near(true))*.2;reason=`Moving Nefarian to ${p.regions.find(r=>r.id===a.region)?.name??a.region}: nearer to the faction’s characters than to the other’s.`;
+    }
     break;
    }
    case 'respawn': score = p.regions.find(r => r.id === command.region)?.town ? 3 : 0; reason = "Returning to a safe region to recover."; break;
