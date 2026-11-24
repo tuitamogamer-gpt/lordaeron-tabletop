@@ -167,6 +167,10 @@
 .campaign-app .retrain-option>.quiet-button{width:100%;min-height:30px;padding:4px 8px;font-size:11px}
 .campaign-app .retrain-option.selected>.quiet-button{border-color:#d7b878;background:#3a3120;color:#fff0cf}
 .retrain-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding-top:8px;border-top:1px solid #8b734740}
+/* A character without a talent: nothing to lay out, only what the card still offers it. */
+.retrain-none{display:grid;gap:10px}
+.retrain-none-note{margin:0;color:#d8cfb4;font-size:14px;line-height:1.45}
+.retrain-none .retrain-actions{justify-content:center;border-top:0;padding-top:0}
 
 /* ---------- Professions and Crafts: what each choice leaves the character with ---------- */
 .profession-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}

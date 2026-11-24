@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { usableItem } from '../src/ai/loadout';
 import { partyOrders, targetKey, type Orders, type Tactics } from '../src/ai/orders';
 import { decide } from '../src/ai/planner';
@@ -161,6 +161,52 @@ describe('an Event that asks a faction, not a character', () => {
   const s = asked(leads(createGame(p, DEFAULT_SETUP), MAGE), 'horizons', 'horizons', MAGE, 'horde');
   const ui = render(<WorldDecision state={view(s, [WARRIOR])} legal={legalActions(p, s)} send={vi.fn()} inspect={vi.fn()} botStep={() => {}} botReady={false} auto={false} toggleBots={() => {}} />);
   expect(ui.container.querySelector('.world-decision .eyebrow')?.textContent).toBe('Horde · the faction decides');
+ });
+});
+
+describe('an Event asked of a character that has nothing yet', () => {
+ const dialog = (s: State, send = vi.fn()) => render(<WorldDecision state={view(s, [WARRIOR])} legal={legalActions(p, s)} send={send} inspect={vi.fn()} botStep={() => {}} botReady={false} auto={false} toggleBots={() => {}} />);
+
+ it('Another Path to Power: a character without a talent is offered its gold, and the table is drawn', () => {
+  // Reported with a picture: "The table could not be drawn · Unknown card: undefined", and reloading led back to the same
+  // Event. The talent editor read the level of the character's first talent; a character below level 2 has none.
+  const s = asked(createGame(p, DEFAULT_SETUP), 'retrain', 'retrain', WARRIOR), send = vi.fn();
+  expect(hero(s, WARRIOR).talents).toEqual([]);
+  expect(choices(s).map(c => c.choice.mode).sort()).toEqual(['gold', 'skip']);
+  const ui = dialog(s, send);
+  expect(ui.container.querySelector('.retrain-none-note')?.textContent).toBe(`${first(WARRIOR)} has no talent yet, so there is none to replace.`);
+  expect(ui.container.querySelector('.retrain-slots')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Take 2 gold' }));
+  expect(send).toHaveBeenLastCalledWith({ type: 'event-choice', hero: WARRIOR, choice: { mode: 'gold' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Take nothing' }));
+  expect(send).toHaveBeenLastCalledWith({ type: 'event-choice', hero: WARRIOR, choice: { mode: 'skip' } });
+ });
+
+ it('Another Path to Power: a character with talents still gets the editor', () => {
+  const s = createGame(p, DEFAULT_SETUP), h = hero(s, WARRIOR), talents = p.cards.filter(c => c.kind === 'talent' && c.classId === character(p, WARRIOR).classId && c.level <= 2);
+  h.level = 2; h.talents = [talents[0].id];
+  const ui = dialog(asked(s, 'retrain', 'retrain', WARRIOR));
+  expect(ui.container.querySelectorAll('.retrain-slot')).toHaveLength(1);
+  expect(ui.container.querySelector('.retrain-none-note')).toBeNull();
+  expect(ui.container.querySelectorAll('.retrain-option').length).toBeGreaterThan(1);
+ });
+
+ const STEPS: [string, EventStep['kind'], Faction?][] = [['professions', 'professions'], ['zeppelin', 'zeppelin'], ['merchants', 'merchants'], ['retrain', 'retrain'], ['sell', 'sell'], ['horizons', 'horizons', 'horde'], ['beasts', 'beasts', 'horde']];
+ it.each(STEPS)('%s: the choice is drawn at the first turn, when the character has no talent, an empty bag and five gold', (script, kind, f) => {
+  const s = asked(createGame(p, DEFAULT_SETUP), script, kind, WARRIOR, f);
+  expect(hero(s, WARRIOR)).toMatchObject({ level: 1, talents: [], bag: [] });
+  expect(() => dialog(s)).not.toThrow();
+  // And when it has nothing to pay with either.
+  cleanup(); hero(s, WARRIOR).gold = 0;
+  expect(() => dialog(s)).not.toThrow();
+ });
+
+ it('a Boss’s tribute and Nefarian’s move are drawn for it too', () => {
+  const tribute = createGame(p, DEFAULT_SETUP), boss = p.events.find(e => e.boss?.tribute)!;
+  addWorld(tribute, boss.id); tribute.phase = 'event'; tribute.eventFlow = { event: boss.id, started: true, moved: [], steps: [{ kind: 'tribute', hero: WARRIOR }] };
+  expect(() => dialog(tribute)).not.toThrow(); cleanup();
+  const nefarian = asked(createGame(p, { ...DEFAULT_SETUP, overlord: 'nefarian' }), 'hatreds', 'nefarian', WARRIOR, 'horde');
+  expect(() => dialog(nefarian)).not.toThrow();
  });
 });
 

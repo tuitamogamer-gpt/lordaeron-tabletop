@@ -95,22 +95,32 @@ export function EventItemChoices({ kind, hero, merchant, choices, send, inspect 
 export function RetrainChoices({ hero, gold, skip, send, inspect }: { hero: Hero; gold?: Command; skip?: Command; send: (c: Command) => void; inspect: (id: string) => void }) {
  const [talents, setTalents] = useState([...hero.talents]), [slot, setSlot] = useState(0);
  const name = character(p, hero.id).name.split(' ')[0], classId = character(p, hero.id).classId;
- const limit = card(p, hero.talents[slot]).level;
+ // A character that has not reached its first talent has none to replace (24. 11. 2026.). The editor read the level of its
+ // first talent all the same: "Unknown card: undefined", the table could not be drawn, and reloading led back to the same
+ // Event. The card still offers such a character its gold.
+ if (!hero.talents.length) return <div className="retrain-editor retrain-none">
+  <p className="retrain-none-note">{name} has no talent yet, so there is none to replace.</p>
+  <div className="retrain-actions">
+   {skip && <button className="quiet-button" onClick={() => send(skip)}>Take nothing</button>}
+   {gold && <button className="gold-button" onClick={() => send(gold)}>Take {hero.level * 2} gold</button>}
+  </div>
+ </div>;
+ const at = Math.min(slot, hero.talents.length - 1), limit = card(p, hero.talents[at]).level;
  const options = p.cards.filter(c => c.kind === 'talent' && c.classId === classId && c.level <= limit);
  const changed = talents.some((id, i) => id !== hero.talents[i]);
  return <div className="retrain-editor retrain-cards">
   <div className="retrain-slots" role="tablist" aria-label="Talents to replace">
-   {hero.talents.map((id, i) => <button key={id} type="button" role="tab" aria-selected={i === slot} className={`retrain-slot ${i === slot ? 'selected' : ''} ${talents[i] !== id ? 'changed' : ''}`} onClick={() => setSlot(i)} aria-label={`Talent ${i + 1}: ${pretty(card(p, talents[i]).name)}${talents[i] !== id ? `, replacing ${pretty(card(p, id).name)}` : ''}`}>
+   {hero.talents.map((id, i) => <button key={id} type="button" role="tab" aria-selected={i === at} className={`retrain-slot ${i === at ? 'selected' : ''} ${talents[i] !== id ? 'changed' : ''}`} onClick={() => setSlot(i)} aria-label={`Talent ${i + 1}: ${pretty(card(p, talents[i]).name)}${talents[i] !== id ? `, replacing ${pretty(card(p, id).name)}` : ''}`}>
     <span className="retrain-slot-card"><CardPortrait card={card(p, talents[i])} /></span>
     <span><small>Talent {i + 1} · level {card(p, id).level} or lower</small><strong>{pretty(card(p, talents[i]).name)}</strong>{talents[i] !== id && <em>replaces {pretty(card(p, id).name)}</em>}</span>
    </button>)}
   </div>
-  <div className="retrain-options" role="radiogroup" aria-label={`Replacement for ${card(p, hero.talents[slot]).name}`}>
+  <div className="retrain-options" role="radiogroup" aria-label={`Replacement for ${card(p, hero.talents[at]).name}`}>
    {options.map(c => {
-    const elsewhere = talents.some((id, i) => i !== slot && id === c.id), current = talents[slot] === c.id;
+    const elsewhere = talents.some((id, i) => i !== at && id === c.id), current = talents[at] === c.id;
     return <div key={c.id} className={`retrain-option ${current ? 'selected' : ''} ${elsewhere ? 'unavailable' : ''}`}>
      <CardThumbnail card={c} selected={current} onClick={() => inspect(c.id)} footer={`Level ${c.level} talent`} />
-     <button type="button" role="radio" aria-checked={current} className="quiet-button" disabled={elsewhere} onClick={() => setTalents(v => v.map((t, i) => i === slot ? c.id : t))} aria-label={`Take ${pretty(c.name)} as talent ${slot + 1}`}>{current ? (c.id === hero.talents[slot] ? 'Kept' : 'Chosen') : elsewhere ? 'In another slot' : c.id === hero.talents[slot] ? 'Keep' : 'Take'}</button>
+     <button type="button" role="radio" aria-checked={current} className="quiet-button" disabled={elsewhere} onClick={() => setTalents(v => v.map((t, i) => i === at ? c.id : t))} aria-label={`Take ${pretty(c.name)} as talent ${at + 1}`}>{current ? (c.id === hero.talents[at] ? 'Kept' : 'Chosen') : elsewhere ? 'In another slot' : c.id === hero.talents[at] ? 'Keep' : 'Take'}</button>
     </div>;
    })}
   </div>
