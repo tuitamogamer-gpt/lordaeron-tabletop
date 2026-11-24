@@ -1,7 +1,7 @@
 import { character, contentFor, faction } from '../rules/common.js';
 import type { ContentPack } from '../rules/model.js';
 import type { GameView } from '../rules/view.js';
-import { ORDER_MODES, PREPARE, targetKey, type OrderMode, type Orders } from './orders.js';
+import { ORDER_MODES, PREPARE, targetKey, warPost, type OrderMode, type Orders } from './orders.js';
 import type { Difficulty } from './planner.js';
 import { createStrategy, routeDistance, type Objective, type Plan } from './strategy.js';
 
@@ -13,7 +13,13 @@ export interface Proposal { mode: OrderMode; text: string; region?: string; risk
  * An objective the party can name for a bot that goes its own way or leads: `key` is what the order then holds (ai/orders.ts).
  * `own` is the one the bot chooses when nothing is named; `prepare` is to take no fight this turn.
  */
-export interface TargetOption { key: string; text: string; region?: string; risk?: 'low' | 'moderate' | 'high'; own?: boolean; prepare?: boolean }
+export interface TargetOption { key: string; text: string; region?: string; risk?: 'low' | 'moderate' | 'high'; own?: boolean; prepare?: boolean;
+ /** Something the table itself puts up (24. 11. 2026.): a War's region to hold, the bounty on an opposing character, one of Kazzak's tokens to look at. */
+ table?: 'war' | 'bounty' | 'token';
+ /** For those: how many Travel actions away it is, so that the council can say who is best placed for it. */
+ travel?: number;
+ /** What stands in the way of it: blue creatures in the region that the bot would likely lose to alone. */
+ warning?: string }
 /** How many objectives besides the bot's own the council offers under one agreement. */
 export const TARGET_CHOICES = 3;
 /**
@@ -29,7 +35,7 @@ const listed = (names: string[]) => names.length < 2 ? names.join('') : `${names
 const away = (n: number) => n ? `${n} Travel away` : 'already there';
 const riskOf = (win: number) => win > .8 ? 'low' : win > .5 ? 'moderate' : 'high';
 /** An objective at the head of a line: the quest by its name, a creature or a boss as it is called. */
-const titled = (o: Objective) => o.quest ? `Quest “${o.label}”` : o.clue ? 'A clue to Kazzak' : o.label;
+const titled = (o: Objective) => o.quest ? `Quest “${o.label}”` : o.clue ? 'A clue to Kazzak' : o.bounty ? `${o.label[0].toUpperCase()}${o.label.slice(1)}` : o.label;
 const fought = (plan: Plan) => !plan.objective.war && !plan.objective.escort && !plan.objective.clue;
 
 /**
@@ -88,7 +94,21 @@ export function counsel(pack: ContentPack, s: GameView, heroes: string[], diffic
    }).sort((a, b) => b.score - a.score || a.key.localeCompare(b.key))
     // The best few, and whatever the party has named already, however the bot rates it.
     .filter((v, i) => i < TARGET_CHOICES || mode === order.mode && v.key === order.target);
+   // What the table puts up beside the quests: a War's two regions to hold, the bounty on an opposing character, and the
+   // nearest of Kazzak's tokens nobody of the faction has looked at. Each is offered where the bot can go for it at all.
+   const offer = (key: string, table: NonNullable<TargetOption['table']>): TargetOption[] => {
+    const strategy = createStrategy(p, s, risk, options.independent, { ...agreed, [id]: { ...order, mode, target: key } }), plan = strategy.plan(h);
+    if (!plan?.pinned || plan.called) return [];
+    const said = propose(mode, key), guard = table === 'war' && h.location !== plan.objective.region ? strategy.guardFight(plan.objective.region, [h]) : undefined;
+    const warning = guard && guard.win < strategy.GUARD_ODDS ? `Blue creatures stand in ${place(plan.objective.region)}: ${first(p, id)} alone would likely lose to them, and will not walk in.` : undefined;
+    return [{ key, text: said.text, region: said.region, ...(said.risk ? { risk: said.risk } : {}), table, travel: plan.travelActions, ...(warning ? { warning } : {}) }];
+   };
+   const wars = (s.wars ?? []).flatMap(war => war.regions.flatMap(region => offer(warPost(war.id, region), 'war')));
+   const bounties = free.targets(side).filter(o => o.bounty).flatMap(o => offer(targetKey(o), 'bounty'));
+   const tokens = free.targets(side).filter(o => o.clue).flatMap(o => offer(targetKey(o), 'token')).sort((a, b) => a.travel! - b.travel! || a.key.localeCompare(b.key))
+    .filter((v, i) => i < 2 || mode === order.mode && v.key === order.target);
    targets[mode] = [{ key: '', text: own.text, region: own.region, ...(own.risk ? { risk: own.risk } : {}), own: true },
+    ...wars, ...bounties, ...tokens,
     ...named.map(v => ({ key: v.key, text: v.said.text, region: v.said.region, ...(v.said.risk ? { risk: v.said.risk } : {}) })),
     { key: PREPARE, text: propose(mode, PREPARE).text, prepare: true }];
   }

@@ -92,3 +92,23 @@
 .campaign-app .party-plan-tactics>div>button:hover,.campaign-app .party-plan-tactics>div>button:focus-visible{border-color:#c9a35f}
 .party-plan-tactics>.party-plan-note{margin-top:1px}
 @media(prefers-reduced-motion:reduce){.party-plan-more>summary::after{transition:none}}
+
+/* ----- On the table now (24. 11. 2026.): a War to hold, a bounty to collect; one button names it for the allies. ----- */
+.party-plan-table{display:grid;gap:7px;margin:0 0 12px}
+.party-plan-table>ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.party-plan-table>ul>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 12px;padding:10px 12px;border:1px solid #8f6a3a;border-left:3px solid #e0a650;border-radius:7px;background:linear-gradient(135deg,#3a2a18e6,#1d1810f0)}
+.party-plan-table>ul>li.bounty{border-color:#7a4a3c;border-left-color:#e0745a;background:linear-gradient(135deg,#3a1f18e6,#1d1310f0)}
+.party-plan-table>ul>li.agreed{border-left-color:#9fc47a}
+.party-plan-table>ul>li>svg{color:#eec27a}
+.party-plan-table>ul>li.bounty>svg{color:#ff9d7c}
+.party-plan-table strong{display:block;font:600 14.5px/1.25 var(--serif);color:#f3dcaa}
+.party-plan-table p{margin:3px 0 0;font:12px/1.5 var(--sans);color:#c9bfa7;text-wrap:pretty}
+.party-plan-table small{display:block;margin-top:4px;font:600 11.5px/1.45 var(--sans);color:#e3cf9c}
+.party-plan-table button{min-height:34px;padding:6px 12px;font-size:12px;white-space:nowrap}
+.party-plan-table button>svg{margin-right:5px;vertical-align:-2px}
+.party-plan-target strong>em.table{border-color:#b98a4a88;color:#f0cf8f;background:#5a431f66}
+@media (max-width:560px){
+ .party-plan-table>ul>li{grid-template-columns:auto minmax(0,1fr)}
+ .party-plan-table>ul>li>button{grid-column:1 / -1;justify-self:stretch}
+}
+.party-plan-table small.warning,.party-plan-target>small.warning{color:#f0b59c}

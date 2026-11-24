@@ -8,7 +8,7 @@ import type { Boxes, ContentPack, DiceFilter, Die, Effect, Enemy, Faction, Hero,
 import type { GameView } from '../rules/view.js';
 import { abilityScore, chance, dieHazard, projectedBoxes } from './tactics.js';
 import { factionView, publicState } from './public-state.js';
-import { committed, leaderOf, PREPARE, preparing, stanceRisk, targetKey, type Orders } from './orders.js';
+import { BOUNTY, committed, leaderOf, postOf, PREPARE, preparing, stanceRisk, targetKey, type Orders } from './orders.js';
 
 export interface Objective {
  id: string; region: string; label: string; enemies: Enemy[]; boss?: string;
@@ -17,6 +17,8 @@ export interface Objective {
  war?: { partner: string; other: string };
  /** The player's character a bot keeps company with ("come with me") where nothing stands to be fought. Nothing is fought for it. */
  escort?: string;
+ /** The opposing character with a bounty on him: defeating him in PvP pays every character of this faction. */
+ bounty?: string;
 }
 export interface Forecast { win: number; wounds: number; rounds: number; damage: number; health: number; }
 export interface Plan { objective: Objective; party: string[]; score: number; travelActions: number; forecast: Forecast;
@@ -34,7 +36,9 @@ export interface Plan { objective: Objective; party: string[]; score: number; tr
 export const WORTH_WALKING = -.5;
 /** What staying beside the player's character is worth to a bot told to come with him: more than a rest, less than a good fight. */
 export const ESCORT_WORTH = 6;
-interface WarPost { id: string; label: string; value: number; wait: number; cost: number; holders: { hero: string; region: string; travel: number }[] }
+interface WarPost { id: string; label: string; value: number; wait: number; cost: number; holders: { hero: string; region: string; travel: number }[];
+ /** The party named one of its regions for a bot: this is the War the side goes for. */
+ agreed?: boolean }
 const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
 
 /** Public map path cost includes flights, enemy homes and costly blue roadblocks. */
@@ -74,6 +78,13 @@ export function objectives(p: ContentPack, v: GameView, side: Faction): Objectiv
  for (const w of s.world ?? []) {
   const e = p.events.find(e => e.id === w.id);
   if (e?.boss && !w.cleared && (!e.boss.perFaction || !w.attempts.includes(side))) result.push({ id: e.id, region: e.boss.region, enemies: [], boss: e.id, label: e.name, reward: e.boss.strong });
+  // A Bounty marks one character of each faction: the first of them defeated in PvP pays every character of the other faction
+  // 3 XP (rules/event-rewards.ts). The opposing one is something to go for, wherever he stands; bots did not know of it.
+  if (e?.script === 'bounty') {
+   const foe = s.heroes.find(h => w.tokens.includes(h.id) && faction(p, h.id) !== side && h.health > 0);
+   if (foe) result.push({ id: `${BOUNTY}${foe.id}`, region: foe.location, enemies: [], label: `the bounty on ${p.characters.find(c => c.id === foe.id)?.name.split(' ')[0] ?? foe.id}`, bounty: foe.id,
+    pvp: s.heroes.filter(h => faction(p, h.id) !== side && h.location === foe.location && h.health > 0).map(h => h.id), reward: { xp: 3, gold: 0, items: [] } });
+  }
  }
  return result;
 }
@@ -415,6 +426,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   // Urgency grows toward the end of a 30-turn game; in Defeat the Overlord it grows with each extra lap instead.
   if (o.boss === s.overlord.id) return 65 + (!s.variants?.overlordOnly ? s.turn * .7 : ((s.lap ?? 1) - 1) * 21 + ((s.lap ?? 1) > 1 ? s.turn * .7 : 0)) + nefarianUrgency(nefarian) + (lastStand(o, party) ? PEAK_URGENCY : 0);
   if (!o.reward) return o.enemies.some(e => e.color === 'blue') ? 3 : 5;
+  // A bounty pays every character of the faction, whoever fought.
+  if (o.bounty) { const team = s.heroes.filter(a => faction(p, a.id) === faction(p, party[0].id)); return 5 + sum(team.map(a => a.level === 5 ? 0 : o.reward!.xp)) * 2.8 + (team.some(a => a.level < 5 && a.xp + o.reward!.xp >= p.xp[a.level]) ? 3 : 0); }
   const q = p.quests.find(q => q.id === o.quest), r = o.reward;
   const left = q ? s.enemies.filter(e => e.quest === q.id).length : o.enemies.length;
   const fraction = o.enemies.length ? Math.min(1, o.enemies.length / Math.max(1, left)) : 1;
@@ -432,7 +445,9 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
  /** The War the side goes for: the two characters who reach its regions soonest, and what holding them is worth. */
  /** What a bot's own agreement holds it to: the objective named for it while that stands on the board, or no fight at all
   *  (ai/orders.ts > PREPARE). No other bot counts on it for anything else. */
- const bound = (a: Hero) => { const o = orders[a.id]; return o?.target && o.mode !== 'follow' && (o.target === PREPARE || targets(faction(p, a.id)).some(t => targetKey(t) === o.target)) ? o.target : undefined; };
+ const bound = (a: Hero) => { const o = orders[a.id]; return o?.target && o.mode !== 'follow' && (o.target === PREPARE || !!posted(a) || targets(faction(p, a.id)).some(t => targetKey(t) === o.target)) ? o.target : undefined; };
+ /** The War's region the party named for a bot (ai/orders.ts > warPost), while that War is on. */
+ const posted = (a: Hero) => { const o = orders[a.id], t = o && o.mode !== 'follow' ? postOf(o.target) : undefined, war = t && (s.wars ?? []).find(w => w.id === t.war && w.regions.includes(t.region)); return war ? { war, region: t!.region } : undefined; };
  const posts = (side: Faction): WarPost[] => {
   if (assignments.has(side)) return assignments.get(side)!;
   const team = s.heroes.filter(a => faction(p, a.id) === side && a.health > 0), result: WarPost[] = [];
@@ -442,23 +457,27 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
    const xp = sum(team.map(a => a.level === 5 ? 0 : r.xp * each)), levelUp = team.some(a => a.level < 5 && a.xp + r.xp * each >= p.xp[a.level]) ? 3 : 0;
    const value = (5 + xp * 2.8 + r.gold * each * team.length * .45 + levelUp) * (peak(team) ? PEAK_QUESTS : 1) - 1.6;
    let chosen: WarPost | undefined;
+   // A region the party named for a bot is that bot's: nobody else is told off for it, and the bot for nothing else.
+   const named = war.regions.map(r => team.find(a => { const v = posted(a); return v?.war.id === war.id && v.region === r; })?.id);
    for (const a of team) for (const b of team) {
-    if (a.id === b.id || committed(orders, a.id) || committed(orders, b.id) || bound(a) || bound(b)) continue;
+    if (a.id === b.id || committed(orders, a.id) || committed(orders, b.id) || bound(a) && named[0] !== a.id || bound(b) && named[1] !== b.id) continue;
+    if (named[0] && named[0] !== a.id || named[1] && named[1] !== b.id) continue;
     // A character these bots do not steer holds a region only if he already stands in it.
     if (independent.includes(a.id) && a.location !== war.regions[0] || independent.includes(b.id) && b.location !== war.regions[1]) continue;
     const ta = Math.ceil(distance(a.location, war.regions[0], side) / 2), tb = Math.ceil(distance(b.location, war.regions[1], side) / 2);
     if (ta > 6 || tb > 6) continue;
     // A post with blue creatures in it is held only by a character who can clear them alone: he fights them the moment he arrives.
-    if ([[a, war.regions[0]], [b, war.regions[1]]].some(([who, at]) => (who as Hero).location !== at && (guardFight(at as string, [who as Hero])?.win ?? 1) < GUARD_ODDS)) continue;
+    // (A region the party named for a bot is its own to see to: the council says what stands there.)
+    if (([[a, war.regions[0], named[0]], [b, war.regions[1], named[1]]] as [Hero, string, string | undefined][]).some(([who, at, told]) => !told && who.location !== at && (guardFight(at, [who])?.win ?? 1) < GUARD_ODDS)) continue;
     const wait = Math.max(0, ta - a.actions, tb - b.actions), cost = wait * 100 + ta + tb;
-    if (!chosen || cost < chosen.cost) chosen = { id: war.id, label: p.events.find(e => e.id === war.id)?.name ?? 'the War', value, wait, cost, holders: [{ hero: a.id, region: war.regions[0], travel: ta }, { hero: b.id, region: war.regions[1], travel: tb }] };
+    if (!chosen || cost < chosen.cost) chosen = { id: war.id, label: p.events.find(e => e.id === war.id)?.name ?? 'the War', value, wait, cost, holders: [{ hero: a.id, region: war.regions[0], travel: ta }, { hero: b.id, region: war.regions[1], travel: tb }], ...(named.some(Boolean) ? { agreed: true } : {}) };
    }
    if (chosen) result.push(chosen);
   }
   // Three characters can hold one War at a time: the side goes for the one that pays best for the walk, so that nobody waits in a
   // region for a partner who has gone to another War.
   const worth = (v: WarPost) => (v.value - v.wait * .9) / (1 + sum(v.holders.map(h => h.travel)) * .65);
-  const best = result.sort((a, b) => worth(b) - worth(a) || a.id.localeCompare(b.id)).slice(0, 1);
+  const best = result.sort((a, b) => Number(!!b.agreed) - Number(!!a.agreed) || worth(b) - worth(a) || a.id.localeCompare(b.id)).slice(0, 1);
   assignments.set(side, best); return best;
  };
  /**
@@ -483,14 +502,25 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   return { objective: { id: `escort:${leader.id}`, region: leader.location, label: p.characters.find(c => c.id === leader.id)?.name.split(' ')[0] ?? leader.id, enemies: [], escort: leader.id },
    party: [h.id, leader.id], score: ESCORT_WORTH, travelActions: travel, forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, following: leader.id };
  };
- const plan = (h: Hero): Plan | undefined => {
-  const key = JSON.stringify([h.id, h.location, h.health, h.energy, h.actions]);
+ /** `free` asks what the character would do were no War on: what a War's post has to be worth more than. */
+ const plan = (h: Hero, free = false): Plan | undefined => {
+  const key = JSON.stringify([h.id, h.location, h.health, h.energy, h.actions, free]);
   if (plans.has(key)) return plans.get(key);
   const side = faction(p, h.id), allies = s.heroes.filter(a => faction(p, a.id) === side && a.id !== h.id && a.health > 0);
   const order = orders[h.id], partner = (id: string) => !!order?.partners.includes(id);
   if (order?.mode === 'follow') { const kept = escort(h); plans.set(key, kept); return kept; }
   // Told to rest and resupply: no objective this turn.
   if (preparing(order)) { plans.set(key, undefined); return undefined; }
+  // A War's region the party named for this bot: it goes there and holds it. Who holds the other is whoever was told off with
+  // it, or else the ally nearest to that region: the party said it would see to it.
+  const mine = posted(h);
+  if (mine) {
+   const told = posts(side).find(v => v.id === mine.war.id), other = mine.war.regions.find(r => r !== mine.region)!;
+   const partner = told?.holders.find(v => v.hero !== h.id)?.hero ?? allies.find(a => { const v = posted(a); return v?.war.id === mine.war.id && v.region === other; })?.id ?? [...allies].sort((a, b) => distance(a.location, other, side) - distance(b.location, other, side) || a.id.localeCompare(b.id))[0]?.id ?? h.id;
+   const held: Plan = { objective: { id: mine.war.id, region: mine.region, label: p.events.find(e => e.id === mine.war.id)?.name ?? 'the War', enemies: [], war: { partner, other } }, party: [h.id, partner],
+    score: Math.max(1, told ? (told.value - told.wait * .9) / (1 + sum(told.holders.map(v => v.travel)) * .65) : 1), travelActions: Math.ceil(distance(h.location, mine.region, side) / 2), forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, pinned: true };
+   plans.set(key, held); return held;
+  }
   // The objective the party named for this bot, while it is still on the board.
   const pin = order?.target ? targets(side).find(o => targetKey(o) === order.target) : undefined;
   // "I go with you": the player's characters come along, so the bot plans for them as for its own, and never without one of them.
@@ -503,7 +533,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   if (!pin && !leading) for (const a of allies) {
    if (!bound(a) || bound(a) === PREPARE || !friends.includes(a)) continue;
    const theirs = plan(a);
-   if (theirs?.pinned && theirs.party.includes(h.id)) { const called = { ...theirs, travelActions: Math.ceil(distance(h.location, theirs.objective.region, side) / 2), called: a.id }; plans.set(key, called); return called; }
+   // (A War's post is not a place to join: the one who holds the other region is told off for it below.)
+   if (theirs?.pinned && !theirs.objective.war && theirs.party.includes(h.id)) { const called = { ...theirs, travelActions: Math.ceil(distance(h.location, theirs.objective.region, side) / 2), called: a.id }; plans.set(key, called); return called; }
   }
   let best: Plan | undefined;
   const eligible=targets(side).filter(o=>{
@@ -539,16 +570,22 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   }
   // What the party named is what the bot does, however it rates it. Where no party can reach it in time, the bot chooses for itself.
   if (pin && best) { best = { ...best, pinned: true }; plans.set(key, best); return best; }
-  if (pin) { const free = createStrategy(pack, s, risk, independent, { ...orders, [h.id]: { ...order!, target: undefined } }).plan(h); plans.set(key, free); return free; }
+  if (pin) { const unbound = createStrategy(pack, s, risk, independent, { ...orders, [h.id]: { ...order!, target: undefined } }).plan(h, free); plans.set(key, unbound); return unbound; }
   // Nothing worth leading the party to: the bot stays with the player's character instead of waiting where it stands.
   if (leading) { if (!(best && best.score > WORTH_WALKING)) { const kept = escort(h); if (kept) best = { ...kept, joined: true }; } plans.set(key, best); return best; }
   // A War asks for no fight: two characters standing in its two regions when the enemy's turn ends win its reward for every
   // character of the faction. Each War has one pair told off for it, so that both walk to the same War and to different regions.
-  for (const post of posts(side)) {
-   const mine = post.holders.find(v => v.hero === h.id);
-   if (!mine) continue;
-   const other = post.holders.find(v => v.hero !== h.id)!, score = (post.value - post.wait * .9) / (1 + (mine.travel + other.travel) * .65);
-   if (!best || score > best.score) best = { objective: { id: post.id, region: mine.region, label: post.label, enemies: [], war: { partner: other.hero, other: other.region } }, party: [h.id, other.hero], score, travelActions: mine.travel, forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 } };
+  for (const post of free ? [] : posts(side)) {
+   const stand = post.holders.find(v => v.hero === h.id);
+   if (!stand) continue;
+   const other = post.holders.find(v => v.hero !== h.id)!, score = (post.value - post.wait * .9) / (1 + (stand.travel + other.travel) * .65);
+   // A War is held by two or not at all (24. 11. 2026.). Each holder used to weigh it against its own alternatives alone: where
+   // one of them had something better to do, the other stood on its post and passed, turn after turn. A post is now taken only
+   // if the other holder takes his too: he is a player's character already standing there, or the party named his region for
+   // him, or the War is worth more to him than what he would do without it.
+   const partner = s.heroes.find(a => a.id === other.hero)!, agreed = !!posted(partner), rival = independent.includes(partner.id) || agreed ? undefined : plan(partner, true);
+   if (rival && rival.score >= score) continue;
+   if (!best || score > best.score || agreed) best = { objective: { id: post.id, region: stand.region, label: post.label, enemies: [], war: { partner: other.hero, other: other.region } }, party: [h.id, other.hero], score, travelActions: stand.travel, forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, ...(agreed ? { pinned: true, called: partner.id } : {}) };
   }
   // Going its own way, a bot that can win nothing alone used to stand in town for the rest of the campaign: a lone character of
   // level 1 or 2 has no fight worth walking to, and "alone" forbade it the player's company. It now joins the player's
@@ -561,7 +598,7 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
    const trip = (from: string, to: string) => Math.ceil(distance(from, to, side) / 2), direct = trip(h.location, best.objective.region);
    const via = trip(h.location, token.region) + trip(token.region, best.objective.region);
    if (via - direct <= 1 && (guardFight(token.region, [h])?.win ?? 1) >= GUARD_ODDS)
-    best = { objective: token, party: [h.id], score: best.score, travelActions: trip(h.location, token.region), forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, onTheWay: best.objective.war || best.objective.escort ? best.objective.label : best.objective.boss ? best.objective.label : best.objective.quest ? `the quest “${best.objective.label}”` : `the ${best.objective.label}` };
+    best = { objective: token, party: [h.id], score: best.score, travelActions: trip(h.location, token.region), forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, onTheWay: best.objective.war || best.objective.escort || best.objective.bounty ? best.objective.label : best.objective.boss ? best.objective.label : best.objective.quest ? `the quest “${best.objective.label}”` : `the ${best.objective.label}` };
   }
   plans.set(key, best); return best;
  };

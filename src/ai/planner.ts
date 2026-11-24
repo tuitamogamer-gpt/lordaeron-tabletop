@@ -12,7 +12,7 @@ import { energyWorth, partnerNames, preparing, stanceRisk, targetKey, type Order
 import { abilityScore, healthValue, tacticalScore } from './tactics.js';
 export type Difficulty = 'cautious' | 'balanced' | 'aggressive';
 /** An objective in the words of the table: a quest by its name, a creature or a boss as it is called. */
-export const named=(o:Objective)=>o.war||o.escort?o.label:o.clue?'a clue to Kazzak':o.boss?o.label:o.quest?`the quest “${o.label}”`:`the ${o.label}`;
+export const named=(o:Objective)=>o.war||o.escort||o.bounty?o.label:o.clue?'a clue to Kazzak':o.boss?o.label:o.quest?`the quest “${o.label}”`:`the ${o.label}`;
 export interface Decision { command: Command; score: number; reason: string; alternatives: number; considered: { command: Command; score: number; reason: string }[]; }
 const equipmentCaches=new WeakMap<ContentPack,Map<string,number>>();
 /** Pure policy module: receives public information + legal moves, never the hidden server State. */
@@ -175,19 +175,22 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      // While the player still has actions, a leader sets off at once, and a follower moves once his partner has, or at once when there is something to fight where the partner stands.
      if(after<before&&(plan.score>WORTH_WALKING||plan.pinned)&&order){const partner=s.heroes.find(v=>v.id===plan.following);early=order.mode==='lead'&&!!plan.leading?.length||!!plan.following&&!!partner&&(partner.actions<2||!plan.objective.escort);}
      if(plan.pinned&&!plan.leading?.length)reason=`As agreed: ${reason[0].toLowerCase()}${reason.slice(1)}`;
-     if(plan.objective.war){const more=Math.ceil(after/2);reason=`Going to hold ${place(plan.objective.region)} for ${plan.objective.label}${more?` (${more} more Travel ${more===1?'action':'actions'})`:''}: with ${p.characters.find(c=>c.id===plan.objective.war!.partner)?.name.split(' ')[0]} in ${place(plan.objective.war.other)} when the enemy’s turn ends, the whole faction is rewarded.`;}
+     if(plan.objective.war){const more=Math.ceil(after/2);reason=`${plan.pinned?'As agreed: going':'Going'} to hold ${place(plan.objective.region)} for ${plan.objective.label}${more?` (${more} more Travel ${more===1?'action':'actions'})`:''}: with ${p.characters.find(c=>c.id===plan.objective.war!.partner)?.name.split(' ')[0]} in ${place(plan.objective.war.other)} when the enemy’s turn ends, the whole faction is rewarded.`;}
     }
     if(s.enemies.some(e=>e.region===at&&e.color==='blue'))score-=4*riskOf(h!.id);
     if(command.power){const power=card(p,command.power);score-=power.actionPower==='teleport'?command.path.length*.55:power.travelPower?.unequip?1:0;}
     // Retreat to a friendly town only when its recovery is worth the detour.
     const cap=capacity(p,h!),towns=p.regions.filter(r=>r.town===f||r.town==='both');
     const townBefore=Math.min(...towns.map(r=>strategy.distance(h!.location,r.id,f))),townAfter=Math.min(...towns.map(r=>strategy.distance(at,r.id,f)));
-    if(h!.health<cap.health*.35&&townAfter<townBefore)score=Math.max(score,4+(townAfter===0?3:0));
+    // A character standing where its plan needs it, on a War's post or beside the fight it came for, does not leave it: not to
+    // shop, and not to recover (24. 11. 2026.). A wounded holder used to walk to its post with one action and back to town with
+    // the other, turn after turn, while its partner stood on the other post and passed. It rests where it stands instead.
+    const posted=!!plan&&plan.objective.region===h!.location&&(!!plan.objective.war||plan.score>WORTH_WALKING);
+    if(h!.health<cap.health*.35&&townAfter<townBefore&&!posted){const retreat=4+(townAfter===0?3:0);if(retreat>score){score=retreat;reason=`Falling back to town to recover: ${first(h!.id)} is at ${h!.health} of ${cap.health} health.`;}}
     // With the gold in hand and something in the Merchant's row worth having, a friendly town is worth the walk.
     // Told to rest and resupply: the nearest friendly town is where that is done.
     if(preparing(orders[h!.id])&&townAfter<townBefore){const trip=5+(townAfter===0?2:0);if(trip>score){score=trip;reason=`As agreed, no fight this turn: going to town to rest, train and shop${townAfter?` (${Math.ceil(townAfter/2)} more Travel ${Math.ceil(townAfter/2)===1?'action':'actions'})`:''}.`;}}
-    // A character standing where its plan needs it, on a War's post or beside the fight it came for, does not leave to shop.
-    const want=shopping(h!),posted=!!plan&&plan.objective.region===h!.location&&(!!plan.objective.war||plan.score>WORTH_WALKING);
+    const want=shopping(h!);
     if(want.value>shopWorth&&townAfter<townBefore&&!posted){const trip=(foe==='kelthuzad'?Math.min(10,3.5+want.value*.8):Math.min(8.5,2.5+want.value*.55))+(townAfter===0?1:0);if(trip>score){score=trip;reason=`Going to town for ${want.name}: it improves this character’s equipment, and the gold is there.`;}}
     if(s.enemies.some(e=>e.region===at&&e.color==='blue')){
      // Blue creatures are fought by whoever ends a move beside them, with his very next action, and he cannot leave or wait: it is
@@ -211,7 +214,8 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     const party = [h!, ...command.allies.map(id => s.heroes.find(h => h.id === id)!)];
     const at=command.region??h!.location;
     let objective=strategy.targets(f).find(o=>o.id===command.target&&o.region===at);
-    if(command.target==='pvp')objective={id:'pvp',region:at,label:'opposing party',enemies:[],pvp:s.heroes.filter(v=>faction(p,v.id)!==f&&v.location===at).map(v=>v.id)} satisfies Objective;
+    // The opposing party: with the bounty on one of its characters where there is one (ai/strategy.ts > objectives).
+    if(command.target==='pvp')objective=strategy.targets(f).find(o=>o.bounty&&o.region===at)??({id:'pvp',region:at,label:'opposing party',enemies:[],pvp:s.heroes.filter(v=>faction(p,v.id)!==f&&v.location===at).map(v=>v.id)} satisfies Objective);
     if(!objective){score=-30;reason='This opponent is not among this faction’s objectives: the fight brings no reward.';break;}
     if(objective.clue){score=-30;reason='Investigate the clue before committing a Challenge.';break;}
     // What the party agreed decides whom a bot fights beside. Blue creatures leave no choice: that Challenge is the only legal action.

@@ -29,6 +29,9 @@ import type { GameView } from '../rules/view.js';
  * - `stance`: how ready the bot is to take a fight: careful, steady or bold. It is the planner's own weight of a lost fight
  *   and of lost health, for this bot alone: a careful bot rests sooner and declines fights a bold one takes.
  * - `energy`: how freely the bot pays for powers in a fight: it saves its energy, spends it as it judges, or spends freely.
+ *
+ * From 24. 11. 2026 a target can also be one of the things the table itself puts up: a region to hold for a War (warPost), the
+ * bounty on an opposing character, or one of Lord Kazzak's tokens to look at.
  */
 export type OrderMode = 'alone' | 'follow' | 'lead';
 export type Stance = 'careful' | 'steady' | 'bold';
@@ -40,8 +43,19 @@ export type Orders = Record<string, PartyOrder>;
 export const ORDER_MODES: OrderMode[] = ['alone', 'follow', 'lead'], STANCES: Stance[] = ['careful', 'steady', 'bold'], ENERGY_USES: EnergyUse[] = ['save', 'normal', 'spend'];
 /** The target that names no objective: this turn the bot takes no fight, and rests, trains and shops. */
 export const PREPARE = 'prepare';
-/** An objective as an order names it: what it is and where. */
-export const targetKey = (o: { id: string; region: string }) => `${o.id}@${o.region}`;
+/**
+ * An objective as an order names it: what it is and where. A bounty is on a character, who moves: it is named by him alone, so
+ * that the agreement holds from turn to turn.
+ */
+export const targetKey = (o: { id: string; region: string }) => o.id.startsWith(BOUNTY) ? o.id : `${o.id}@${o.region}`;
+/**
+ * What the table offers a party to do together beyond its quests (24. 11. 2026.): a War's two regions to hold, the bounty on
+ * an opposing character, one of Lord Kazzak's tokens to look at. The party names them for a bot like any other objective.
+ * A War's post is no fight and has no objective of its own: its target says which War and which of its two regions.
+ */
+export const BOUNTY = 'bounty:';
+export const warPost = (war: string, region: string) => `war:${war}@${region}`;
+export const postOf = (target?: string) => { const m = /^war:(.+)@(.+)$/.exec(target ?? ''); return m ? { war: m[1], region: m[2] } : undefined; };
 /** The planner's weight of a lost fight and of lost health under a stance (the same weights as the table's AI difficulty). */
 export const stanceRisk = (order?: Tactics) => order?.stance === 'careful' ? 1.5 : order?.stance === 'bold' ? .65 : 1;
 /** What a point of energy is worth to a bot in a fight, against what it is worth to one that spends as it judges. */
