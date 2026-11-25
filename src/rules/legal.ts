@@ -6,12 +6,25 @@ import { apply } from './game.js';
 import { bagSize, classDeck, equipped, heroSlots } from './inventory.js';
 import { buildBias, loadouts } from '../ai/loadout.js';
 import { reachable, respawnRegions } from './movement.js';
-import type { AbilityArgs, Command, ContentPack, Effect, Hero, State } from './model.js';
+import type { AbilityArgs, Command, ContentPack, Die, Effect, Hero, State } from './model.js';
 
 export function combinations<T>(values: T[], count: number, limit = 64): T[][] {
  const result: T[][] = [];
  const visit = (start: number, chosen: T[]) => { if (result.length >= limit) return; if (chosen.length === count) { result.push(chosen); return; } for (let i = start; i <= values.length - (count - chosen.length); i++) visit(i + 1, [...chosen, values[i]]); };
  if (count >= 0 && count <= values.length) visit(0, []); return result;
+}
+/**
+ * Nefarian lets through only as many ranged and melee hits as red and blue dice show 8; the others become attrition. Which
+ * hits those are is the player's choice, and what it decides is how many ranged and how many melee hits strike: two blue dice
+ * that both hit are the same hit. One command is offered for each such division (25. 11. 2026.); there used to be one for each
+ * choice of dice, so four hits with one 8 gave four buttons named by die numbers, two pairs of which did the same thing.
+ * Of each kind the lowest dice are the ones given up.
+ */
+export function hitDivisions(hits: Pick<Die, 'id' | 'color' | 'value' | 'hitBox'>[], count: number): number[][] {
+ const lowFirst = (box: 'damage' | 'defense') => hits.filter(d => (d.hitBox ?? (d.color === 'blue' ? 'damage' : 'defense')) === box).sort((a, b) => a.value - b.value || a.id - b.id);
+ const ranged = lowFirst('damage'), melee = lowFirst('defense'), result: number[][] = [];
+ for (let give = Math.max(0, count - melee.length); give <= Math.min(count, ranged.length); give++) result.push([...ranged.slice(0, give), ...melee.slice(0, count - give)].map(d => d.id).sort((a, b) => a - b));
+ return result;
 }
 function argsFor(p: ContentPack, s: State, h: Hero, effects: Effect[],cardId:string): AbilityArgs[] {
  const expand=(list:Effect[]):Effect[]=>list.flatMap(e=>e.op==='if'?expand(condition(p,s,h,cardId,e.condition)?e.then:e.otherwise??[]):('effects'in e?[e,...expand(e.effects)]:[e]));effects=expand(effects);
@@ -151,7 +164,7 @@ export function legalActions(pack: ContentPack, s: State): Command[] {
   if (b.stage === 'tokens') {
    const hits = a!.dice.filter(d => !d.removed && d.value >= a!.threat && d.color !== 'green');
    const eights = Math.max(0,a!.dice.filter(d => !d.removed && d.value === 8 && d.color !== 'green').length-(a!.placed?.damage??0)-(a!.placed?.defense??0));
-   list.push({ type: 'tokens' }); if (hits.length > eights) for (const toAttrition of combinations(hits.map(d => d.id), hits.length - eights)) list.push({ type: 'tokens', toAttrition });
+   list.push({ type: 'tokens' }); if (hits.length > eights) for (const toAttrition of hitDivisions(hits, hits.length - eights)) list.push({ type: 'tokens', toAttrition });
   }
   if (b.stage === 'defense' && b.kind !== 'pve') for (const f of ['horde','alliance'] as const) {
    const own = b.boxes[f], enemy = b.boxes[other(f)], total = Math.min(own.armor, enemy.damage + enemy.defense);

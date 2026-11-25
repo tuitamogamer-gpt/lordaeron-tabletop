@@ -19,7 +19,7 @@ import BaseCatalog from './campaign/BaseCatalog';
 import Chronicle from './campaign/Chronicle';
 import RulesGuide from './campaign/RulesGuide';
 import ClassDeck from './campaign/ClassDeck';
-import WorldDecision from './campaign/WorldDecision';
+import WorldDecision, { decisionTitle } from './campaign/WorldDecision';
 import { mapDecision } from './campaign/map-decision';
 import { tradeDesk } from './campaign/trade';
 import RestEditor from './campaign/RestEditor';
@@ -279,6 +279,10 @@ export default function Campaign(){
  // A decision that only the bots can make is theirs: they make it, and the stage shows what they chose. Its dialog comes up
  // only when they take long over it, so that the game never waits unseen.
  const theirs=botsDecide(decision,auto,botReady,legal),[overdue,setOverdue]=useState(false);
+ // A decision asked in a dialog (an Event's choice, a reward, a talent, an auction) can be put away to look at the board
+ // (25. 11. 2026.): "every extra window of an Event has to be minimizable, so that the map is seen". It waits under a docked
+ // button, and the next decision opens its own dialog again.
+ const decisionKey=`${state.phase}-${state.eventFlow?.event}-${state.eventFlow?.steps[0]?.hero}-${state.heroes.find(h=>h.talentChoices.length)?.id}-${state.reward?.offered.join()}`,[tucked,setTucked]=useState('');
  useEffect(()=>{setOverdue(false);if(!theirs||staged)return;const t=setTimeout(()=>setOverdue(true),BOT_PATIENCE_MS);return()=>clearTimeout(t);},[theirs,staged,game.state]);
  // The council before the player's faction turn: it opens once the table is free, and the bots wait while it is open.
  const councilDue=partyPlan.ask&&!game.needsSetup&&allies.length>0&&state.phase==='actions'&&playerToAct(p,state,legal,controlled)&&counselled!==turnKey(state);
@@ -311,7 +315,7 @@ export default function Campaign(){
  {state.phase==='combat'&&!combatOpen&&!staged&&<button className="combat-docked" onClick={()=>setCombatOpen(true)}><Icon name="swords"/><span>Return to combat<small>Round {state.battle?.round} · {phaseLabel[state.battle?.stage??'combat']}</small></span><Icon name="arrow" size={14}/></button>}
  {page==='board'&&!game.needsSetup&&<Stage queue={queue} pace={pace} next={()=>{const head=queue[0];setQueue(waiting=>waiting.slice(1));if(head?.kind==='think')playPending();}} clear={()=>{setQueue([]);playPending();}}/>}
  {onBoard&&!deciding&&!panel&&!detailOpen&&<button className="combat-docked decision-docked" onClick={()=>{setPage('board');setAway('');}}><Icon name="map"/><span>Decide on the map<small>{onBoard.title} · {character(p,onBoard.hero).name.split(' ')[0]}</small></span><Icon name="arrow" size={14}/></button>}
- {decision&&!onBoard&&!staged&&(!theirs||overdue)&&<WorldDecision key={`${state.phase}-${state.eventFlow?.event}-${state.eventFlow?.steps[0]?.hero}-${state.heroes.find(h=>h.talentChoices.length)?.id}-${state.reward?.offered.join()}`} state={state} legal={legal} send={send} inspect={inspect} botStep={botStep} botReady={botReady} auto={auto} toggleBots={toggleBots} waiting={playerClaims(state,legal)&&botReady} hasBots={bots.length>0} bots={bots}/>}
+ {decision&&!onBoard&&!staged&&(!theirs||overdue)&&(tucked===decisionKey?!panel&&!detailOpen&&<button className="combat-docked decision-docked world-docked" onClick={()=>setTucked('')}><Icon name="scroll"/><span>Back to the decision<small>{decisionTitle(state)}</small></span><Icon name="arrow" size={14}/></button>:<WorldDecision key={decisionKey} onMinimize={()=>{setTucked(decisionKey);setPage('board');}} state={state} legal={legal} send={send} inspect={inspect} botStep={botStep} botReady={botReady} auto={auto} toggleBots={toggleBots} waiting={playerClaims(state,legal)&&botReady} hasBots={bots.length>0} bots={bots}/>)}
  {state.phase==='finished'&&page==='board'&&(summaryHidden?<button className="combat-docked summary-docked" onClick={()=>setSummaryHidden(false)}><Icon name="trophy"/><span>Campaign summary<small>{state.winner==='draw'?'Draw':`${factionLabel(state.winner??'')} wins`}</small></span><Icon name="arrow" size={14}/></button>:<CampaignSummary state={state} onNew={()=>open('new')} onChronicle={()=>setPage('journal')} onHide={()=>setSummaryHidden(true)}/>)}
  <input ref={file} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/>
  {panel&&<Modal title={title} wide={['new','town','manage','trade','train'].includes(panel)} className={panel==='new'?'setup-modal':panel==='manage'?'equipment-modal':panel==='train'?'training-modal':panel==='town'?'town-modal':''} onClose={()=>setPanel(null)}>

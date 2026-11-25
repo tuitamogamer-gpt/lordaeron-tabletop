@@ -37,7 +37,7 @@ export default function D8({ die, hit = false, selected = false, selectionOrder,
  // and by the die's number where in its turn it begins and which way it turns, so that dice thrown together differ.
  const style = { '--die-delay': `${delay ?? index % 7 * 20}ms`, '--d8-cx': sheet.centre[0], '--d8-cy': sheet.centre[1], '--d8-fill': sheet.body[1], '--d8-phase': -(die.id * 5 % sheet.spin) / sheet.spin, '--d8-way': die.id % 2 ? 'reverse' : 'normal' } as CSSProperties;
  return <button type="button" className={`combat-d8 physical-d8 ${die.color} ${result} ${named ? 'named' : ''} ${selected ? 'selected' : ''}`} style={style}
-  aria-label={label} aria-description={`Die #${die.id}${source ? ` · from ${source}` : ''}${selected && selectionOrder ? ` · selection ${selectionOrder}` : ''}`} aria-pressed={selected} disabled={disabled || die.removed} onClick={onSelect} title={`${label} · #${die.id}${source ? ` · from ${source}` : ''}`}>
+  aria-label={label} aria-description={`Die #${die.id}${source ? ` · from ${source}` : ''}${selected && selectionOrder ? ` · selection ${selectionOrder}` : ''}`} aria-pressed={selected} disabled={disabled || die.removed} onClick={onSelect} title={`${label}${source ? ` · from ${source}` : ''}`}>
   <span key={`${die.value}:${die.rerolled}`} className={`d8-tumble ${rolling ? 'rolling' : ''}`} aria-hidden="true">
    <span className="d8-sprite d8-rest" data-face={die.value || 'ready'} style={{ backgroundPosition: frameAt(restFrame(die.value), 0), backgroundSize: SHEET_SIZE }} />
    {rolling && <span className="d8-sprite d8-air" style={{ backgroundSize: SHEET_SIZE }} />}
