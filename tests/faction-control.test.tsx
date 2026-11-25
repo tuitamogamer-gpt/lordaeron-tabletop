@@ -222,7 +222,8 @@ describe('playing several characters of one’s own', () => {
   expect(within(guidance()).queryByRole('button', { name: /Party controls/ })).toBeNull();
   await act(async () => { fireEvent.click(within(guidance()).getByRole('button', { name: `Play ${first(HORDE[1])}` })); });
   expect(screen.queryByRole('region', { name: 'Next campaign step' })).toBeNull();
-  expect(document.querySelector('.table-action-footer')!.textContent).toContain('2 of 2 actions remaining');
+  // The seats beside the actions (tests/party-switch.test.tsx) show that character in hand, with both its actions.
+  expect(document.querySelector('.table-action-footer .party-seat[aria-pressed="true"]')!.getAttribute('aria-label')).toMatch(new RegExp(`^${first(HORDE[1])}: in .+, 2 of 2 actions remaining$`));
  });
 
  it('names the last one alone, and then the equipment', async () => {

@@ -1,0 +1,38 @@
+/*
+ * The player's characters of the faction on turn, beside the actions (25. 11. 2026.). With more than one of them in hand the
+ * player chooses, action by action, who acts next: each seat shows the character, where it stands and the actions it has left.
+ */
+.campaign-app .table-action-footer>.party-switch{display:grid;gap:3px;flex:none;min-width:138px;max-width:176px;align-content:center}
+.party-switch-seats{display:flex;gap:5px}
+.campaign-app .party-seat{display:grid;justify-items:center;align-content:center;gap:3px;min-width:38px;padding:3px 4px 4px;border:1px solid #5d5a45;border-radius:5px;background:#18201c;color:#cfc4a4;cursor:pointer;transition:border-color .15s,background .15s}
+.campaign-app .party-seat:hover{border-color:#c9b27a;background:#222b24}
+.campaign-app .party-seat:focus-visible{outline:2px solid #ffe2a2;outline-offset:2px}
+.campaign-app .party-seat .portrait{width:24px;height:24px}
+.party-seat-name{display:none}
+.campaign-app .party-seat .action-pips{display:flex;gap:5px;align-items:center;margin:0;min-height:8px}
+.campaign-app .party-seat .action-pips i{width:6px;height:6px;transform:rotate(45deg);border:1px solid #a98d59;background:#0d1714}
+.campaign-app .party-seat .action-pips i.full{background:linear-gradient(135deg,#ffe9ae,#b7893c);box-shadow:0 0 6px #e2be7255}
+.campaign-app .party-seat.active{border-color:#ffe2a2;background:#3a3120;box-shadow:0 0 0 1px #ffe2a255}
+.campaign-app .party-seat.spent:not(.active){opacity:.55}
+.party-switch-now{display:flex;align-items:center;gap:6px;min-width:0;font:11px var(--sans);color:#c9bd9d}
+.party-switch-now>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.party-switch-now b{color:#f1dfb2;font-weight:700}
+.party-switch-now kbd{flex:none;border:1px solid #e6cb8c40;border-radius:2px;font-size:8px;padding:1px 4px;color:#dac496}
+/* Under 1000 px the place beside the actions is gone: the seats take a line of their own above them, with names. */
+@media(max-width:1000px){
+ .campaign-app.desktop-tabletop .command-table>.table-action-footer.with-party-switch{flex-wrap:wrap;row-gap:7px}
+ .campaign-app .table-action-footer>.party-switch{flex:1 0 100%;max-width:none;min-width:0;order:-1}
+ .party-switch-seats{gap:6px}
+ .campaign-app .party-seat{flex:1 1 0;min-width:0;grid-template-columns:auto minmax(0,1fr) auto;justify-items:start;align-items:center;column-gap:7px;padding:5px 8px;min-height:40px}
+ .party-seat-name{display:block;justify-self:stretch;min-width:0;font:700 12px var(--sans);color:#f1dfb2;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .party-seat-name small{display:block;font:10px var(--sans);font-weight:500;color:#b5aa8c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .party-switch-now{display:none}
+}
+/* Three seats on a phone: every pixel goes to the name. */
+@media(max-width:480px){
+ .campaign-app .party-seat{column-gap:5px;padding:5px 6px}
+ .campaign-app .party-seat .action-pips{gap:3px}
+ .party-seat-name{font-size:11px}
+ .party-seat-name small{font-size:9.5px}
+}
+@media(hover:none){.party-switch-now kbd{display:none}}
