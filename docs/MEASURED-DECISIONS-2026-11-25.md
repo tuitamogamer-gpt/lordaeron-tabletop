@@ -127,6 +127,7 @@ Istih 12 kampanja prije i poslije svih izmjena:
 - **Nije provjereno**:
   - priskakanje u pomoć nije promijenilo nijednu odluku u 12 mjerenih kampanja: situacija je rijetka, pa je potvrđeno samo testom;
   - korekcija dugih borbi počiva na jednoj družini protiv Nefariana (pet pozicija, 100 borbi); za druge družine i druge Overlorde nije posebno mjerena;
+  - tabela „Šta se dobilo” izmjerena je prije korekcije dugih borbi. Ta korekcija dira samo borbe s bossovima i Overlordom: 10 od 326 borbi u tih 12 kampanja;
   - prognoza za Overlorda na nivou 5 i dalje je nepouzdana: u tri kampanje bez kraja pokušaji s prognozom 85 % i 53 % su izgubljeni, a jedan sa 7 % dobijen;
   - mjerenja su na botovima koji igraju sami; partija s igračem nije mjerena;
   - sve je mjereno na kampanjama od 30 poteza; varijanta „Defeat the Overlord” nije;
