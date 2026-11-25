@@ -339,16 +339,11 @@ describe('Kel’Thuzad: the best equipment a faction can get', () => {
   return { score: decide(p, everyone(s), [command])!.score, price: card(p, command.cards[0]).price };
  };
 
- it('keeps a smaller reserve of gold: six where it is usually twenty', () => {
-  const { price } = lesson('kelthuzad', 200);
-  // Emptying the purse counts the price in full against either Overlord.
-  for (const overlord of ['kelthuzad', 'kazzak']) expect(lesson(overlord, 200).score - lesson(overlord, price).score).toBeCloseTo(price * .3, 1);
-  // Three gold left is half the Lich's reserve, and well inside the usual one.
-  expect(lesson('kelthuzad', 200).score - lesson('kelthuzad', price + 3).score).toBeCloseTo(price * .3 * .5, 1);
-  expect(lesson('kazzak', 200).score - lesson('kazzak', price + 3).score).toBeCloseTo(price * .3 * .85, 1);
-  // Six gold left and the price no longer counts against the Lich; elsewhere most of it still does.
-  expect(lesson('kelthuzad', price + 6).score).toBeCloseTo(lesson('kelthuzad', 200).score, 1);
-  expect(lesson('kazzak', price + 6).score).toBeLessThan(lesson('kazzak', 200).score - price * .3 * .5);
+ it('keeps no reserve of gold, as against any Overlord now', () => {
+ // A faction used to keep six gold back against the Lich and twenty against the others; since 25. 11. 2026 it keeps none
+ // (tests/gold-and-auctions.test.ts). A lesson is worth the same with its bare price in hand as with two hundred gold.
+ const { price } = lesson('kelthuzad', 200);
+ for (const overlord of ['kelthuzad', 'kazzak', 'nefarian']) for (const gold of [price, price + 3, price + 6]) expect(lesson(overlord, gold).score).toBeCloseTo(lesson(overlord, 200).score, 5);
  });
 
  it('buys two items in one visit to town, where one action used to buy one', () => {

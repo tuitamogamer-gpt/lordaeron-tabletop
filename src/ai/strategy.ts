@@ -28,6 +28,8 @@ export interface Plan { objective: Objective; party: string[]; score: number; tr
  joined?: boolean;
  /** The party named this objective (ai/orders.ts > target): the bot goes for it though it would have chosen another. */
  pinned?: boolean;
+ /** The ally this character goes after, the party it had counted on going elsewhere: it fights at that ally's side. */
+ after?: string;
  /** The objective was named for this ally, whose plan counts on the bot: it comes along, so that the fight is taken as the party was told. */
  called?: string;
  /** One of Kazzak's tokens looked at on the way: what the character was going for, and goes for again once it has looked. */
@@ -315,7 +317,7 @@ function oRule(p: ContentPack, s: State) { return p.creatures.find(c => c.id ===
 export function createStrategy(pack: ContentPack, s: GameView, risk: number, independent: string[] = [], orders: Orders = {}) {
  const p = contentFor(pack, s);
  const nefarian = nefarianSteps(p, s), haste = nefarian === undefined ? 1 : NEFARIAN_HASTE;
- const routes = new Map<string, { cost: number; blocks: string[] }>(), forecasts = new Map<string, Forecast>(), plans = new Map<string, Plan | undefined>();
+ const routes = new Map<string, { cost: number; blocks: string[] }>(), forecasts = new Map<string, Forecast>(), plans = new Map<string, Plan | undefined>(), solos = new Map<string, Plan>(), settled = new Map<Faction, Map<string, Plan | undefined>>();
  const goals = new Map<Faction, Objective[]>();
  const way = (from: string, to: string, side: Faction) => {
   const key = `${side}:${from}:${to}`;
@@ -546,10 +548,13 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   return { objective: { id: `escort:${leader.id}`, region: leader.location, label: p.characters.find(c => c.id === leader.id)?.name.split(' ')[0] ?? leader.id, enemies: [], escort: leader.id },
    party: [h.id, leader.id], score: ESCORT_WORTH, travelActions: travel, forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, following: leader.id };
  };
- /** `free` asks what the character would do were no War on: what a War's post has to be worth more than. */
- const plan = (h: Hero, free = false): Plan | undefined => {
-  const key = JSON.stringify([h.id, h.location, h.health, h.energy, h.actions, free]);
-  if (plans.has(key)) return plans.get(key);
+ /**
+  * What a character would go for by its own count: its best fight, with whichever allies would make it winnable. Nothing here
+  * makes those allies come (see `plan`). `free` asks what it would do were no War on: what a War's post has to be worth more than.
+  */
+ const own = (h: Hero, free = false): Plan | undefined => {
+ const key = JSON.stringify([h.id, h.location, h.health, h.energy, h.actions, free]);
+ if (plans.has(key)) return plans.get(key);
   const side = faction(p, h.id), allies = s.heroes.filter(a => faction(p, a.id) === side && a.id !== h.id && a.health > 0);
   const order = orders[h.id], partner = (id: string) => !!order?.partners.includes(id);
   if (order?.mode === 'follow') { const kept = escort(h); plans.set(key, kept); return kept; }
@@ -576,11 +581,11 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   // An ally's named objective that counts on this bot: it comes along, so that the fight is taken by the party the council named.
   if (!pin && !leading) for (const a of allies) {
    if (!bound(a) || bound(a) === PREPARE || !friends.includes(a)) continue;
-   const theirs = plan(a);
+   const theirs = own(a);
    // (A War's post is not a place to join: the one who holds the other region is told off for it below.)
    if (theirs?.pinned && !theirs.objective.war && theirs.party.includes(h.id)) { const called = { ...theirs, travelActions: Math.ceil(distance(h.location, theirs.objective.region, side) / 2), called: a.id }; plans.set(key, called); return called; }
   }
-  let best: Plan | undefined;
+  let best: Plan | undefined, alone: Plan | undefined;
   const eligible=targets(side).filter(o=>{
    // Kazzak's tokens are looked at, not fought: a character of any level can do that, and each goes to the one told off for it.
    if (o.clue) return o.region === h.location || errand(h) === o.region;
@@ -614,6 +619,8 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
     const f = guard ? { ...own, win: own.win * guard.win, wounds: own.wounds + guard.wounds, rounds: own.rounds + guard.rounds } : own;
     const score = (value(o, party, f) - wait * .9) / (1 + sum(travels) * .65) - Math.max(0, d - 8) * .2;
     if (!best || score > best.score) best = { objective: o, party: party.map(h => h.id), score, travelActions: Math.ceil(d / 2), forecast: f, ...(leading ? { leading: party.slice(1).map(a => a.id) } : {}) };
+    // The best fight the character can take by itself: what it falls back on when the allies it counted on go elsewhere.
+    if (party.length === 1 && !o.clue && (!alone || score > alone.score)) alone = { objective: o, party: [h.id], score, travelActions: Math.ceil(d / 2), forecast: f };
    }
   }
   // What the party named is what the bot does, however it rates it. Where no party can reach it in time, the bot chooses for itself.
@@ -631,7 +638,7 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
    // one of them had something better to do, the other stood on its post and passed, turn after turn. A post is now taken only
    // if the other holder takes his too: he is a player's character already standing there, or the party named his region for
    // him, or the War is worth more to him than what he would do without it.
-   const partner = s.heroes.find(a => a.id === other.hero)!, agreed = !!posted(partner), rival = independent.includes(partner.id) || agreed ? undefined : plan(partner, true);
+   const partner = s.heroes.find(a => a.id === other.hero)!, agreed = !!posted(partner), rival = independent.includes(partner.id) || agreed ? undefined : own(partner, true);
    if (rival && rival.score >= score) continue;
    if (!best || score > best.score || agreed) best = { objective: { id: post.id, region: stand.region, label: post.label, enemies: [], war: { partner: other.hero, other: other.region } }, party: [h.id, other.hero], score, travelActions: stand.travel, forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, ...(agreed ? { pinned: true, called: partner.id } : {}) };
   }
@@ -648,9 +655,56 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
    if (via - direct <= 1 && (guardFight(token.region, [h])?.win ?? 1) >= GUARD_ODDS)
     best = { objective: token, party: [h.id], score: best.score, travelActions: trip(h.location, token.region), forecast: { win: 1, wounds: 0, rounds: 0, damage: 0, health: 0 }, onTheWay: best.objective.war || best.objective.escort || best.objective.bounty ? best.objective.label : best.objective.boss ? best.objective.label : best.objective.quest ? `the quest “${best.objective.label}”` : `the ${best.objective.label}` };
   }
+  if (alone) solos.set(key, alone);
   plans.set(key, best); return best;
- };
- /** Whether one of Kazzak's tokens that this side has not looked at lies in a region. */
+  };
+  /**
+   * What a character goes for, once the plans of its side agree (25. 11. 2026.). Each character counts its best fight with the
+   * allies that would make it winnable, and nothing made those allies come. In one measured campaign a mage of level 2 walked to a
+   * quest it had counted with the warrior, who had counted another with the shaman; it could not enter the region alone, and
+   * passed both actions of twelve turns running. Of 72 characters in twelve campaigns, three ended with 10 experience or less.
+   *
+   * The side's plans are settled together, the one worth most first. It stands if any of the allies it counts on stands there,
+   * goes there already, or is still free: those who are free are called to it, and go after the character whose plan it is. A
+   * character left without the party it counted on takes the best fight it can win by itself, or else goes after its nearest
+   * ally and fights at its side. Plans a party agreed with a player (ai/orders.ts), a War's posts and Kazzak's tokens stand as
+   * they are, and a side with a player's character on it is not settled here at all: it agrees its plans with him.
+   */
+  const plan = (h: Hero, free = false): Plan | undefined => {
+   const side = faction(p, h.id), now = s.heroes.find(a => a.id === h.id);
+   // A side with a player's character on it agrees its plans with him; and a character asked about as it does not stand is counted alone.
+   if (free || !now || now.location !== h.location || now.health !== h.health || now.energy !== h.energy || now.actions !== h.actions || s.heroes.some(a => faction(p, a.id) === side && (orders[a.id] || independent.includes(a.id)))) return own(h, free);
+   if (!settled.has(side)) settled.set(side, settle(side));
+   return settled.get(side)!.get(h.id);
+  };
+  const settle = (side: Faction) => {
+   const team = s.heroes.filter(a => faction(p, a.id) === side && a.health > 0), raw = new Map(team.map(a => [a.id, own(a)] as const)), final = new Map<string, Plan | undefined>();
+   // A fight to be had by a party: a War's posts and Kazzak's tokens stand as they are.
+   const fight = (t?: Plan): t is Plan => !!t && !t.objective.war && !t.objective.escort && !t.objective.clue && !t.following && !t.pinned;
+   // Blue creatures are fought by whoever stands with them, this turn: nobody is called to them from elsewhere (see `relief`).
+   const open = (t: Plan, x: Hero) => t.objective.enemies[0]?.color !== 'blue' || t.objective.region === x.location;
+   const after = (t: Plan, x: Hero, lead: string): Plan => ({ ...t, party: [...new Set([...t.party, x.id])], travelActions: Math.ceil(distance(x.location, t.objective.region, side) / 2), after: lead });
+   const order = [...team].sort((a, b) => (raw.get(b.id)?.score ?? -Infinity) - (raw.get(a.id)?.score ?? -Infinity) || a.id.localeCompare(b.id));
+   for (const x of order) {
+    if (final.has(x.id)) continue;
+    const t = raw.get(x.id);
+    if (!fight(t) || t.party.length < 2) { if (t) final.set(x.id, t); continue; }
+    // Who of the party it counted on comes: one who stands there, one already going there, one still free to be called.
+    const comes = t.party.filter(id => id !== x.id).map(id => team.find(a => a.id === id)).filter((a): a is Hero => !!a && (a.location === t.objective.region || (final.has(a.id) ? final.get(a.id)?.objective.region === t.objective.region : open(t, a) && (fight(raw.get(a.id)) || !raw.get(a.id)))));
+    if (!comes.length) continue;
+    final.set(x.id, t);
+    for (const a of comes) if (!final.has(a.id)) final.set(a.id, raw.get(a.id)?.objective.region === t.objective.region ? raw.get(a.id) : after(t, a, x.id));
+   }
+   // Left without the party it counted on: the best fight it can win by itself, or else its nearest ally's.
+   for (const x of order) {
+    if (final.has(x.id)) continue;
+    const solo = solos.get(JSON.stringify([x.id, x.location, x.health, x.energy, x.actions, false]));
+    const near = [...team].filter(a => a.id !== x.id && fight(final.get(a.id)) && open(final.get(a.id)!, x)).sort((a, b) => distance(x.location, a.location, side) - distance(x.location, b.location, side) || a.id.localeCompare(b.id))[0];
+    final.set(x.id, solo && solo.score > WORTH_WALKING ? solo : near ? after(final.get(near.id)!, x, near.id) : raw.get(x.id));
+   }
+   return final;
+  };
+  /** Whether one of Kazzak's tokens that this side has not looked at lies in a region. */
  const clueAt = (region: string, side: Faction) => targets(side).some(o => o.clue && o.region === region);
- return { distance, targets, forecast, rewardValue, value, plan, lastStand, clueAt, guardFight, GUARD_ODDS };
+ return { distance, targets, forecast, rewardValue, value, plan, own, lastStand, clueAt, guardFight, GUARD_ODDS };
 }

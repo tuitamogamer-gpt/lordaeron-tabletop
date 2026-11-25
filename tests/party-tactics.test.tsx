@@ -39,14 +39,21 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-/** The start of a campaign with the two allies at level 3, so that each has fights it can take without the player. */
+/**
+ * The start of a campaign with the two allies at level 3, so that each has fights it can take without the player. Neither has gold:
+ * a character with both actions and the gold for a lesson that improves it learns first and walks or fights second
+ * (tests/gold-and-auctions.test.ts), and these tests are about where it walks and what it fights.
+ */
 function table() {
  const s = createGame(p, DEFAULT_SETUP);
- for (const id of [MAGE, SHAMAN]) { const h = hero(s, id); h.level = 3; Object.assign(h, capacity(p, h)); }
+ for (const id of [MAGE, SHAMAN]) { const h = hero(s, id); h.level = 3; Object.assign(h, capacity(p, h)); h.gold = 0; }
  return s;
 }
-/** The same with four gold each: a lesson is then worth about what the fight in Nightmare Vale is, and the stance decides between them. */
-const modest = (s: State) => { for (const id of [MAGE, SHAMAN]) hero(s, id).gold = 4; return s; };
+/**
+ * The same with four gold each and one action left: a lesson is then worth about what the fight in Nightmare Vale is, and the
+ * stance decides between them. (With both actions in hand the lesson would come first and the fight second.)
+ */
+const modest = (s: State) => { for (const id of [MAGE, SHAMAN]) { hero(s, id).gold = 4; hero(s, id).actions = 1; } return s; };
 const orders = (s: State, tactics: Partial<Record<string, Tactics>> = {}, modes: Parameters<typeof partyOrders>[3] = {}) => partyOrders(p, s.heroes, BOTS, modes, tactics);
 const options = (o: Orders) => ({ independent: [WARRIOR], orders: o });
 const said = (s: State, o = orders(s)) => counsel(p, view(s, BOTS), [MAGE, SHAMAN], 'balanced', options(o));
@@ -218,7 +225,8 @@ describe('an ally told to rest and resupply', () => {
   // The town it walks to is one of its own faction's: from here North Tide’s Hollow, which is nearer than Brill.
   expect(walked.command.type === 'travel' && p.regions.find(r => r.id === (walked.command as { path: string[] }).path.at(-1))!.town).toBe('horde');
   expect(walked.command.type === 'travel' && walked.command.path.at(-1)).toBe('north-tide');
-  const home = table(), there = move(home, orders(home, { [MAGE]: { target: PREPARE } }));
+  const home = table(); hero(home, MAGE).gold = 4;
+  const there = move(home, orders(home, { [MAGE]: { target: PREPARE } }));
   expect(there.command.type).toBe('town');
   expect(there.reason).toMatch(/^As agreed, no fight this turn/);
  });

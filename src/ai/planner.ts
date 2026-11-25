@@ -1,5 +1,5 @@
 import { capacity, card, contentFor, faction } from '../rules/common.js';
-import type { Command, ContentPack, Hero, Pool } from '../rules/model.js';
+import type { Card, Command, ContentPack, Hero, Pool } from '../rules/model.js';
 import type { GameView } from '../rules/view.js';
 import { availableCards } from '../rules/effects.js';
 import { buildBias, cardValue, loadouts, scoreLoadout, usableItem } from './loadout.js';
@@ -28,15 +28,17 @@ function distance(p: ContentPack, from: string, to: string, f: string): number {
   for (const id of adjacent) if (!seen.has(id) && (!p.regions.find(r => r.id === id)?.home || p.regions.find(r => r.id === id)?.home === f)) { seen.add(id); queue.push([id, n + 1]); }
  } return 100;
 }
-/** Gold a purchase should leave for the next one, and the least worth of a purchase for which a character walks to town. */
-const GOLD_RESERVE = 20, SHOP_WORTH = 4;
 /**
- * Against Kel’Thuzad a faction arms itself with everything it has (21. 11. 2026.): he takes six ranged hits back every round he
- * survives and two health for every low die, so the fight is won by what the party carries into it. Measured over eight AI
- * campaigns, the six characters ended with some 85 gold unspent between them. A purchase there leaves a smaller reserve, a
- * smaller improvement is worth the walk to town, and an auction is bid to the item's full worth.
+ * Gold is for spending (25. 11. 2026.). The request: "let the bots spend their gold, on auctions too; they have no need to save."
+ * Measured over twelve campaigns: the six characters ended with 88 gold between them; at turns 10, 16, 22 and 28 more than half
+ * of them could pay for a lesson that improved them and had not learned it; in the auctions they bid 0 or 1 gold with 8 in
+ * hand, 0.2 gold a campaign in all. After this pass, over the same twelve: 54 gold left, and 8 gold a campaign bid.
+ *
+ * A purchase used to be weighed by its price unless it left a reserve for the next one (20 gold, 6 against Kel’Thuzad). There
+ * is no reserve now: gold is worth what it buys, and a price counts only to tell two equal purchases apart (PRICE_MATTERS).
+ * SHOP_WORTH is the least worth of a purchase for which a character walks to town.
  */
-const LICH_RESERVE = 6, LICH_SHOP_WORTH = 2.5;
+const PRICE_MATTERS = .1, SHOP_WORTH = 2.5;
 /** What stopping where one of Kazzak's tokens lies is worth on the way to something else: more than the region of progress it can cost. */
 const CLUE_STOP = 1.5;
 /** The score of a move that is never worth making, such as a transfer that improves nobody's equipment. */
@@ -45,6 +47,34 @@ const NEVER = -1000;
 const PASS = -1.3;
 /** The score of an action that would change nothing (a rest with nothing to recover, a town visit that buys nothing): below passing. */
 const IDLE = -45;
+/**
+* When a lesson is learned (25. 11. 2026.). A character with an action to spare, one that neither the road nor the fight it goes
+* for needs, learns with it whatever adds at least SPEND_GAIN to its best loadout: the lesson is worth SPEND_FIRST more. A
+* lesson that takes an action the road needs puts the party's fight off by a turn, and is worth ROAD_FIRST less. PURSE is the
+* purse at which a lesson is due whatever the road: with that much gold a character learns before it walks on.
+*
+* Twelve campaigns were played with a due lesson learned on the first action of every turn instead, and twelve with every
+* lesson learned so: the gold was spent, and both ended with about a quest and a half fewer than before.
+*/
+export const PURSE = 8, SPEND_FIRST = 5, SPEND_GAIN = .3, ROAD_FIRST = 1.5;
+/** The least a second kind of business must add to a character's best loadout to be done in the same visit to town. */
+export const VISIT_GAIN = .1;
+/** What a lesson or a purchase must add to the best loadout to be more than gold thrown away, and the score of one that does not. */
+const WASTE = .05, WASTED = -20;
+/** What a coin from a sale adds to the score of the visit that makes it. */
+const SALE_WORTH = .15;
+/**
+ * What an auction's item is worth to a character, in gold. There are four such items, one of each: the Trusty Mount (a region
+ * more on a Travel action, once a turn), the Boots of Endurance (energy with every Travel action), the Hood of Shadow (a place
+ * for one more instant) and the Ring of Agility (a ranged hit turned to a melee hit). Each is used turn after turn, so it is
+ * worth more the more turns the character still has: fifteen in a campaign of 30 turns, and an open campaign counts as eight.
+ */
+export function auctionWorth(p: ContentPack, s: Pick<GameView, 'turn' | 'variants'>, h: Hero, item: Card): number {
+ const left = s.variants?.overlordOnly ? 8 : Math.max(1, Math.ceil((30 - s.turn) / 2));
+ const instants = p.cards.some(c => c.kind === 'power' && c.type === 'instant' && c.classId === p.characters.find(d => d.id === h.id)?.classId && c.level <= h.level);
+ const worth = (item.travelPower ? 2 + left : 0) + (item.travelEnergy ? 1 + left * .6 * item.travelEnergy : 0) + (item.extraInstantSlot ? instants ? 3 + left * .4 : 1 : 0) + item.abilities.length * (2 + left * .2);
+ return Math.max(0, Math.round(worth));
+}
 /** The average level of a faction at which each quest deck suits it best: the deck nearest to the faction's own average is drawn. */
 export const QUEST_DECK_LEVEL: Record<string, number> = { grey: 1, green: 2, yellow: 3, red: 4.6 };
 /** What reaching an ally held by blue creatures adds to the move: enough to come before whatever else the turn could hold. */
@@ -69,7 +99,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  const riskOf=(id?:string)=>risk*stanceRisk(id?orders[id]:undefined);
  // What the campaign's Overlord makes of a build, and of gold (ai/loadout.ts > BuildBias).
  const foe=p.overlords.find(o=>o.id===s.overlord.id)?.combat,bias=buildBias(p,s.overlord.id),itemValue=(pack:ContentPack,id:string,h?:Hero)=>cardValue(pack,id,h,bias);
- const reserve=foe==='kelthuzad'?LICH_RESERVE:GOLD_RESERVE,shopWorth=foe==='kelthuzad'?LICH_SHOP_WORTH:SHOP_WORTH;
+ const shopWorth=SHOP_WORTH;
  const worth=Object.fromEntries(Object.entries(orders).map(([id,order])=>[id,energyWorth(order)]));
  /** The allies an agreed fight still waits for: those of the named plan's party who cannot join it yet, being on their way or
   *  having arrived with no action left (a Challenge costs each of the party an action). */
@@ -83,9 +113,8 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
   }
   return equipment!.get(key)!;
  };
- // What gold is worth depends on what is left after spending it. A purchase that leaves a reserve for the next one is not weighed by
- // its price; one that empties the purse is weighed in full. A flat price penalty kept characters with hundreds of gold from buying.
- const dear=(h:Hero,cost:number)=>cost*Math.max(0,Math.min(1,1-(h.gold-cost)/reserve));
+ // What a price takes from a purchase's worth: next to nothing, enough to choose the cheaper of two that do the same.
+ const dear=(_h:Hero,cost:number)=>cost*PRICE_MATTERS;
  /**
   * A character with no fight worth walking to (21. 11. 2026.). It used to pass, turn after turn, with gold in its purse: a lesson
   * or a purchase scored a little under passing because of what it cost. In one measured campaign a faction of level 2 stood so
@@ -106,12 +135,28 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  *
  * One thing a lesson does not take: the last action of a character whose fight is at hand, the one it came for, with its
  * party standing there able to fight. The party fights this turn, and the lesson is learned at the start of the next one. With
- * both actions in hand a lesson that is due comes first and the fight second, fought with what was learned. An ally told to be
- * careful is the exception: it learns before it fights, whichever action that takes.
+ * both actions in hand the lesson comes first and the fight second, fought with what was learned (see `spare`). An ally told
+ * to be careful is the exception: it learns before it fights, whichever action that takes.
  */
- const LESSON_WORTH=3,LESSON_DUE=4.5,PURSE=10,LAST_TURNS=24,BEFORE_OVERLORD=5;
+ const LESSON_WORTH=3,LESSON_DUE=4.5,LAST_TURNS=24,BEFORE_OVERLORD=5;
  const due=(h:Hero)=>h.gold>=PURSE||!s.variants?.overlordOnly&&s.turn>=LAST_TURNS;
  const fightAtHand=(h:Hero)=>{const plan=strategy.plan(h);return h.actions<2&&!!plan&&!plan.objective.clue&&!plan.objective.war&&plan.objective.region===h.location&&plan.score>0&&plan.party.every(id=>s.heroes.some(v=>v.id===id&&v.location===h.location&&v.actions>0&&v.health>0));};
+ /**
+  * Whether the character has an action to spare (25. 11. 2026.): one that neither the road to what it goes for nor the fight
+  * there needs, so that it is there and fights on the same turn with or without it. With two actions a turn, a road and a
+  * fight that take three leave one over. A character with no plan has nothing but spare actions.
+  *
+  * Only its own road is counted. Counting the allies' as well ("they arrive a turn later, so there is time") was tried over
+  * twelve campaigns: nine characters of 72 ended with 10 experience or less, three before, because the allies had often gone
+  * elsewhere and the character that waited for them fell behind its side.
+  */
+ const spare=(h:Hero)=>{
+  const plan=strategy.plan(h),side=faction(p,h.id);
+  if(!plan)return true;
+  const fight=plan.objective.war||plan.objective.escort||plan.objective.clue?0:1;
+  const need=Math.ceil(strategy.distance(h.location,plan.objective.region,side)/2)+fight,wait=Math.max(0,Math.ceil((need-h.actions)/2));
+  return h.actions+2*wait-need>=1;
+ };
  const trainValue=(h:Hero,ids:string[])=>{
   const key=`${h.id}:${[...ids].sort().join(',')}`;
   if(!training.has(key)){
@@ -119,8 +164,14 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    const gain=bestEquipment(next)-bestEquipment(h),cost=ids.reduce((n,id)=>n+card(p,id).price,0);
    // On the way to the Overlord a character first learns what its gold still buys.
    const plan=strategy.plan(h),ahead=!!plan&&plan.objective.boss===s.overlord.id&&!plan.objective.clue&&gain>.2;
-   const worth=gain*(ahead||due(h)?LESSON_DUE:LESSON_WORTH)-dear(h,cost)*.3-1.2+(ids.length>1?.25:0)+(gain>.05&&stalled(h)?IDLE_GAIN:0)+(ahead?BEFORE_OVERLORD:0);
-   training.set(key,!ahead&&fightAtHand(h)&&orders[h.id]?.stance!=='careful'?Math.min(worth,PASS+.5):worth);
+   // A lesson worth an action is learned with the first action the character can spare, whatever its purse. One that takes an
+   // action the road or the fight needs puts the fight off by a turn, and is weighed down by that.
+   const free=spare(h)||stalled(h),sooner=!free&&!ahead?-ROAD_FIRST:gain>SPEND_GAIN&&free?SPEND_FIRST:0;
+   const worth=gain*(ahead||due(h)?LESSON_DUE:LESSON_WORTH)-dear(h,cost)*.3-1.2+(ids.length>1?.25:0)+(gain>.05&&stalled(h)?IDLE_GAIN:0)+(ahead?BEFORE_OVERLORD:0)+sooner;
+   // A lesson that adds nothing to the best loadout is gold thrown away, alone or among others learned with it. Its price used
+   // to weigh against it; now that a price hardly counts, a hunter bought Hunter's Mark with every bundle and never equipped it.
+   const wasted=gain<=WASTE||ids.length>1&&ids.some(id=>bestEquipment(next)-bestEquipment({...h,learned:[...h.learned,...ids.filter(v=>v!==id)]})<=WASTE);
+   training.set(key,wasted?WASTED:!ahead&&fightAtHand(h)&&orders[h.id]?.stance!=='careful'?Math.min(worth,PASS+.5):worth);
   }
   return training.get(key)!;
  };
@@ -137,6 +188,23 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
   const next=structuredClone(h);next.bag=[...next.bag.filter(v=>v!==discard),id];
   return (bestEquipment(next)-bestEquipment(h))*3+Math.ceil(card(p,id).price/2)*.12-(discard?itemValue(p,discard,h)*.35:0);
  };
+ /**
+  * What a visit to town sells (25. 11. 2026.): an item that takes a place in the bag and that nobody on the side will wear. Not
+  * a potion, a scroll or food, which are used from the bag; not what the character wears in its best loadout, or could wear at
+  * a higher level; not what an ally could wear, now or later. A bot used to sell only from a full bag, with an action of its
+  * own: loot nobody wore lay in the bags until a reward pushed it out, while lessons waited for gold.
+  */
+ const spareItems=(h:Hero)=>h.bag.filter(id=>{
+  const c=card(p,id);
+  if(c.kind!=='item'||c.soulbound||c.bagExempt||c.type==='bag')return false;
+  // (An ally whose bag is full would give something up for it: a bag over its three places is no bag at all.)
+  const wears=(a:Hero)=>{
+   if(!usableItem(p,a,c))return false;if(c.level>a.level)return true;
+   const rest=a.bag.filter(v=>v!==id),bags=bagSize(p,[...rest,id])<=3?[[...rest,id]]:rest.filter(v=>!card(p,v).bagExempt).map(out=>[...rest.filter(v=>v!==out),id]);
+   return bags.some(bag=>bestEquipment({...a,bag})-bestEquipment({...a,bag:rest})>WASTE);
+  };
+  return !s.heroes.some(a=>faction(p,a.id)===faction(p,h.id)&&wears(a));
+ });
  // The best purchase the Merchant's row holds for a character who can pay for it, as a Town action would score it.
  const wants=new Map<string,{value:number;name:string}>();
  const shopping=(h:Hero)=>{
@@ -205,6 +273,8 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      if(plan.leading?.length){const more=Math.ceil(after/2),who=plan.leading.map(first).join(' and ');reason=more?`Leading the way to ${named(plan.objective)} in ${place(plan.objective.region)}, for ${who} to come along; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`Leading the way: this move reaches ${named(plan.objective)}, and waits there for ${who}.`;}
      // While the player still has actions, a leader sets off at once, and a follower moves once his partner has, or at once when there is something to fight where the partner stands.
      if(after<before&&(plan.score>WORTH_WALKING||plan.pinned)&&order){const partner=s.heroes.find(v=>v.id===plan.following);early=order.mode==='lead'&&!!plan.leading?.length||!!plan.following&&!!partner&&(partner.actions<2||!plan.objective.escort);}
+     // Its own party going elsewhere, the character goes after the ally it will fight beside (ai/strategy.ts > plan).
+     if(plan.after&&after<before){const more=Math.ceil(after/2);reason=more?`Going after ${first(plan.after)} to ${place(plan.objective.region)}: ${named(plan.objective)} is fought at ${first(plan.after)}’s side; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`Joining ${first(plan.after)} in ${place(plan.objective.region)}: ${named(plan.objective)} is fought at ${first(plan.after)}’s side.`;}
      if(plan.pinned&&!plan.leading?.length)reason=`As agreed: ${reason[0].toLowerCase()}${reason.slice(1)}`;
      if(plan.objective.war){const more=Math.ceil(after/2);reason=`${plan.pinned?'As agreed: going':'Going'} to hold ${place(plan.objective.region)} for ${plan.objective.label}${more?` (${more} more Travel ${more===1?'action':'actions'})`:''}: with ${p.characters.find(c=>c.id===plan.objective.war!.partner)?.name.split(' ')[0]} in ${place(plan.objective.war.other)} when the enemy’s turn ends, the whole faction is rewarded.`;}
     }
@@ -289,7 +359,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    case 'manage': score = scoreLoadout(p,h!,command,bias); reason = "Choosing a complete loadout within slot, category and energy limits."; break;
    case 'train': {
     score = trainValue(h!,command.cards); const plan=strategy.plan(h!);
-    reason = plan&&plan.objective.boss===s.overlord.id&&!plan.objective.clue?`Learning these before facing ${named(plan.objective)}: they improve the strongest loadout this character can equip, and the gold buys nothing after that fight.`:"These powers improve the strongest loadout this character can equip."; break; }
+    reason = plan&&plan.objective.boss===s.overlord.id&&!plan.objective.clue?`Learning these before facing ${named(plan.objective)}: they improve the strongest loadout this character can equip, and the gold buys nothing after that fight.`:plan&&!stalled(h!)&&spare(h!)?`These powers improve the strongest loadout this character can equip, and ${plan.objective.region===h!.location?'there is an action to spare before the fight':'the road does not need this action'}.`:"These powers improve the strongest loadout this character can equip."; break; }
    case 'town': {
     const op = command.operations[0];
     if (op?.op === 'buy') {
@@ -297,8 +367,11 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      let buyer=h!,worth=0,usable=true;
      for(const buy of command.operations)if(buy.op==='buy'){
       const c=card(p,buy.card);if(!(c.level<=buyer.level&&usableItem(p,buyer,c))){usable=false;break;}
+      const bought={...buyer,gold:buyer.gold-c.price,bag:[...buyer.bag.filter(v=>v!==buy.discard),c.id]};
+      // What adds nothing to the best loadout is not bought, whatever it could be sold for again.
+      if(buy.discard!==c.id&&bestEquipment(bought)-bestEquipment(buyer)<=WASTE){usable=false;break;}
       worth+=itemGain(buyer,c.id,buy.discard)-dear(buyer,c.price)*.4;
-      buyer={...buyer,gold:buyer.gold-c.price,bag:[...buyer.bag.filter(v=>v!==buy.discard),c.id]};
+      buyer=bought;
      }
      score=usable?worth-1.2+(worth>.2&&stalled(h!)?IDLE_GAIN:0):-5; if(score>shopWorth)score+=4; if (command.operations.some(o=>o.op==='buy'&&o.discard===o.card)) score = -20;
     }
@@ -323,9 +396,11 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     score = 5 - Math.abs(QUEST_DECK_LEVEL[command.tier] - level) * 3; reason = "Choosing quest difficulty for the faction’s level."; break; }
    case 'skip-quest': score=5;reason='All replacement quest decks are empty; continuing the campaign.';break;
    case 'bid': {
-    const value=s.auction?itemValue(p,s.auction.item,h!):0;
-    const kept=foe==='kelthuzad'?0:h!.level<4?3:1,limit=Math.max(0,Math.min(h!.gold-kept,Math.floor(value*(foe==='kelthuzad'?1:.8))));
-    score=-Math.abs(command.amount-limit);reason = "Valuing this auction item while reserving gold for class development.";break;
+    // An auction's item is bid for with what it is worth to the character, and with the whole purse where that is less: nothing
+    // is kept back. Bots used to bid the item's card value (1 or 2) less a reserve, and a player took every auction for 2 gold.
+    const item=s.auction?card(p,s.auction.item):undefined,worth=item?auctionWorth(p,s,h!,item):0,limit=Math.min(h!.gold,worth);
+    score=-Math.abs(command.amount-limit);
+    reason=!item?'No auction is open.':limit<=0?`Not bidding for ${item.name}: it brings ${first(h!.id)} nothing${h!.gold?'':', and the purse is empty'}.`:limit<worth?`Bidding all ${limit} gold for ${item.name}: it is worth about ${worth} to ${first(h!.id)}.`:`Bidding ${limit} gold for ${item.name}: what it is worth to ${first(h!.id)}.`;break;
    }
    case 'peek':score=40;reason="Investigating the clue before spending an action on Kazzak.";break;
    case 'purify':score=8;reason="Cleansing plague to weaken creatures in this zone.";break;
@@ -435,6 +510,27 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
   for(const v of scored)if(v.command.type==='ability'&&v.score<=0)v.score=-10000;
  }
  scored.sort((a,b)=>b.score-a.score||(JSON.stringify(a.command)<JSON.stringify(b.command)?-1:JSON.stringify(a.command)>JSON.stringify(b.command)?1:0));
+ // One visit to town does all it can (25. 11. 2026.). A Town action is one action however much is learned and bought in it, but
+ // the moves on offer hold lessons or purchases, never both: a bot that learned in town carried the gold for an item it could
+ // use out of town again, and came back for it with another action, or never. The visit chosen is filled with what the gold
+ // left over still buys: the purchase that adds most after the lessons, or the lessons that add most after the purchase.
+ // And it sells what nobody on the side will wear: the gold is there for the rest of the visit, and for the next lesson.
+ {const top=scored[0],c=top?.command;
+ if(c?.type==='town'&&!s.battle&&(c.operations.every(o=>o.op==='train')||c.operations.every(o=>o.op==='buy'))){
+ const after=(command:Command)=>apply(p,publicState(s),command).heroes.find(v=>v.id===c.hero)!;
+ let visit=c;
+ const sales=spareItems(s.heroes.find(v=>v.id===c.hero)!).filter(id=>!c.operations.some(o=>o.op==='buy'&&o.discard===id));
+ if(sales.length){const sold={...c,operations:[...sales.map(id=>({op:'sell' as const,card:id})),...c.operations]};try{after(sold);visit=sold;top.score+=sales.reduce((n,id)=>n+Math.ceil(card(p,id).price/2),0)*SALE_WORTH;}catch{/* The visit stays as offered. */}}
+ const kind=c.operations[0]?.op,alone=after(visit);
+ let filled:{command:Command;gain:number}|undefined;
+ if(kind)for(const v of scored){
+ const o=v.command;
+ if(o.type!=='town'||o.hero!==c.hero||!o.operations.length||o.operations.some(x=>x.op===kind||x.op==='sell'||x.op!==o.operations[0].op))continue;
+ const command:Command={...visit,operations:[...visit.operations,...o.operations]};
+ try{const gain=bestEquipment(after(command))-bestEquipment(alone);if(gain>VISIT_GAIN&&(!filled||gain>filled.gain))filled={command,gain};}catch{/* The gold or the bag does not allow both. */}
+ }
+ top.command=filled?.command??visit;if(filled)top.score+=filled.gain*3;
+ }}
  // On the table, a move marked NEVER is no move at all. When nothing else is on offer (bots out of actions while a player beside
  // them still acts, with only free transfers left to them) the planner declines; it used to pass an item back and forth without end.
  if (!scored.length || !s.battle && scored[0].score <= NEVER) return undefined;

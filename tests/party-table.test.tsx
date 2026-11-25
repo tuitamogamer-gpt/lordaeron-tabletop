@@ -130,7 +130,7 @@ describe('a War’s region named for an ally', () => {
 
 describe('a bounty on an opposing character', () => {
  /** The Alliance's paladin carries the bounty and stands alone in Tarren Mill; the Horde's marked character is the mage. */
- function hunted() { const s = createGame(p, DEFAULT_SETUP), foe = s.heroes.find(h => faction(p, h.id) === 'alliance')!; s.enemies = []; foe.location = 'tarren'; for (const h of horde(s)) { h.level = 3; Object.assign(h, capacity(p, h)); } return { s: bounty(s, MAGE, foe.id), foe }; }
+ function hunted() { const s = createGame(p, DEFAULT_SETUP), foe = s.heroes.find(h => faction(p, h.id) === 'alliance')!; s.enemies = []; foe.location = 'tarren'; for (const h of horde(s)) { h.level = 3; Object.assign(h, capacity(p, h)); h.gold = 0; } return { s: bounty(s, MAGE, foe.id), foe }; }
 
  it('is something a faction can go for: the opposing marked character, wherever he stands', () => {
   const { s, foe } = hunted(), goals = objectives(p, everyone(s), 'horde').filter(o => o.bounty);

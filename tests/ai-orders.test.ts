@@ -17,11 +17,16 @@ import { view } from '../src/rules/view';
  */
 const [PLAYER, MAGE, SHAMAN] = DEFAULT_SETUP.roster, BOTS = DEFAULT_SETUP.roster.filter(id => id !== PLAYER);
 const hero = (s: State, id: string) => s.heroes.find(h => h.id === id)!;
-/** The player's character has walked to a quest creature of his faction and spent his actions; the bots still stand in the capital. */
+/**
+ * The player's character has walked to a quest creature of his faction and spent his actions; the bots still stand in the
+ * capital, without gold: one with gold for a lesson and an action to spare learns first and sets out second
+ * (tests/gold-and-auctions.test.ts), and these tests are about where it goes.
+ */
 function ahead(actions = 0) {
  const s = createGame(p, { ...DEFAULT_SETUP, seed: 77 });
  const target = s.enemies.find(e => e.faction === 'horde' && e.color !== 'blue')!;
  hero(s, PLAYER).location = target.region; hero(s, PLAYER).actions = actions;
+ for (const id of BOTS) hero(s, id).gold = 0;
  return { s, where: target.region };
 }
 /** A region beside the capital where nothing stands to be fought. */

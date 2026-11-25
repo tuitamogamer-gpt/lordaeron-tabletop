@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { usableItem } from '../src/ai/loadout';
 import { partyOrders, targetKey, type Orders, type Tactics } from '../src/ai/orders';
-import { decide } from '../src/ai/planner';
+import { decide, PURSE } from '../src/ai/planner';
 import { createStrategy } from '../src/ai/strategy';
 import { bossToken, bountyMarks } from '../src/campaign/event-tokens';
 import CampaignMap from '../src/campaign/Map';
@@ -325,12 +325,14 @@ describe('a lesson, as a bot weighs it', () => {
   expect(weighed(s).lesson).toBeLessThan(weighed(s).walk);
  });
 
- it('is due with a full purse: ten gold is not carried past a lesson', () => {
-  // The same lesson at nine gold and at ten: the tenth coin makes it worth half as much again.
-  const nine = onTheRoad(9), ten = onTheRoad(10), score = (s: State, c: Command) => decide(p, view(s, BOTS), [c], 'balanced', { independent: [WARRIOR], orders: orders(s) })!.score;
-  const best = lessons(nine).map(c => ({ c, n: score(nine, c) })).sort((x, y) => y.n - x.n)[0];
-  expect(score(ten, best.c)).toBeGreaterThan(best.n * 1.3);
-  expect(weighed(ten).walk).toBeCloseTo(weighed(nine).walk);
+ it('is due with a full purse: eight gold is not carried past a lesson', () => {
+ // The same lesson at seven gold and at eight: the eighth coin makes it worth half as much again. (It was the tenth until
+ // 25. 11. 2026: tests/gold-and-auctions.test.ts.)
+ expect(PURSE).toBe(8);
+ const under = onTheRoad(PURSE - 1), full = onTheRoad(PURSE), score = (s: State, c: Command) => decide(p, view(s, BOTS), [c], 'balanced', { independent: [WARRIOR], orders: orders(s) })!.score;
+ const best = lessons(under).map(c => ({ c, n: score(under, c) })).sort((x, y) => y.n - x.n)[0];
+ expect(score(full, best.c)).toBeGreaterThan(best.n * 1.3);
+ expect(weighed(full).walk).toBeCloseTo(weighed(under).walk);
  });
 
  it('is due in the last turns of a 30-turn campaign, whatever the purse: the gold buys nothing after them', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from '../src/ai/planner';
+import { decide, PURSE } from '../src/ai/planner';
 import { createStrategy, PEAK_FLOOR, PEAK_QUESTS, PEAK_URGENCY } from '../src/ai/strategy';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { capacity, card, faction } from '../src/rules/common';
@@ -22,21 +22,22 @@ const score = (s: State, command: Command) => decide(p, all(s), [command])!;
 const challenge = (s: State, leader: string) => legalActions(p, s).find((c): c is Extract<Command, { type: 'challenge' }> => c.type === 'challenge' && c.hero === leader && c.target === s.overlord.id && c.allies.length === 2)!;
 
 describe('what gold is worth to a bot', () => {
- // Against Lord Kazzak, where gold is weighed as usual: against Kel’Thuzad a smaller reserve is kept (tests/overlord-strategy.test.tsx).
+ // Against Lord Kazzak; it is the same against every Overlord (tests/overlord-strategy.test.tsx).
  const learner = (gold: number, overlord = 'kazzak') => {
   const s = createGame(p, { ...DEFAULT_SETUP, overlord }), h = s.heroes[0]; h.level = 3; full(h); h.gold = gold;
   const command = legalActions(p, s).filter((c): c is Extract<Command, { type: 'train' }> => c.type === 'train' && c.hero === h.id && c.cards.length === 1).sort((a, b) => card(p, b.cards[0]).price - card(p, a.cards[0]).price)[0];
   return { s, command, price: command ? card(p, command.cards[0]).price : 0 };
  };
- it('weighs a price in full when it empties the purse and not at all when a reserve is left', () => {
-  const rich = learner(200), { price } = rich;
-  expect(price).toBeGreaterThan(3);
-  const poor = learner(price);
-  expect(poor.command.cards).toEqual(rich.command.cards);
-  expect(score(rich.s, rich.command).score - score(poor.s, poor.command).score).toBeCloseTo(price * .3, 1);
-  // Halfway into the reserve, half the price counts.
-  const between = learner(price + 10);
-  expect(score(rich.s, rich.command).score - score(between.s, between.command).score).toBeCloseTo(price * .3 * .5, 1);
+ it('is what it buys: a lesson is worth the same whether it empties the purse or leaves two hundred gold', () => {
+ // Until 25. 11. 2026 a price counted in full against a purchase that emptied the purse and not at all against one that left
+ // twenty gold: the bots kept a reserve, and ended a campaign with 88 gold between them (tests/gold-and-auctions.test.ts).
+ const rich = learner(200), { price } = rich;
+ expect(price).toBeGreaterThanOrEqual(PURSE);
+ const poor = learner(price);
+ expect(poor.command.cards).toEqual(rich.command.cards);
+ expect(score(poor.s, poor.command).score).toBeCloseTo(score(rich.s, rich.command).score, 5);
+ const between = learner(price + 10);
+ expect(score(between.s, between.command).score).toBeCloseTo(score(rich.s, rich.command).score, 5);
  });
 });
 
