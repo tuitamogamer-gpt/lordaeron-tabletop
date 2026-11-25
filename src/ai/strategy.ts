@@ -188,6 +188,10 @@ export function candidateObjectives(sorted: Objective[], overlord: string): Obje
  return [...sorted.slice(0, 5), ...sorted.slice(5).filter(o => o.boss === overlord)];
 }
 export const BOSS_COMMITMENT = 1.2;
+/** What is left of a party's guard from the second round of a boss's fight on: measured, see `forecast`. */
+export const LATE_GUARD = .5;
+/** The share of the forecast wounds a party actually takes in a fight with creatures: measured, see `forecast`. */
+export const WOUNDS_TAKEN = .8;
 /** For a whole faction at level 5: the extra pull of the Overlord, the share of a quest's worth that is left, and the least chance it counts on. */
 export const PEAK_URGENCY = 60, PEAK_QUESTS = .4, PEAK_FLOOR = .3;
 /**
@@ -337,7 +341,7 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   // Measured against real AI-played Overlord fights: parties bank about 1.13–1.23× the forecast tokens,
   // because a short boss fight rewards emptying energy in round one and chaining powers (e.g. an 8 converter
   // feeding a Spot bonus). Ordinary fights keep the unscaled estimate.
-  const commitment = o.boss ? BOSS_COMMITMENT : 1;
+  const commitment = o.boss ? BOSS_COMMITMENT : 1, event = p.events.find(e => e.id === o.boss)?.boss?.combat;
   let stored = 0, wounds = 0, round = 0, totalDamage = 0;
   const kill = () => { foes = foes.filter(e => { if (stored + 1e-6 < e.health) return true; stored -= e.health; return false; }); };
   foes.sort((a, b) => a.health - b.health);
@@ -352,18 +356,30 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
     hazard += a.hazard;
    });
    wounds += hazard;
-   const hits = boxes.damage + boxes.defense + boxes.attrition, guard = boxes.defense + boxes.armor;
+   // Spilskin: "Before resolution, remove all attrition tokens." The forecast counted them as hits (measured 25. 11. 2026.:
+   // parties it gave 31% and 71% against him won 21% and 58%).
+   if (event === 'spilskin') boxes.attrition = 0;
+   // A long fight with an Overlord or a boss: the party empties its energy in the first round, and what it blocks with falls.
+   // Measured against Nefarian (25. 11. 2026.): a party of three at level 4 blocked 9.2, 6.3 and 4.8 of his 18 in rounds one to
+   // three, where this forecast counted the same guard every round, gave it 63–92% and it won 3 of 100 fights.
+   const hits = boxes.damage + boxes.defense + boxes.attrition, guard = (boxes.defense + boxes.armor) * (o.boss && round > 1 ? LATE_GUARD : 1);
    totalDamage += hits;
    stored += boxes.damage; kill();
    if (!foes.length) break;
    const struck = Math.max(0, sum(foes.map(e => e.attack)) - guard);
    wounds += struck;
    stored += boxes.defense + boxes.attrition; kill();
-   const event = p.events.find(e => e.id === o.boss)?.boss?.combat;
-   const heal = o.boss === 'kelthuzad' ? s.heroes.length : event === 'dungin' ? 4 : event === 'zaeldarr' ? 2 : event === 'daecris' ? 3 * party.length : rule === 'crusader' ? foes.length : rule === 'worgen' ? foes.length * 2 : rule === 'infernal' ? 3 : 0;
+   // Borelgore takes 2 ranged hits away at the start of every round: of what is carried over, as the others do at its end.
+   const heal = o.boss === 'kelthuzad' ? s.heroes.length : event === 'dungin' ? 4 : event === 'zaeldarr' || event === 'boregore' ? 2 : event === 'daecris' ? 3 * party.length : rule === 'crusader' ? foes.length : rule === 'worgen' ? foes.length * 2 : rule === 'infernal' ? 3 : 0;
    history.push({ hits, guard, wounds: hazard + struck, hazard, heal: foes.length ? heal : 0 });
    if (foes.length) stored = Math.max(0, stored - heal);
   }
+  // Measured (25. 11. 2026.): 805 fights taken from AI campaigns, each fought ten times over with different dice, beside what
+  // this forecast said of them. A party took about four fifths of the wounds forecast: it heals and blocks as the round goes,
+  // and dice that roll well end the fight a round sooner. With the forecast wounds, fights given 30–50% were won 54% of the
+  // time and those given 50–70% were won 69%; with four fifths of them the forecast's error (Brier) falls from .0255 to .0198.
+  // An Overlord's or a boss's fight keeps its own measure (BOSS_COMMITMENT).
+  if (!o.boss) wounds *= WOUNDS_TAKEN;
   const margin = hp - wounds;
   let win = (foes.length ? .02 : 1) / (1 + Math.exp(-margin / Math.max(1.5, hp * .22)));
   // The average roll may never finish a regenerating boss, yet hot dice still can. Value that real chance.
@@ -434,13 +450,26 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
   if (cleanse) { const team = s.heroes.filter(a => faction(p, a.id) === side), have = sum((cleanse.trophies?.[side] ?? []).map(attack)); worth += Math.min(1, sum(blue.map(attack)) / Math.max(1, 10 - have)) * (sum(team.map(a => a.level === 5 ? 0 : 2)) * 2.8 + team.length * 4 * .45); }
   return worth;
  };
+ /**
+  * A character that stands with blue creatures has to fight them with its next action, alone if nobody is beside it (25. 11. 2026.).
+  * Measured over twelve campaigns: thirteen such fights were fought by characters the forecast gave less than an even chance,
+  * and four of them were won. Some stood there because a new quest laid the creatures at their feet; others had walked in
+  * counting on an ally whose plan then changed. To an ally who can still get there this turn with an action to spare, joining
+  * that fight is worth the defeat it spares: the chance of losing it alone, times what a lost fight costs.
+  */
+ const stuckWith = (o: Objective, side: Faction) => o.enemies[0]?.color === 'blue' ? s.heroes.filter(a => faction(p, a.id) === side && a.health > 0 && a.location === o.region) : [];
+ const relief = (o: Objective, party: Hero[]) => {
+  const there = stuckWith(o, faction(p, party[0].id)).filter(a => party.some(v => v.id === a.id));
+  if (!there.length || there.length === party.length) return 0;
+  return (1 - forecast(o, there).win) * (18 + there.length * 5);
+ };
  const rewardValue = (o: Objective, party: Hero[]) => {
   if (o.clue) return clueWorth(faction(p, party[0].id));
   // Urgency grows toward the end of a 30-turn game; in Defeat the Overlord it grows with each extra lap instead.
   if (o.boss === s.overlord.id) return 65 + (!s.variants?.overlordOnly ? s.turn * .7 : ((s.lap ?? 1) - 1) * 21 + ((s.lap ?? 1) > 1 ? s.turn * .7 : 0)) + nefarianUrgency(nefarian) + (lastStand(o, party) ? PEAK_URGENCY : 0);
   // The opposing party itself: under Mounting Hatreds the first faction to win a PvP fight is paid for each victorious participant.
   if (o.pvp && !o.bounty) { const feud = activeEvent(p, s as unknown as State, 'hatreds'), strong = feud && sum(s.heroes.filter(a => faction(p, a.id) === faction(p, party[0].id)).map(a => a.xp)) >= sum(s.heroes.filter(a => faction(p, a.id) !== faction(p, party[0].id)).map(a => a.xp)); return 5 + (feud ? party.length * ((strong ? 1 : 2) * 2.8 + (strong ? 8 : 4) * .45) : 0); }
-  if (!o.reward) return o.enemies.some(e => e.color === 'blue') ? 3 + blueBonus(o, party) : 5;
+  if (!o.reward) return o.enemies.some(e => e.color === 'blue') ? 3 + blueBonus(o, party) + relief(o, party) : 5;
   // A bounty pays every character of the faction, whoever fought.
   if (o.bounty) { const team = s.heroes.filter(a => faction(p, a.id) === faction(p, party[0].id)); return 5 + sum(team.map(a => a.level === 5 ? 0 : o.reward!.xp)) * 2.8 + (team.some(a => a.level < 5 && a.xp + o.reward!.xp >= p.xp[a.level]) ? 3 : 0); }
   const q = p.quests.find(q => q.id === o.quest), r = o.reward;
@@ -558,7 +587,10 @@ export function createStrategy(pack: ContentPack, s: GameView, risk: number, ind
    if (o.boss && !o.reward && h.level < 3) return false;
    if (taken?.has(o.region) && o.region !== h.location) return false;
    // Blue creatures are gone for only where they stand in the way, unless an Event on the table pays for them.
-   return o.enemies[0]?.color !== 'blue' || o.region === h.location || s.enemies.some(e => e.region === o.region && e.faction === side) || blueBonus(o, [h]) > 0;
+   return o.enemies[0]?.color !== 'blue' || o.region === h.location || s.enemies.some(e => e.region === o.region && e.faction === side) || blueBonus(o, [h]) > 0
+    // An ally stands with them and must fight them this turn: worth going to while one Travel action still reaches it and
+    // leaves an action to fight with. (Regions, not the planner's distance, which counts blue creatures as a longer way.)
+    || stuckWith(o, side).length > 0 && h.actions > 1 && (distances(p, h.location)[o.region] ?? 9) <= 2;
   }).sort((a,b)=>distance(h.location,a.region,side)-distance(h.location,b.region,side));
   // A named objective is the only one considered: with whom it is taken is still worked out below.
   for (const o of pin ? [pin] : candidateObjectives(eligible, s.overlord.id)) {

@@ -45,6 +45,10 @@ const NEVER = -1000;
 const PASS = -1.3;
 /** The score of an action that would change nothing (a rest with nothing to recover, a town visit that buys nothing): below passing. */
 const IDLE = -45;
+/** The average level of a faction at which each quest deck suits it best: the deck nearest to the faction's own average is drawn. */
+export const QUEST_DECK_LEVEL: Record<string, number> = { grey: 1, green: 2, yellow: 3, red: 4.6 };
+/** What reaching an ally held by blue creatures adds to the move: enough to come before whatever else the turn could hold. */
+const RELIEF_FIRST = 9;
 /** The score of a fight a bot holds back from because of what the party agreed: below passing, so that it waits instead. */
 const HOLD = -60;
 /**
@@ -188,6 +192,10 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
       if(after===0&&h!.actions>1&&plan.forecast.win>.75)score+=2;
      }
      {const more=Math.ceil(after/2),allies=plan.party.length-1;const company=allies?`, to fight there with ${allies===1?'an ally':`${allies} allies`}`:'';reason=more?`Heading for ${named(plan.objective)} in ${p.regions.find(r=>r.id===plan.objective.region)?.name??plan.objective.region}${company}; ${more} more Travel ${more===1?'action':'actions'} after this one.`:`This move reaches ${named(plan.objective)}${company}.`;}
+     // An ally held by blue creatures fights them this turn: the move that reaches it comes before a lesson or a purchase, which
+     // would leave no action to fight with (ai/strategy.ts > relief).
+     {const held=plan.objective.enemies[0]?.color==='blue'?s.heroes.find(a=>a.id!==h!.id&&plan.party.includes(a.id)&&a.location===plan.objective.region&&a.health>0):undefined;
+      if(held&&after===0&&after<before&&h!.actions>1){score+=RELIEF_FIRST;reason=`Going to ${first(held.id)}’s side in ${p.regions.find(r=>r.id===at)?.name??at}: ${first(held.id)} has to fight the blue creatures there this turn, and alone would likely lose.`;}}
      if(plan.onTheWay)reason=`${reason.replace(/\.$/,'')}, on the way to ${plan.onTheWay}: looking at one of his tokens costs nothing once a character stands on it.`;
      // On the way to something else, a move that ends where one of Kazzak's tokens lies lets the faction look at it for nothing.
      if(after<before&&score>0&&!plan.objective.clue&&strategy.clueAt(at,f)){score+=CLUE_STOP;reason+=` Stopping in ${p.regions.find(r=>r.id===at)?.name??at} on the way: one of Kazzak’s tokens lies there, and looking at it costs nothing.`;}
@@ -221,9 +229,12 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      // party when it can still arrive in time. A fight likely lost is not walked into, whatever lies behind it.
      // Who comes: an ally already there, or one these bots steer whose own plan leads through this region and who can still
      // get there in time for the fight (with an action to spare when it is fought this turn).
+     // An ally who has no action left this turn is not counted on (25. 11. 2026.): its plan can be another by its next turn, and
+     // the character that walked in is then held to the fight alone. One measured character stood so before a wraith it had no
+     // chance against, while both allies it had counted on walked elsewhere after the next Event.
      const moves=h!.actions-1,comes=(a:Hero)=>{
       if(a.location===at)return a.actions>0||!moves;
-      if(options.independent?.includes(a.id)||distance(p,a.location,at,f)>2||moves&&a.actions<2)return false;
+      if(options.independent?.includes(a.id)||distance(p,a.location,at,f)>2||a.actions<(moves?2:1))return false;
       const theirs=strategy.plan(a);
       return !!theirs&&(theirs.objective.region===at||strategy.distance(at,theirs.objective.region,f)<strategy.distance(a.location,theirs.objective.region,f));
      };
@@ -303,7 +314,13 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    }
    case 'reward': score=itemGain(h!,command.card,command.discard);reason="Assigning the reward by its improvement to each hero’s complete equipment.";break;
    case 'talent': score = itemValue(p, command.card,h!); reason = "Choosing a talent that supports learned powers and equipment."; break;
-   case 'quest': { const level = s.heroes.filter(h => faction(p, h.id) === s.reward?.faction).reduce((n,h) => n + h.level,0) / (s.heroes.length/2); score = 5 - Math.abs((command.tier === 'green' ? 2 : command.tier === 'yellow' ? 3 : 4) - level) * 3; reason = "Choosing quest difficulty for the faction’s level."; break; }
+   case 'quest': {
+    // The next quest's deck, by the faction's average level: green quests are of level 2–3, yellow of 3–4, red of 4–5.
+    // Measured (25. 11. 2026.): a faction drew red from an average of 3.67 (two characters of level 4 and one of 3). Of fifteen
+    // red quests drawn in four campaigns three were finished; yellow ones drawn in the same turns were finished two times in
+    // three. An unfinished quest holds one of the faction's five places to the end. Red is now drawn from an average of 4.
+    const level = s.heroes.filter(h => faction(p, h.id) === s.reward?.faction).reduce((n,h) => n + h.level,0) / (s.heroes.length/2);
+    score = 5 - Math.abs(QUEST_DECK_LEVEL[command.tier] - level) * 3; reason = "Choosing quest difficulty for the faction’s level."; break; }
    case 'skip-quest': score=5;reason='All replacement quest decks are empty; continuing the campaign.';break;
    case 'bid': {
     const value=s.auction?itemValue(p,s.auction.item,h!):0;
@@ -337,7 +354,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
      if(plan)reason=`Flying to ${p.regions.find(r=>r.id===a.region)?.name??a.region}: ${Math.floor((before-after)/2)} Travel ${Math.floor((before-after)/2)===1?'action':'actions'} nearer to ${named(plan.objective)}.`;
     }
     if(step?.kind==='horizons'){
-     const q=p.quests.find(q=>q.id===a.quest)!,level=s.heroes.filter(h=>faction(p,h.id)===f).reduce((n,h)=>n+h.level,0)/(s.heroes.length/2),tier=a.tier==='green'?2:a.tier==='yellow'?3:4;
+     const q=p.quests.find(q=>q.id===a.quest)!,level=s.heroes.filter(h=>faction(p,h.id)===f).reduce((n,h)=>n+h.level,0)/(s.heroes.length/2),tier=QUEST_DECK_LEVEL[a.tier!];
      score=Math.abs(q.level-level)-Math.abs(tier-level)-1;
      // A quest a character of the faction is going for, or one the party named for an ally, is not the one to give up.
      const team=s.heroes.filter(v=>faction(p,v.id)===f);
