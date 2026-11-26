@@ -17,7 +17,7 @@ export function decisionOwners(p:ContentPack,s:DecisionState,c:Command):string[]
   return b.participants.filter(id=>!b.defeated.includes(id)&&faction(p,id)===faction(p,c.hero));
  }
  // A reward is the party's to hand out: every surviving participant has a say, so a player can give an item to the ally beside him
- // and a bot does not take one while a player stands in the same party. Who receives it is still asked (server/rooms.ts > requiredFor).
+ // and a bot does not take one while a player stands in the same party. Who receives it is still asked (multiplayer/online.ts > drafted).
  if((c.type==='reward'||c.type==='claim-relic')&&s.phase==='reward'&&s.reward?.eligible.includes(c.hero))return[...s.reward.eligible];
  // An Event that asks a faction, not a character (pushing the blue creatures of The Beasts of Lordaeron, replacing a quest under
  // New Horizons, moving Nefarian) is the whole faction's to answer (24. 11. 2026.). The rules name one character for it, the one

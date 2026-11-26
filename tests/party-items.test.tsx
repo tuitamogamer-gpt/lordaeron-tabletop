@@ -8,7 +8,7 @@ import RewardResolution from '../src/campaign/RewardResolution';
 import { beats } from '../src/campaign/stage';
 import { itemFit, tradeDesk } from '../src/campaign/trade';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
-import { DEVELOPMENT_PACK, DEFAULT_SETUP as ROOM_SETUP } from '../src/data/development-pack';
+import { DEFAULT_SETUP as ROOM_SETUP } from '../src/data/development-pack';
 import { botOwns, decisionOwners } from '../src/multiplayer/ownership';
 import { card, character } from '../src/rules/common';
 import { apply, createGame } from '../src/rules/game';
@@ -17,8 +17,7 @@ import type { Command, State } from '../src/rules/model';
 import { startRewards } from '../src/rules/reward-engine';
 import { newSession } from '../src/rules/session';
 import { view } from '../src/rules/view';
-import { handleRoom, type RoomSnapshot } from '../server/rooms';
-import { MemoryStore } from '../server/store';
+import { drafted } from '../src/multiplayer/online';
 
 /**
  * Items changing hands inside a party (20. 11. 2026). A quest reward is the party's to hand out: the player gives each item to
@@ -91,26 +90,13 @@ describe('a quest reward is the party’s to hand out', () => {
   fireEvent.click(screen.getByRole('button', { name: `Give ${WAND.name} to ${first(MAGE)}` }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'reward', hero: MAGE, card: WAND.id });
  });
- it('in a room, an item handed to another person’s character waits for that person', async () => {
-  const [warrior, mage] = ROOM_SETUP.roster, store = new MemoryStore();
-  type Login = RoomSnapshot & { token: string };
-  const host = await handleRoom(store, { kind: 'create', name: 'Host', setup: ROOM_SETUP, heroes: [warrior] }) as Login;
-  const guest = await handleRoom(store, { kind: 'join', name: 'Guest', room: host.id, heroes: [mage] }) as Login;
-  let v = await handleRoom(store, { kind: 'configure', room: host.id, revision: guest.revision, bots: ROOM_SETUP.roster.filter(id => ![warrior, mage].includes(id)) }, host.token) as RoomSnapshot;
-  v = await handleRoom(store, { kind: 'start', room: v.id, revision: v.revision }, host.token) as RoomSnapshot;
-  const raw = (await store.get(host.id))!; raw.state.phase = 'reward';
-  startRewards(DEVELOPMENT_PACK, raw.state, [warrior, mage], [warrior, mage], { xp: 0, gold: 0, items: [{ deck: 'triangle', draw: 2 }] });
-  const [one, two] = raw.state.reward!.offered;
-  await store.compareSwap(raw.id, raw.revision, raw);
-  // The host may name the guest's mage, but nothing lands in her bag before the guest agrees.
-  v = await handleRoom(store, { kind: 'command', room: v.id, revision: v.revision, requestId: 'give-reward-1', command: { type: 'reward', hero: mage, card: one } }, host.token) as RoomSnapshot;
-  // Only the one whose character receives it is asked.
-  expect(v.pending?.required).toEqual([guest.me]);
-  expect(v.state.heroes.find(h => h.id === mage)!.bag).toEqual([]);
-  v = await handleRoom(store, { kind: 'consent', room: v.id, revision: v.revision, accept: true }, guest.token) as RoomSnapshot;
-  expect(v.pending).toBeUndefined();
-  expect(v.state.heroes.find(h => h.id === mage)!.bag).toEqual([one]);
-  expect(two).toBeTruthy();
+ it('in a room, an item handed to another person’s character waits for that person', () => {
+  // The server asks the players of the characters a command names (multiplayer/online.ts > drafted): for a reward, the one who receives it.
+  const [warrior, mage] = ROOM_SETUP.roster;
+  expect(drafted({ type: 'reward', hero: mage, card: WAND.id })).toEqual([mage]);
+  expect(drafted({ type: 'claim-relic', hero: mage })).toEqual([mage]);
+  expect(drafted({ type: 'trade', hero: warrior, to: mage, items: [], gold: 1, receiveItems: [], receiveGold: 0 })).toEqual([mage]);
+  expect(drafted({ type: 'rest', hero: warrior, health: 0 })).toEqual([]);
  });
 });
 

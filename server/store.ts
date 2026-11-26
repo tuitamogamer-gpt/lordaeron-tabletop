@@ -1,41 +1,44 @@
-import { Redis } from '@upstash/redis';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Room } from './rooms.js';
-export interface RoomStore { get(id:string):Promise<Room|null>; create(room:Room):Promise<boolean>; compareSwap(id:string,revision:number,room:Room):Promise<boolean>; }
+import { ROOM_CODE, type TableConfig } from '../src/multiplayer/online.js';
+import type { Command, Setup } from '../src/rules/model.js';
+
+export interface StoredMember { id: string; name: string; tokenHash: string; seats: string[]; }
+/** A room as it is kept: the table, who sits where, and the campaign as its setup and commands. The state is replayed from them. */
+export interface StoredRoom { version: 1; id: string; config: TableConfig; host: string; members: StoredMember[]; started: boolean; setup?: Setup; commands: Command[]; standins: string[]; createdAt: number; updatedAt: number; }
+export interface RoomStore { load(id: string): Promise<StoredRoom | undefined>; save(room: StoredRoom): Promise<void>; has(id: string): Promise<boolean>; count(): Promise<number>; prune(before: number): Promise<number>; }
+
 export class MemoryStore implements RoomStore {
- private rooms = new Map<string, Room>();
- async get(id:string) { return structuredClone(this.rooms.get(id) ?? null); }
- async create(room:Room) { if (this.rooms.has(room.id)) return false; this.rooms.set(room.id, structuredClone(room)); return true; }
- async compareSwap(id:string,revision:number,room:Room) { if (this.rooms.get(id)?.revision !== revision) return false; this.rooms.set(id,structuredClone(room)); return true; }
+ rooms = new Map<string, string>();
+ async load(id: string) { const raw = this.rooms.get(id); return raw ? JSON.parse(raw) as StoredRoom : undefined; }
+ async save(room: StoredRoom) { this.rooms.set(room.id, JSON.stringify(room)); }
+ async has(id: string) { return this.rooms.has(id); }
+ async count() { return this.rooms.size; }
+ async prune(before: number) { let n = 0; for (const [id, raw] of this.rooms) if ((JSON.parse(raw) as StoredRoom).updatedAt < before) { this.rooms.delete(id); n++; } return n; }
 }
-/** Single local dev server. Production must use Redis CAS across all function instances. */
+
+/** One JSON file per room, written whole and renamed into place: one server process owns the directory. */
 export class FileStore implements RoomStore {
- private queue: Promise<unknown> = Promise.resolve();
- constructor(private directory=resolve('.local-data/rooms')) {}
- private path(id:string) { if (!/^[A-Z0-9]{12}$/.test(id)) throw new Error('Neispravan ID sobe.'); return join(this.directory,`${id}.json`); }
- async get(id:string):Promise<Room|null> { try { return JSON.parse(await readFile(this.path(id),'utf8')) as Room; } catch(e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null; throw e; } }
- private async write(room:Room) { await mkdir(this.directory,{recursive:true}); const tmp=join(this.directory,`${room.id}-${randomUUID()}.tmp`); await writeFile(tmp,JSON.stringify(room),'utf8'); await rename(tmp,this.path(room.id)); }
- private locked<T>(fn:()=>Promise<T>):Promise<T> { const next=this.queue.then(fn,fn); this.queue=next.catch(()=>{}); return next; }
- create(room:Room) { return this.locked(async()=>{if(await this.get(room.id))return false;await this.write(room);return true;}); }
- compareSwap(id:string,revision:number,room:Room) { return this.locked(async()=>{if((await this.get(id))?.revision!==revision)return false;await this.write(room);return true;}); }
-}
-export class RedisStore implements RoomStore {
- constructor(private redis:Redis,private ttl=60*60*24*30) {}
- private key(id:string) { return `lordaeron:room:${id}`; }
- async get(id:string) { return await this.redis.get<Room>(this.key(id)); }
- async create(room:Room) { return await this.redis.set(this.key(room.id),room,{nx:true,ex:this.ttl}) === 'OK'; }
- async compareSwap(id:string,revision:number,room:Room) {
-  const script = "local raw=redis.call('GET',KEYS[1]); if not raw then return 0 end; local old=cjson.decode(raw); if old.revision~=tonumber(ARGV[1]) then return 0 end; redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3]); return 1";
-  return await this.redis.eval<[number,string,number],number>(script,[this.key(id)],[revision,JSON.stringify(room),this.ttl])===1;
+ private ready?: Promise<unknown>;
+ constructor(private directory: string) {}
+ private path(id: string) { if (!ROOM_CODE.test(id)) throw new Error('Invalid room code.'); return join(this.directory, `${id}.json`); }
+ private prepare() { return this.ready ??= mkdir(this.directory, { recursive: true }); }
+ async load(id: string) {
+  try { return JSON.parse(await readFile(this.path(id), 'utf8')) as StoredRoom; }
+  catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw e; }
  }
-}
-let singleton:RoomStore|undefined;
-export function getStore():RoomStore {
- if (singleton) return singleton;
- if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) singleton=new RedisStore(Redis.fromEnv());
- else if (process.env.VERCEL || process.env.NODE_ENV==='production') throw new Error("For online games, connect Upstash Redis and configure UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN.");
- else singleton=new FileStore();
- return singleton;
+ async save(room: StoredRoom) {
+  await this.prepare();
+  const tmp = join(this.directory, `${room.id}-${randomUUID()}.tmp`);
+  await writeFile(tmp, JSON.stringify(room), 'utf8'); await rename(tmp, this.path(room.id));
+ }
+ async has(id: string) { try { await stat(this.path(id)); return true; } catch { return false; } }
+ private async files() { await this.prepare(); return (await readdir(this.directory)).filter(f => f.endsWith('.json')); }
+ async count() { return (await this.files()).length; }
+ async prune(before: number) {
+  let n = 0;
+  for (const f of await this.files()) { const path = join(this.directory, f); try { if ((await stat(path)).mtimeMs < before) { await rm(path); n++; } } catch { /* another sweep took it */ } }
+  return n;
+ }
 }
