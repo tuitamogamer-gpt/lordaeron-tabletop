@@ -96,18 +96,35 @@ describe('online rooms', () => {
   expect(guest.last('room')!.room.driver).toBe(guest.me);
   expect(await play(guest, legalActions(p, s).find(c => c.type === 'rest' && alliance.includes(c.hero))!)).toBe(true);
  });
- it('asks the other player before a challenge takes their character along, and drops it when they decline', async () => {
-  const { hub, host, guest, state } = await table(coop, [[horde[0]], [horde[1]]]);
-  const joint = legalActions(p, state).find((c): c is Extract<Command, { type: 'challenge' }> => c.type === 'challenge' && c.hero === horde[0] && c.allies.includes(horde[1]));
-  if (!joint) return; // the shuffle put no shared fight within reach at the start
-  await hub.receive(host, { t: 'command', index: 0, command: joint });
+ it('asks the other player before a command deals with their character, and drops it when they decline', async () => {
+  const { hub, host, guest } = await table(coop, [[horde[0]], [horde[1]]]);
+  // Both begin in the same town, and trading opens after an action: the host rests, then offers the guest's character a gold piece.
+  await hub.receive(host, { t: 'command', index: 0, command: { type: 'rest', hero: horde[0], health: 0 } });
+  const gift: Command = { type: 'trade', hero: horde[0], to: horde[1], items: [], gold: 1, receiveItems: [], receiveGold: 0 }, played = () => host.got.filter(m => m.t === 'command').length;
+  await hub.receive(host, { t: 'command', index: 1, command: gift });
   const asked = guest.last('proposal')!.proposal!;
-  expect(asked.required).toEqual([guest.me]); expect(host.last('command')).toBeUndefined();
+  expect(asked).toMatchObject({ by: host.me, required: [guest.me], command: gift }); expect(played()).toBe(1);
+  // Nothing else is played while the table waits for the answer.
+  await hub.receive(guest, { t: 'command', index: 1, command: { type: 'rest', hero: horde[1], health: 0 } });
+  expect(guest.last('reject')).toMatchObject({ stale: true }); expect(played()).toBe(1);
   await hub.receive(guest, { t: 'answer', id: asked.id, accept: false });
-  expect(host.last('proposal')).toMatchObject({ declined: { by: guest.me } }); expect(host.last('command')).toBeUndefined();
-  await hub.receive(host, { t: 'command', index: 0, command: joint });
+  expect(host.last('proposal')).toMatchObject({ declined: { by: guest.me } }); expect(played()).toBe(1);
+  await hub.receive(host, { t: 'command', index: 1, command: gift });
   await hub.receive(guest, { t: 'answer', id: guest.last('proposal')!.proposal!.id, accept: true });
-  expect(host.last('command')).toMatchObject({ index: 0, command: joint });
+  expect(host.last('command')).toMatchObject({ index: 1, command: gift }); expect(guest.last('proposal')?.proposal).toBeUndefined();
+  // The asker can take a request back, and one whose asker has gone is dropped.
+  await hub.receive(host, { t: 'command', index: 2, command: gift });
+  await hub.receive(host, { t: 'cancel', id: host.last('proposal')!.proposal!.id });
+  expect(guest.last('proposal')).toEqual({ t: 'proposal' });
+  await hub.receive(host, { t: 'command', index: 2, command: gift }); hub.leave(host);
+  expect(guest.last('proposal')).toEqual({ t: 'proposal' }); expect(guest.got.filter(m => m.t === 'command')).toHaveLength(2);
+ });
+ it('lets a player hand out what is their own without asking anyone', async () => {
+  const { hub, host, guest } = await table(pvp, [[...horde], [...alliance]]);
+  // One player holds both Horde characters: a trade between them is his alone.
+  await hub.receive(host, { t: 'command', index: 0, command: { type: 'rest', hero: horde[0], health: 0 } });
+  await hub.receive(host, { t: 'command', index: 1, command: { type: 'trade', hero: horde[0], to: horde[1], items: [], gold: 1, receiveItems: [], receiveGold: 0 } });
+  expect(guest.last('command')).toMatchObject({ index: 1 }); expect(guest.last('proposal')).toBeUndefined();
  });
  it('brings a player back to their seat with the whole campaign, and the room back after a restart', async () => {
   const { hub, store, host, guest, room, state } = await table(pvp, [[...horde], [...alliance]]);
@@ -131,6 +148,49 @@ describe('online rooms', () => {
   const seen = JSON.stringify(guest.got);
   expect(seen).not.toContain(host.token); expect(seen).not.toContain('tokenHash');
  });
+});
+
+/** A whole stretch of a campaign through the server: whoever may give a command gives it, and the server takes every one. */
+async function playThrough(config: TableConfig, seats: [string[], string[]], moves: number, seed: number) {
+ const { hub, host, guest, state } = await table(config, seats);
+ let s = state, index = 0, random = seed, asked = 0, refused = 0;
+ const next = () => { random = (random * 1664525 + 1013904223) >>> 0; return random / 0x100000000; };
+ const bots = host.last('room')!.room.bots, people: [Client, string[]][] = [[host, seats[0]], [guest, seats[1]]];
+ for (let step = 0; step < moves && s.phase !== 'finished'; step++) {
+  const legal = legalActions(p, s); expect(legal.length).toBeGreaterThan(0);
+  // Keep the campaign moving: end a phase when it can be ended, otherwise anything the rules allow.
+  const ending = legal.filter(c => c.type === 'endActions' || c.type === 'endManagement'), fights = legal.filter(c => c.type === 'challenge'), pick = <T,>(from: T[]) => from[Math.floor(next() * from.length)];
+  const c = fights.length && next() < .5 ? pick(fights) : ending.length && next() < .3 ? ending[0] : pick(legal);
+  const owners = decisionOwners(p, s, c); expect(owners.length).toBeGreaterThan(0);
+  // The bots' commands come from the driver; anyone else's from a player who owns the decision.
+  const from = owners.every(id => bots.includes(id)) ? host : people.find(([, own]) => owners.some(id => own.includes(id)))![0];
+  const before = host.got.length;
+  await hub.receive(from, { t: 'command', index, command: c });
+  const pending = host.last('proposal')?.proposal;
+  if (pending && pending.index === index && !host.got.slice(before).some(m => m.t === 'command')) {
+   // The other player is asked, and says yes most of the time.
+   asked++; const other = people.find(([v]) => v.me === pending.required[0])![0], yes = next() < .8;
+   await hub.receive(other, { t: 'answer', id: pending.id, accept: yes });
+   if (!yes) { refused++; expect(host.last('proposal')).toMatchObject({ declined: { by: other.me } }); continue; }
+  }
+  const sent = host.got.slice(before).find(m => m.t === 'command');
+  expect(sent, `${c.type} by ${owners.join()} was not accepted: ${JSON.stringify(from.got.at(-1))}`).toMatchObject({ index, command: c });
+  s = apply(p, s, c); index++;
+ }
+ // Both players hold the same campaign, command for command.
+ const log = (v: Client) => v.got.filter(m => m.t === 'command').map(m => JSON.stringify(m));
+ expect(log(guest)).toEqual(log(host)); expect(log(host)).toHaveLength(index);
+ return { index, asked, refused, turn: s.turn };
+}
+describe('a campaign through the server', () => {
+ it('takes every command of two allied players and the bots they face', async () => {
+  const played = await playThrough(coop, [[horde[0]], [horde[1]]], 900, 7);
+  expect(played.index).toBeGreaterThan(300); expect(played.turn).toBeGreaterThan(1);
+ }, 120_000);
+ it('takes every command of two rivals, each with a bot beside them', async () => {
+  const played = await playThrough(pvp, [[horde[0]], [alliance[0]]], 900, 11);
+  expect(played.index).toBeGreaterThan(300); expect(played.turn).toBeGreaterThan(1);
+ }, 120_000);
 });
 
 describe('game server', () => {

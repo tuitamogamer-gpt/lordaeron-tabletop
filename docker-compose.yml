@@ -1,0 +1,20 @@
+# The game with its online rooms on one machine:   docker compose up -d --build
+# The game is then at http://<this machine>:PUBLIC_PORT (80 unless set otherwise in .env).
+# With a domain (or the VPS hostname) and HTTPS:    docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+services:
+  game:
+    build:
+      context: .
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-docker}
+    image: lordaeron-tabletop
+    restart: unless-stopped
+    ports:
+      - "${PUBLIC_PORT:-80}:8080"
+    environment:
+      TRUST_PROXY: "${TRUST_PROXY:-0}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
+    volumes:
+      - rooms:/data
+volumes:
+  rooms:

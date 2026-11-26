@@ -1,47 +1,102 @@
-# Multiplayer i Vercel
+# Multiplayer: online stolovi
 
-**Status: online sobe su na holdu po odluci korisnika.** Ne provisionirati Redis niti povezivati postojeće spremište dok korisnik ne nastavi rad na online sobama. Produkcijska lokalna igra i AI botovi ostaju dostupni bez servera.
+**Status (26. 11. 2026): radi.** Igrač na početku bira hoće li igrati sam na jednom uređaju ili multiplayer. Domaćin otvara sobu, dijeli link, a gosti se priključuju sa svojih uređaja. Server je jedan Node proces za VPS (Hostinger); statična kopija igre na Vercelu i dalje igra samo na jednom uređaju.
 
-U v0.3 kontrole i hookovi za online sobe uklonjeni su iz aktivnog interfejsa. Preostali tekst dokumentuje raniji server prototip, koji još koristi razvojni fixture paket. Server nije migriran na skenirani set i ne treba ga uključivati bez te migracije i nove multiplayer provjere.
+## Kako se igra
 
-Klijenti šalju odluke; server izvršava zajednički engine. Nijedan klijent ne šalje novo stanje, rezultate bacanja ili poredak špila.
+1. **Novi pohod → Multiplayer.** (Na početnoj strani je i dugme „Play online with friends”.)
+2. Domaćin bira način:
+   - **Players vs players**: igrači sjede na obje strane, sto od 4 ili 6 likova. Mjesto koje niko ne zauzme igra AI.
+   - **2 players vs 2 bots**: dva igrača dijele jednu frakciju (4 lika), AI igra drugu.
+   - **3 players vs 3 bots**: tri igrača dijele jednu frakciju (6 likova), AI igra drugu.
+   
+   Uz to bira likove, Overlorda i kraj pohoda, upiše ime i klikne **Create the room**.
+3. U sobi je **invite link** (`https://adresa/?room=ABC234`) i dugme za kopiranje. Gost otvori link, upiše ime i uđe u sobu.
+4. Svako klikne mjesto koje želi (klik na svoje mjesto ga oslobađa). Jedan igrač može držati više likova iste frakcije, pa i dvoje mogu igrati „tri protiv tri”.
+5. Domaćin klikne **Begin the campaign**. U co-op načinima sva mjesta igrača moraju biti zauzeta; u PvP-u bar jedno na svakoj strani.
 
-## API
+Tokom igre:
 
-`GET /api/game?room=CODE` vraća javni lobby. Uz `Authorization: Bearer TOKEN` vraća filtrirano stanje i legalne poteze vlasnika sesije.
+- U zaglavlju stoji `ONLINE · KOD`; klik otvara sobu: ko je tu, link, napuštanje stola.
+- Kad igrač nema šta da odluči, traka kaže koga sto čeka („Waiting for Boris”, „Waiting for the AI”).
+- Potez koji uključuje lik drugog igrača čeka njegov odgovor: zajednički izazov, razmjena, portal, prizivanje, i predmet iz nagrade dodijeljen tuđem liku. Onaj ko je pitao može povući zahtjev.
+- Kraj faze akcija važi za cijelu frakciju. Ako saveznik još ima akcija, prvi klik samo upozori, drugi završava fazu.
+- Igrač koji zatvori tab vraća se na svoje mjesto istim linkom na istom uređaju. Dok ga nema, njegovi likovi čekaju; domaćin može u sobi kliknuti **Let the AI play** i AI igra umjesto njega dok se ne vrati.
+- Undo ne postoji online: zapis poteza je zajednički.
+- Lokalni pohod na uređaju ostaje netaknut. Napuštanjem stola igra se vraća na njega.
 
-`POST /api/game` prihvata strogo validirane zahtjeve `create`, `join`, `configure`, `start`, `command`, `consent`, `tick`. Promjene traže trenutnu reviziju. Naredbe imaju `requestId`; ponovljen isti zahtjev ne troši dodatnu akciju. Konflikt revizije vraća 409 i klijent ponovo učitava stanje.
+## Arhitektura
 
-Soba ima nasumičan kod, a svaki član zaseban nasumičan token. Server čuva samo hash tokena. Browser čuva vlastiti token radi reconnecta i lokalnu listu sačuvanih soba. Povratak na lokalnu partiju odspaja aktivnu sobu, a dugme „Nastavi sobu” omogućava povratak. Trenutno nema korisničkih računa, oporavka izgubljenog tokena, promjene vlasnika nakon početka ili izbacivanja igrača.
+Pohod je njegov setup i lista naredbi (`rules/session.ts`), a engine je determinističan. Online sto dijeli upravo to:
 
-Host dodjeljuje slobodna mjesta botovima i pokreće partiju. Čovjek upravlja samo svojim likovima. Izazov sa saveznikom drugog ljudskog vlasnika i razmjena zahtijevaju potvrdu svih uključenih vlasnika; stanje se ne mijenja djelimično dok se čeka.
+- **Server** (`server/hub.ts`) drži jednu listu naredbi po sobi. Naredbu prima samo ako je na redu (indeks = dužina liste), ako je legalna (`apply` na serverovom stanju) i ako dolazi od igrača koji o njoj odlučuje (`multiplayer/ownership.ts > decisionOwners`). Prihvaćenu naredbu šalje svima istim redom. Seed bira server pri početku igre.
+- **Preglednik** (`Campaign.tsx`, `multiplayer/useOnline.ts`) ne primjenjuje svoju odluku odmah: provjeri je lokalno, pošalje, i primijeni tek kad je server vrati na njenom mjestu u redu. Svi preglednici tako odigraju istu listu i prikazuju sto sa svojih mjesta (`rules/view.ts`).
+- **Botove** igra jedan preglednik, „driver”: domaćin dok je tu, inače prvi prisutni član. On koristi isti planer, tempo i najave kao lokalna igra, a server prima naredbe za botove samo od njega. Online botovi uvijek igraju sami.
+- **Pristanak**: naredba koja povlači lik drugog prisutnog igrača (`multiplayer/online.ts > drafted`) postaje zahtjev. Dok se čeka odgovor, sto ne prima druge naredbe. Bot koji pozove igračev lik u izazov ide istim putem.
+- **Povratak**: član dobija nasumičan ključ koji preglednik čuva; server čuva samo njegov hash. Po povratku server šalje cijeli zapis; nakon kratkog prekida preglednik samo odigra propuštene poteze.
 
-## Veza uživo
+Poruke su u `src/multiplayer/online.ts` (`clientMessage`, `ServerMessage`). Veza je WebSocket na `/api/ws`; `GET /api/health` vraća `{ok, multiplayer, rooms}` i po njemu igra zna ima li server iza adrese.
 
-`/api/ws` prima sobu i token u prvoj poruci, a ne URL-u. Veza šalje filtrirane revizije. Trajno stanje ostaje u spremištu. Poll unutar socket funkcije provjerava reviziju svakih 1,5 s, pa radi i kad drugi klijent koristi drugu instancu.
+### Šta ovo jeste, a šta nije
 
-Veza se obnavlja prije isteka životnog vijeka funkcije. Browser se ponovo spaja s odgodom 1–15 s; ako WebSocket nije dostupan, koristi HTTP osvježavanje svake 4 s. Klijent ne pretpostavlja da je lokalna kopija autoritet.
+Preglednik drži cijelo stanje u memoriji, kao i sačuvana igra. Interfejs prikazuje samo ono što igrač smije vidjeti, a server odbija svaki nelegalan ili tuđi potez, ali tehnički vješt igrač može iz memorije pročitati poredak špilova i buduća bacanja. Ovo je sto za ljude koji se međusobno pozivaju linkom, ne takmičarska platforma. Nema naloga, matchmakinga ni chata.
 
-Vercelova [WebSocket podrška za Functions](https://vercel.com/docs/functions/websockets) je beta; `api/ws.ts` izvozi `http.Server`. Maksimalna dužina veze zavisi od funkcije, pa reconnect ostaje obavezan. Provjereno prema službenoj dokumentaciji 26. 9. 2026; partija preko stvarnog Redis servisa još nije testirana.
+Ostala ograničenja: botovi igraju dok je otvoren tab drivera (ako domaćin ode, preuzima sljedeći prisutni igrač); ko izgubi ključ (drugi uređaj, obrisani podaci preglednika) ulazi kao novi član bez mjesta, a domaćin njegove likove može prepustiti AI-ju; soba ima najviše 8 članova i 20.000 naredbi.
 
-## Spremište
+## Server
 
-- Lokalno: `FileStore`, jedan razvojni proces, atomski zapis u `.local-data/rooms/`.
-- Testovi: `MemoryStore`, odvojene instance bez dodira korisničkih soba.
-- Cloud: `RedisStore` iz `@upstash/redis`, `SET NX` pri kreiranju i Lua compare-and-swap pri promjeni revizije. Aktivna promjena produžava TTL na 30 dana.
+`server/main.ts` je jedan proces: servira izgrađenu igru iz `dist/` i sobe preko WebSocketa. Sobe su JSON fajlovi u `DATA_DIR/rooms` (setup, naredbe, članovi); stanje se pri otvaranju dobija ponovnim odigravanjem naredbi. Soba koju niko nije dirao 30 dana se briše.
 
-`FileStore` nije namijenjen više server procesa. Produkcija ne prelazi tiho na memoriju ili lokalni disk ako nedostaje Redis konfiguracija.
+| Varijabla | Zadano | Značenje |
+|---|---|---|
+| `PORT` | `8080` | port servera |
+| `HOST` | `0.0.0.0` | adresa na kojoj sluša |
+| `STATIC_DIR` | `dist` | izgrađena igra |
+| `DATA_DIR` | `.local-data` | gdje se čuvaju sobe |
+| `TRUST_PROXY` | – | `1` iza reverse proxyja (prava IP adresa iz `X-Forwarded-For`) |
+| `ALLOWED_ORIGINS` | – | dodatne adrese stranice (zarezom), ako se igra servira s druge adrese |
 
-## Deploy
+Zaštite: provjera `Origin` pri spajanju, najviše 24 veze po IP adresi, 400 poruka u 10 s po vezi, poruka do 32 KB, stroga validacija svake poruke (zod).
 
-1. Poveži projekt s Vercelom; Vite build i funkcije su u `vercel.json`.
-2. Poveži Upstash Redis i postavi `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` za željeno okruženje.
-3. Zadrži varijable samo na serveru, bez `VITE_` prefiksa. Predložak je `.env.example`.
-4. Omogući odgovarajući Functions/Fluid compute runtime prema aktuelnoj Vercel WebSocket dokumentaciji. Ako socket endpoint nije dostupan, HTTP fallback ostaje funkcionalan.
-5. Provjeri sobu iz dva browser profila: pridruživanje, istovremene poteze, refresh, ponovno spajanje i nastavak poslije funkcijskog reconnecta.
+Lokalno:
 
-Produkcija je objavljena na [lordaeron-tabletop.vercel.app](https://lordaeron-tabletop.vercel.app), povezana s GitHub granom `main`. **Redis još nije povezan i stvarni Redis CAS nije testiran.** Testirana je HTTP + WebSocket komunikacija kroz lokalni server i konkurentni CAS u testnom spremištu. Za cloud partije treba ponoviti provjeru sa pravim servisom.
+```bash
+npm run build
+```
 
-Server koristi Node 24 i eksplicitne `.js` putanje za ESM importe. `npm run build` uključuje `npm run check:server` s NodeNext rezolucijom, kako bundler ne bi prikrio putanje koje produkcijski Node ne može učitati.
+```bash
+npm start
+```
 
-Ograničenja ove verzije: botovi napreduju dok je povezan klijent koji traži njihove poteze; nema background joba kad svi izađu. Socket polling troši Redis operacije. Rate limit je lokalni po instanci, nije globalna zaštita od zloupotrebe. Zapis je ograničen na 20.000 naredbi. Ovo je MVP za partije s pozivnicom, ne kompletna javna platforma s matchmakingom i takmičarskom zaštitom.
+Za razvoj: `npm run dev:server` (server na 5174) uz `npm run dev` (Vite prosljeđuje `/api`).
+
+## Hostinger VPS
+
+Treba VPS s root pristupom (i Game Panel VPS je to). Game Panel sam koristi port 8080, pa igra izlazi na 80 ili portu po izboru.
+
+**Jednom komandom** (SSH kao root):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tuitamogamer-gpt/lordaeron-tabletop/main/deploy/hostinger/install.sh | bash
+```
+
+Skripta instalira Docker ako ga nema, preuzme repozitorij u `/opt/lordaeron-tabletop`, izgradi sliku i pokrene je. Ponovno pokretanje iste komande ažurira igru; sobe ostaju (Docker volumen `rooms`).
+
+S HTTPS-om (preporučeno: adresa VPS-a `srvNNNNNN.hstgr.cloud` ili vlastita domena koja pokazuje na server):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tuitamogamer-gpt/lordaeron-tabletop/main/deploy/hostinger/install.sh | DOMAIN=srv123456.hstgr.cloud bash
+```
+
+Tada Caddy ispred igre sam pribavlja i obnavlja certifikat (portovi 80 i 443). Bez `DOMAIN`, `PUBLIC_PORT=3005` bira drugi port.
+
+**Docker Manager u hPanelu** (bez SSH-a): VPS → Docker Manager → Compose → sadržaj `deploy/hostinger/docker-compose.yml`. Slika se gradi na VPS-u direktno iz javnog repozitorija (`GAME_REF` bira granu).
+
+U hPanelu firewall mora propuštati izabrani port (80/443 ili `PUBLIC_PORT`).
+
+## Testovi
+
+- `tests/online-rooms.test.ts`: sobe, mjesta, vlasništvo naredbi, driver, pristanak, povratak i restart servera, prave WebSocket veze, te dva pohoda od po 900 nasumičnih naredbi kroz server.
+- `tests/online-table.test.tsx`: sama igra (React) spojena na server u istom procesu: izbor načina, otvaranje sobe, gost preko linka, potezi u oba smjera, napuštanje stola.
+
+Ručno provjereno u dva preglednika: lobi, početak, potezi oba igrača, potez botova kod domaćina, ponuda razmjene (odbijena pa prihvaćena), osvježavanje stranice gosta.

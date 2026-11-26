@@ -57,13 +57,13 @@ export function OnlineSetup({ net, onJoinCode }: { net: Online; onJoinCode: (cod
   <TableEditor config={config} onChange={setConfig} disabled={busy}/>
   {errors.length > 0 && <p className="online-notice" role="alert"><Icon name="help" size={16}/>{errors[0]}</p>}
   {net.error && <p className="online-notice" role="alert"><Icon name="help" size={16}/>{net.error}</p>}
-  <form className="online-create" onSubmit={e => { e.preventDefault(); if (name.trim() && !errors.length && !busy) net.create(name.trim(), config); }}>
-   <label>Your name<input value={name} maxLength={24} autoComplete="nickname" placeholder="How the others will see you" onChange={e => setName(e.target.value)}/></label>
-   <button className="gold-button" disabled={!name.trim() || errors.length > 0 || busy || server === false}>{busy ? 'Opening the room…' : 'Create the room'}<Icon name="arrow"/></button>
-  </form>
   <form className="online-join-code" onSubmit={e => { e.preventDefault(); if (ROOM_CODE.test(tidy)) onJoinCode(tidy); }}>
    <label>Invited to a table? Enter its code<input value={code} maxLength={6} placeholder="ABC234" autoCapitalize="characters" spellCheck={false} onChange={e => setCode(e.target.value)}/></label>
    <button className="quiet-button" disabled={!ROOM_CODE.test(tidy)}>Join that room</button>
+  </form>
+  <form className="online-create" onSubmit={e => { e.preventDefault(); if (name.trim() && !errors.length && !busy) net.create(name.trim(), config); }}>
+   <label>Your name<input value={name} maxLength={24} autoComplete="nickname" placeholder="How the others will see you" onChange={e => setName(e.target.value)}/></label>
+   <button className="gold-button" disabled={!name.trim() || errors.length > 0 || busy || server === false}>{busy ? 'Opening the room…' : 'Create the room'}<Icon name="arrow"/></button>
   </form>
  </div>;
 }

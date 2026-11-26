@@ -1,6 +1,6 @@
 # Lordaeron · WoW Board Game v0.7
 
-Desktop adaptacija osnovne igre iz 2005. i službenog FAQ-a 1.4. React interfejs, zaseban TypeScript engine, lokalni hotseat i AI igrači. **Online sobe su na čekanju.**
+Desktop adaptacija osnovne igre iz 2005. i službenog FAQ-a 1.4. React interfejs, zaseban TypeScript engine, lokalni hotseat, AI igrači i **online stolovi**: domaćin otvori sobu, podijeli link, a gosti se priključe sa svojih uređaja (igrači protiv igrača, 2 igrača protiv 2 bota, 3 igrača protiv 3 bota).
 
 [Otvori igru](https://lordaeron-tabletop.vercel.app)
 
@@ -189,7 +189,7 @@ Granice mape ručno su precrtane iz dvije fotografije originala, uz dijagrame iz
 - [Dizajn sistem](docs/DESIGN-SYSTEM.md)
 - [Imagegen promptovi](docs/IMAGEGEN-BASE.md)
 - [Porijeklo materijala](docs/ASSETS.md)
-- [Multiplayer, trenutno na čekanju](docs/MULTIPLAYER.md)
+- [Multiplayer: online stolovi, server i postavljanje na Hostinger VPS](docs/MULTIPLAYER.md)
 - [Pravi skenovi karata, žetona i listova](docs/SCANS-2026-11-05.md)
 - [Oprema, rub karata, zvuk i muzika](docs/EQUIPMENT-AND-SOUND-2026-11-10.md)
 - [Borba kao na stolu: polje borbe, protivnik, sposobnosti](docs/COMBAT-TABLE-2026-11-10.md)
@@ -238,4 +238,4 @@ Granice mape ručno su precrtane iz dvije fotografije originala, uz dijagrame iz
 
 Neslužbeni projekat obožavatelja bez komercijalne svrhe. World of Warcraft: The Board Game i njegove karte, ilustracije, žetoni i likovi pripadaju Fantasy Flight Games i Blizzard Entertainmentu. Slike u `public/assets/scans/` smanjene su kopije skenova igre iz vlasnikovog posjeda. Nositelji prava mogu tražiti njihovo uklanjanje; kako se uklanjaju opisano je u [SCANS-2026-11-05.md](docs/SCANS-2026-11-05.md).
 
-`main` je povezan s Vercel projektom `lordaeron-tabletop`. Redis nije povezan; online kontrole nisu izložene u trenutnom interfejsu. Stariji fixture paket i server testovi ostaju radi regresija. Paket pravila v7 ima novi content fingerprint i autosave ključ zbog promjena replaya. Prethodne v6/v4/v3 partije ostaju netaknute; najnovija prethodna partija može se preuzeti u postavkama i nije automatski ponovljena po novim pravilima.
+`main` je povezan s Vercel projektom `lordaeron-tabletop`; ta statična kopija igra na jednom uređaju. Online stolovi traže server iz `server/` (jedan Node proces za VPS; `docs/MULTIPLAYER.md`), a igra sama provjeri ima li ga iza adrese s koje je otvorena. Stariji fixture paket ostaje radi regresija. Paket pravila v7 ima novi content fingerprint i autosave ključ zbog promjena replaya. Prethodne v6/v4/v3 partije ostaju netaknute; najnovija prethodna partija može se preuzeti u postavkama i nije automatski ponovljena po novim pravilima.

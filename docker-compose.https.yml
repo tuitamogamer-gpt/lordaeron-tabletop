@@ -1,0 +1,22 @@
+# HTTPS in front of the game: Caddy gets and renews the certificate by itself for DOMAIN (set it in .env).
+# DOMAIN must point to this machine; a Hostinger VPS already has one such name (srvNNNNNN.hstgr.cloud).
+services:
+  game:
+    ports: !reset []
+    environment:
+      TRUST_PROXY: "1"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [game]
+    command: caddy reverse-proxy --from ${DOMAIN:?Set DOMAIN in .env to the name that points to this machine} --to game:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:

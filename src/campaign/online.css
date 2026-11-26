@@ -8,6 +8,11 @@
 .play-mode small{display:block;margin-top:3px;font:12px/1.4 var(--sans,Inter,Arial,sans-serif);color:#c0b7a1}
 
 .online-setup,.online-lobby{display:grid;gap:18px;padding:22px 28px 26px}
+/* The setup window has a fixed height and lays its parts out in a column: the choice stays, the online table scrolls under it. */
+.play-mode{flex:none}
+.setup-modal>.online-setup{flex:1;min-height:0;overflow-y:auto;align-content:start}
+/* The host names himself and opens the room without scrolling: that row stays at the bottom of the window. */
+.online-setup>.online-create{position:sticky;bottom:-26px;z-index:2;margin:0 -28px -26px;padding:12px 28px 16px;border-top:1px solid #6f6142;background:#121915f5;box-shadow:0 -10px 22px #0007}
 .online-setup>header h3{margin:6px 0 7px;font-size:24px;color:#f1d8a5}
 .online-setup>header p{max-width:70ch;font:13.5px/1.6 var(--sans,Inter,Arial,sans-serif);color:#c0b7a1}
 .online-table-editor{display:grid;gap:14px}
@@ -101,7 +106,8 @@
 .campaign-app .combat-docked.online-docked{bottom:23px}
 .welcome-actions .welcome-online{display:inline-flex;align-items:center;gap:8px}
 @media(max-width:820px){
- .play-mode{padding:12px 14px}.online-setup,.online-lobby{padding:16px 14px 20px}
+ .play-mode{padding:10px 12px;gap:8px}.play-mode>button{padding:8px 9px;gap:8px}.play-mode>button>svg{width:28px;height:28px;padding:5px}.play-mode strong{font-size:13px}.play-mode small{font-size:11px}
+ .online-setup,.online-lobby{padding:16px 14px 20px}.online-setup>.online-create{bottom:-20px;margin:0 -14px -20px;padding:10px 14px 14px}
  .online-modes{grid-template-columns:1fr}.online-roster,.online-seats>div{grid-template-columns:1fr}
  .online-invite{flex-direction:column;align-items:stretch}
  .online-waiting{top:auto;bottom:74px}

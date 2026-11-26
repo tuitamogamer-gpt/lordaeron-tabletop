@@ -11,6 +11,7 @@ import { type Difficulty } from './ai/planner';
 import { PlannerClient } from './ai/client';
 import { botOwns, decisionOwners } from './multiplayer/ownership';
 import { invitedRoom, savedToken, useOnline, type OnlineEvents } from './multiplayer/useOnline';
+import { sameCommand } from './multiplayer/online';
 import { JoinRoom, Lobby, modeTitle, OnlineSetup, ProposalAsk, ProposalWait, RoomPanel } from './campaign/OnlinePlay';
 import { Icon, Modal } from './components';
 import { TownEditor, EquipmentEditor, TradeEditor } from './campaign/Interactions';
@@ -78,7 +79,7 @@ export default function Campaign(){
  // At an online table the bots always play by themselves: nobody else could set them going.
  const auto=room?true:autoChoice,combatResolve=room?true:resolveChoice;
  // What this browser has sent and the server has not yet answered, and the request that waits for another player.
- const inflight=useRef<{index:number;at:number}|undefined>(undefined),sentNotes=useRef(new Map<number,string>()),proposal=room?net.proposal:undefined,proposalNow=useRef(proposal);proposalNow.current=proposal;
+ const inflight=useRef<{index:number;at:number;command:Command;note?:unknown;tries:number}|undefined>(undefined),outbox=useRef<{command:Command;note?:unknown}[]>([]),burst=useRef(false),sentNotes=useRef(new Map<number,string>()),proposal=room?net.proposal:undefined,proposalNow=useRef(proposal);proposalNow.current=proposal;
  const currentBots=useRef(bots);currentBots.current=bots;
  const planner=useRef<PlannerClient|null>(null),botRequest=useRef<symbol|null>(null);
  useEffect(()=>()=>{planner.current?.dispose();planner.current=null;botRequest.current=null;},[bots,difficulty,panel,detailOpen,workspaceOpen,questOpen,mapFocus,page,importBusy,auto,combatResolve]);
@@ -169,14 +170,22 @@ export default function Campaign(){
   setUndoStack(stack=>!onlineNow.current&&human&&undoable(before.state,next.state,c)?[...stack.slice(1-UNDO_DEPTH),{game:before,command:c}]:[]);return true;}catch(e){setToast((e as Error).message);return false;}};
  // A decision made at this table. Locally it is applied at once. Online it is checked here, sent to the server, and applied when the
  // server sends it back in its place in the order; until then nothing else is sent, so two clicks never become two moves.
+ const transmit=(c:Command,note:unknown,tries:number,quiet=false)=>{
+  try{apply(p,current.current.state,c);}catch(e){if(!quiet)setToast((e as Error).message);return false;}
+  const index=current.current.session.commands.length,said=typeof note==='string'?note:undefined;
+  if(!net.send({t:'command',index,command:c,...(said?{note:said}:{})})){if(!quiet)setToast('The connection to the table was lost. Reconnecting…');return false;}
+  inflight.current={index,at:Date.now(),command:c,note,tries};if(said)sentNotes.current.set(index,said);
+  burst.current=true;queueMicrotask(()=>{burst.current=false;});return true;
+ };
  const send=(c:Command,note?:unknown)=>{
   if(!onlineNow.current)return commit(c,note);
   if(current.current.needsSetup||proposalNow.current)return false;
-  if(inflight.current&&Date.now()-inflight.current.at<8000)return false;
-  try{apply(p,current.current.state,c);}catch(e){setToast((e as Error).message);return false;}
-  const index=current.current.session.commands.length,said=typeof note==='string'?note:undefined;
-  if(!net.send({t:'command',index,command:c,...(said?{note:said}:{})})){setToast('The connection to the table was lost. Reconnecting…');return false;}
-  inflight.current={index,at:Date.now()};if(said)sentNotes.current.set(index,said);return true;
+  if(inflight.current&&Date.now()-inflight.current.at<8000){
+   // Several decisions made in one gesture ("Pass 2 actions") follow one another; a second click on a button does not.
+   if(burst.current){outbox.current.push({command:c,note});return true;}
+   return false;
+  }
+  outbox.current=[];return transmit(c,note,0);
  };
  const undo=()=>{const last=undoStack.at(-1);if(!last||current.current!==game)return;setQueue([]);setWalk(undefined);planner.current?.dispose();planner.current=null;botRequest.current=null;current.current=last.game;setGame(last.game);setUndoStack(stack=>stack.slice(0,-1));setPanel(null);setMapFocus(false);if('hero'in last.command){const id=last.command.hero;setHeroId(id);const hero=last.game.state.heroes.find(hero=>hero.id===id);if(hero)setSelected(hero.location);}const what=undoName(last.command);setToast(last.command.type==='ability'?`${card(p,last.command.card).name} taken back: nothing was spent.`:`${what[0].toUpperCase()}${what.slice(1)} undone.`);};
  useEffect(()=>{const handler=(e:KeyboardEvent)=>{if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='z'||e.shiftKey||(e.target as HTMLElement).closest('input,select,textarea,[contenteditable=true]'))return;const dialogs=[...document.querySelectorAll('dialog[open]')],inCombat=undoStack.at(-1)?.command.type==='ability'&&dialogs.length===1&&dialogs[0].classList.contains('combat-room');if(!undoStack.length||page!=='board'||panel||dialogs.length&&!inCombat)return;e.preventDefault();undo();};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);});
@@ -276,6 +285,8 @@ export default function Campaign(){
  };
  // Whom the table waits for while this player has nothing to decide, and whether another player's decision is open.
  const awaited=room&&!legal.length&&state.phase!=='finished'?[...new Set(allLegal.flatMap(c=>decisionOwners(p,state,c)).map(id=>bots.includes(id)?'the AI':room.members.find(m=>m.seats.includes(id))?.name??'the AI'))]:[];
+ // The players whose turn it is, when it is not this player's: their turn is theirs, not the AI's.
+ const rivals=room&&!controlled.some(id=>faction(p,id)===state.faction)?[...new Set(state.heroes.filter(v=>faction(p,v.id)===state.faction&&humans.includes(v.id)).flatMap(v=>room.members.find(m=>m.seats.includes(v.id))?.name??[]))]:[];
  const absent=room?room.members.filter(m=>!m.online&&m.seats.some(id=>!bots.includes(id))&&awaited.includes(m.name)).map(m=>m.name):[],othersDecide=!!room&&!legal.length&&humanLegal.length>0;
  useEffect(()=>{if(room&&page!=='board'){setQueue([]);playPending();}},[page,onlineGame]);
  const cancelJoin=()=>{setJoinCode(undefined);net.clearError();try{history.replaceState(null,'',location.pathname);}catch{/* the link stays in the address bar */}if(game.needsSetup)setPanel('new');};
@@ -308,6 +319,8 @@ export default function Campaign(){
  useEffect(()=>{if(onlineGame&&!net.room)leaveOnline();},[onlineGame,net.room]);
  useEffect(()=>{if(net.room){setPanel(v=>v==='new'?null:v);setJoinCode(undefined);setLobbyHidden(false);}},[net.room?.id]);
  useEffect(()=>{if(net.proposal)inflight.current=undefined;},[net.proposal]);
+ // What the server refuses outright is said at the table, and nothing is left waiting for it.
+ useEffect(()=>{if(onlineGame&&net.error){inflight.current=undefined;outbox.current=[];setToast(net.error);net.clearError();}},[onlineGame,net.error]);
  // The table opens on this player's own character.
  useEffect(()=>{if(!room||!mySeats.length)return;const own=state.heroes.find(v=>mySeats.includes(v.id)&&faction(p,v.id)===state.faction)??state.heroes.find(v=>mySeats.includes(v.id));if(own){setHeroId(own.id);setSelected(own.location);}},[onlineGame,seatList]);
  // Who came and went.
@@ -368,7 +381,7 @@ export default function Campaign(){
   sync(setup,commands){
    const held=current.current.session;
    // Back after a short break in the connection: the few moves missed are played as they would have been seen.
-   if(onlineNow.current&&!outOfStep.current&&held.setup.seed===setup.seed&&held.setup.roster.join()===setup.roster.join()&&commands.length>=held.commands.length&&commands.length-held.commands.length<=8&&JSON.stringify(held.commands.at(-1))===JSON.stringify(commands[held.commands.length-1])){
+   if(onlineNow.current&&!outOfStep.current&&held.setup.seed===setup.seed&&held.setup.roster.join()===setup.roster.join()&&commands.length>=held.commands.length&&commands.length-held.commands.length<=8&&sameCommand(held.commands.at(-1),commands[held.commands.length-1])){
     inflight.current=undefined;if(commands.slice(held.commands.length).every(c=>commit(c)))return;
    }
    try{let replayed=createGame(p,setup);for(const c of commands)replayed=apply(p,replayed,c);enterOnline({state:replayed,session:{...newSession(p,setup),commands}});if(!commands.length&&pace!=='off')setQueue(setupBeats(contentFor(p,replayed),replayed));}
@@ -379,14 +392,23 @@ export default function Campaign(){
    const at=current.current.session.commands.length;
    if(index<at)return;
    if(index>at){net.resync();return;}
-   if(inflight.current&&inflight.current.index<=index)inflight.current=undefined;
-   const own=sentNotes.current.get(index);sentNotes.current.delete(index);
+   // This browser's own decision has come back, or another's took its place (then the server refuses this one: see reject).
+   const echoed=inflight.current?.index===index&&sameCommand(inflight.current.command,command);if(echoed)inflight.current=undefined;
+   const own=echoed?sentNotes.current.get(index):undefined;sentNotes.current.delete(index);
    // A bot's reason for its move is said to its own side.
    const said=own??('hero'in command&&controlledNow.current.some(id=>faction(p,id)===faction(p,command.hero))?note:undefined);
    if(own)setBotReason(own);
-   if(!commit(command,said))net.resync();
+   if(!commit(command,said)){outbox.current=[];net.resync();return;}
+   // The next decision of the same gesture.
+   if(echoed&&outbox.current.length){const next=outbox.current.shift()!;if(!transmit(next.command,next.note,0,true))outbox.current=[];}
   },
-  reject(index,stale,message){if(inflight.current?.index===index)inflight.current=undefined;sentNotes.current.delete(index);if(!stale)setToast(message);},
+  reject(index,stale,message){
+   const sent=inflight.current?.index===index?inflight.current:undefined;if(sent)inflight.current=undefined;sentNotes.current.delete(index);
+   if(!stale){outbox.current=[];setToast(message);return;}
+   // Another move came first. A player's own decision is offered again where it still stands; a bot's is planned afresh.
+   if(sent&&sent.tries<2&&!proposalNow.current&&current.current.session.commands.length>index&&decisionOwners(p,current.current.state,sent.command).some(id=>controlledNow.current.includes(id))&&transmit(sent.command,sent.note,sent.tries+1,true))return;
+   outbox.current=[];
+  },
   declined(by,command){
    if(by!==net.me)setToast(`${myName(by)} declined${command.type==='trade'?' the trade':command.type==='challenge'?' to join the challenge':''}.`);
    // A bot that was turned down decides again without that character and does not ask again this turn.
@@ -394,13 +416,13 @@ export default function Campaign(){
   },
   // Another player lets the bots go on past a reaction of his own (the combat window's "pass").
   pass(_from,index){if(drivingNow.current&&index===current.current.session.commands.length&&botResponsePending&&!diceRolling&&!presentation.busy)void planMove(afterHumanResponse,()=>true,true);},
-  lost(){inflight.current=undefined;},
+  lost(){inflight.current=undefined;outbox.current=[];},
  };
  return <div className={`campaign-app campaign-page-${page} ${page==='board'?'desktop-tabletop':''}`} style={live?{'--walk-step':`${Math.round(WALK_STEP_MS*tempo*.85)}ms`} as CSSProperties:undefined}>
  <header className="topbar"><button className="wordmark" onClick={()=>setPage('board')}><span className="brand-crest"><GameIcon name="melee" size={35}/></span><span><strong>WORLD <small>of</small> WARCRAFT</strong><em>THE BOARD GAME <i/> 2005 + FAQ</em></span></button><nav className="topnav" aria-label="Main navigation">{[['board',"Campaign"],['cards',"Card library"],['heroes',"Heroes"],['journal',"Chronicle"],['rules',"Rules"]].map(([id,label])=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>setPage(id)}>{label}</button>)}</nav><div className="header-right">{room?<button className={`session-badge online ${net.status==='reconnecting'?'save-unavailable':''}`} onClick={()=>open('settings')} title="Online table · players and invite link"><i/>{net.status==='reconnecting'?'RECONNECTING':`ONLINE · ${room.id}`}</button>:<button className={`session-badge ${saveUnavailable?'save-unavailable':''}`} onClick={()=>open('settings')} title={saveUnavailable?'Autosave is unavailable. Export your game before closing this tab.':'Local game · Manage saved games'}><i/>{saveUnavailable?'SAVE UNAVAILABLE':'LOCAL GAME'}</button>}<button className="icon-button" aria-label="New game" title="Set up a new campaign" onClick={()=>open('new')}><Icon name="plus"/></button><SoundToggle/><button className="icon-button" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></div></header>
  <main className="campaign-main"><div className={`campaign-title ${game.needsSetup?'awaiting-setup':''}`}><div><div className="eyebrow"><span className="chapter-dot"/>LORDAERON <span className="slash">/</span> A WAR OF TWO FACTIONS</div><h1>Fate of the kingdom<span>{phaseLabel[state.phase]}</span></h1></div><div className="campaign-turn"><FactionCrest faction={state.faction}/><span className={state.faction}>{factionLabel(state.faction)}</span><b>{state.turn}<small> / 30{state.lap?` · lap ${state.lap}`:''}</small></b>{page==='board'&&undoStack.length>0&&<button className="quiet-button undo-button" title="Undo (Ctrl+Z) · only moves that rolled no dice and revealed no cards" onClick={undo}><Icon name="reset" size={15}/>Undo {undoName(undoStack.at(-1)!.command)}</button>}{page==='board'?<button className="quiet-button" disabled={!nextPhase} onClick={()=>nextPhase&&tableSend(nextPhase)}>{state.phase==='actions'?"Management":state.phase==='final-management'?"Final battle":"End turn"}<Icon name="arrow"/></button>:!game.needsSetup&&<button className="quiet-button" onClick={()=>setPage('board')}>Back to the table<Icon name="arrow"/></button>}</div></div>
  {page==='board'&&game.needsSetup&&<Welcome onSetup={()=>{setPlayMode('local');open('new');}} onOnline={()=>{setPlayMode('online');open('new');}} onRules={()=>setPage('rules')} onSaves={()=>open('settings')}/>}
- {page==='board'&&!game.needsSetup&&<Tabletop key={questSession} state={state} h={h} legal={legal} controlled={controlled} bots={bots} trade={desk} takeControl={room?undefined:id=>{setBots(previous=>previous.filter(bot=>bot!==id));chooseHero(id);}} auto={auto} holding={auto&&holding&&botReady} alliesFirst={()=>setAhead(turnKey(state))} botReady={botReady} botReason={botReason} hint={hint} onHint={hintMoves.length?()=>{void askHint();}:undefined} onUseHint={useHint} onDismissHint={()=>{hintRequest.current++;setHint(undefined);}} selectHero={chooseHero} selected={selected} selectRegion={setSelected} inspect={inspect} open={open} send={tableSend} botStep={botStep} toggleBots={toggleBots} veiled={queue.slice(1).flatMap(beat=>beat.kind==='deploy'&&beat.quest?[beat.quest]:[])} arriving={queue[0]?.kind==='deploy'?queue[0].quest:undefined} focused={boardFocus} toggleFocus={toggleFocus} decision={onBoard} onDecide={send} notify={setToast} spotlight={staged&&queue[0].region?{region:queue[0].region,from:queue[0].from,path:queue[0].path}:council&&look?{region:look.region}:undefined} standing={standing} partyPlan={driving&&allies.length>0&&state.phase==='actions'?{words:planWords,open:()=>setCouncil(true)}:undefined} combatOpen={combatOpen} toggleCombat={()=>setCombatOpen(v=>!v)} onWorkspaceChange={setWorkspaceOpen} questActivity={<QuestActivity key={questSession} state={state} autoRevealSetup={revealSetup} announceOnly={auto||pace!=='off'} suspended={!!panel||detailOpen||workspaceOpen||decision||state.phase==='combat'} onOpenChange={visible=>{setQuestOpen(visible);if(visible)setRevealSetup(false);}} onLocate={region=>{setSelected(region);setMapFocus(true);}}/>}/>}
+ {page==='board'&&!game.needsSetup&&<Tabletop key={questSession} rival={rivals.length?listed(rivals):undefined} state={state} h={h} legal={legal} controlled={controlled} bots={bots} trade={desk} takeControl={room?undefined:id=>{setBots(previous=>previous.filter(bot=>bot!==id));chooseHero(id);}} auto={auto} holding={auto&&holding&&botReady} alliesFirst={()=>setAhead(turnKey(state))} botReady={botReady} botReason={botReason} hint={hint} onHint={hintMoves.length?()=>{void askHint();}:undefined} onUseHint={useHint} onDismissHint={()=>{hintRequest.current++;setHint(undefined);}} selectHero={chooseHero} selected={selected} selectRegion={setSelected} inspect={inspect} open={open} send={tableSend} botStep={botStep} toggleBots={toggleBots} veiled={queue.slice(1).flatMap(beat=>beat.kind==='deploy'&&beat.quest?[beat.quest]:[])} arriving={queue[0]?.kind==='deploy'?queue[0].quest:undefined} focused={boardFocus} toggleFocus={toggleFocus} decision={onBoard} onDecide={send} notify={setToast} spotlight={staged&&queue[0].region?{region:queue[0].region,from:queue[0].from,path:queue[0].path}:council&&look?{region:look.region}:undefined} standing={standing} partyPlan={driving&&allies.length>0&&state.phase==='actions'?{words:planWords,open:()=>setCouncil(true)}:undefined} combatOpen={combatOpen} toggleCombat={()=>setCombatOpen(v=>!v)} onWorkspaceChange={setWorkspaceOpen} questActivity={<QuestActivity key={questSession} state={state} autoRevealSetup={revealSetup} announceOnly={auto||pace!=='off'} suspended={!!panel||detailOpen||workspaceOpen||decision||state.phase==='combat'} onOpenChange={visible=>{setQuestOpen(visible);if(visible)setRevealSetup(false);}} onLocate={region=>{setSelected(region);setMapFocus(true);}}/>}/>}
  {page==='cards'&&<BaseCatalog inspect={inspect}/>}
  {page==='heroes'&&<section className="character-codex"><div className="character-roster">{p.characters.map(c=><button key={c.id} aria-pressed={codexHero===c.id} onClick={()=>setCodexHero(c.id)}><HeroPortrait id={c.id} small/><span><strong>{c.name.split(' ')[0]}</strong><small>{c.classId} · {factionLabel(c.faction)}</small></span></button>)}</div><CharacterSheet key={codexHero} hero={state.heroes.find(h=>h.id===codexHero)??startingHero(codexHero)} inspect={inspect} preview/></section>}
  {page==='design'&&<Suspense fallback={<p>Loading…</p>}><DesignGallery/></Suspense>}

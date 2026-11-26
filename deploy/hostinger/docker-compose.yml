@@ -1,0 +1,15 @@
+# For Hostinger's Docker Manager (hPanel → VPS → Docker Manager → Compose → from URL or pasted), which takes a compose file
+# and nothing else: the image is built on the VPS straight from the public repository.
+# Variables (all optional): GAME_REF branch or tag to build (main) · PUBLIC_PORT (80).
+services:
+  game:
+    build:
+      context: https://github.com/tuitamogamer-gpt/lordaeron-tabletop.git#${GAME_REF:-main}
+    image: lordaeron-tabletop
+    restart: unless-stopped
+    ports:
+      - "${PUBLIC_PORT:-80}:8080"
+    volumes:
+      - rooms:/data
+volumes:
+  rooms:

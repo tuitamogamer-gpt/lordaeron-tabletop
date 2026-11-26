@@ -68,16 +68,18 @@ export function createGameServer(options: ServerOptions = {}) {
   file(req, res, url.pathname).catch(() => { if (!res.headersSent) res.writeHead(400); res.end(); });
  });
  const wss = new WebSocketServer({ noServer: true, maxPayload: 32_768, perMessageDeflate: false }), connections = new Map<string, number>();
+ // Rooms opened from one address in the last hour: a table for friends needs a few, a flood of them is refused.
+ const opened = new Map<string, number[]>(), mayOpen = (from: string) => { const now = Date.now(), recent = (opened.get(from) ?? []).filter(t => now - t < 3600_000); if (recent.length >= 30) { opened.set(from, recent); return false; } recent.push(now); opened.set(from, recent); if (opened.size > 5000) for (const [k, v] of opened) if (!v.some(t => now - t < 3600_000)) opened.delete(k); return true; };
  server.on('upgrade', (req, socket, head) => {
   const from = address(req);
   if (!req.url?.startsWith('/api/ws') || !allowed(req) || (connections.get(from) ?? 0) >= 24) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, ws => {
    connections.set(from, (connections.get(from) ?? 0) + 1);
-   connect(ws, () => { const n = (connections.get(from) ?? 1) - 1; if (n > 0) connections.set(from, n); else connections.delete(from); });
+   connect(ws, from, () => { const n = (connections.get(from) ?? 1) - 1; if (n > 0) connections.set(from, n); else connections.delete(from); });
   });
  });
  const alive = new WeakMap<WebSocket, boolean>();
- function connect(ws: WebSocket, closed: () => void) {
+ function connect(ws: WebSocket, from: string, closed: () => void) {
   const peer: Peer = { send: message => { if (ws.readyState === 1) ws.send(JSON.stringify(message)); }, close: () => ws.close(1000) };
   // A table is a few messages a second at its busiest; a flood is a broken or hostile client.
   let windowStart = Date.now(), count = 0, queue: Promise<unknown> = Promise.resolve();
@@ -86,6 +88,7 @@ export function createGameServer(options: ServerOptions = {}) {
    const now = Date.now(); if (now - windowStart > 10_000) { windowStart = now; count = 0; }
    if (++count > 400) { ws.close(1008, 'Too many messages'); return; }
    let message: unknown; try { message = JSON.parse(raw.toString()); } catch { ws.close(1007, 'Invalid message'); return; }
+   if ((message as { t?: unknown } | null)?.t === 'create' && !mayOpen(from)) { peer.send({ t: 'error', message: 'Too many rooms were opened from this address. Try again in an hour.' }); return; }
    // One connection's messages are handled in the order they were sent.
    queue = queue.then(() => hub.receive(peer, message));
   });

@@ -71,6 +71,9 @@ export function seatErrors(p: ContentPack, config: TableConfig, seats: string[],
 export function drafted(c: Command): string[] {
  return c.type === 'challenge' || c.type === 'portal' ? c.allies : c.type === 'trade' ? [c.to] : c.type === 'summon' ? [c.target] : c.type === 'reward' || c.type === 'claim-relic' ? [c.hero] : [];
 }
+/** Whether two commands are the same decision, whatever order their fields were written in (the server's copy has passed through its schema). */
+const canon = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
+export const sameCommand = (a: Command | undefined, b: Command | undefined) => canon(a) === canon(b);
 export const setupOf = (config: TableConfig, seed: number): Setup => ({ seed, roster: config.roster, overlord: config.overlord, variants: { ...config.variants, rules: RULES_REVISION } });
 /** The party a table size begins with, as in the local setup: two or three per faction, every class once. */
 export const defaultRoster = (roster: string[], size: 4 | 6) => size === 6 ? roster : [...roster.slice(0, 2), ...roster.slice(3, 5)];
