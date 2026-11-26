@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Command, Setup } from '../rules/model';
-import { ROOM_CODE, type Proposal, type RoomView, type ServerMessage, type TableConfig } from './online';
+import { ROOM_CODE, type Ask, type Proposal, type RoomView, type ServerMessage, type SharedPlan, type TableConfig } from './online';
 
 /** What the table (Campaign.tsx) does when the server speaks about the campaign itself. */
 export interface OnlineEvents {
@@ -8,7 +8,12 @@ export interface OnlineEvents {
  command(index: number, command: Command, note?: string): void;
  reject(index: number, stale: boolean, message: string): void;
  declined(by: string, command: Command): void;
- pass(from: string, index: number): void;
+ /** Another player's request to this browser while it plays the bots. */
+ ask(kind: Ask, from: string, index: number): void;
+ /** A bot is about to move on the driver's table. */
+ think(index: number, command: Command): void;
+ /** The party plan the table shares, as the server ordered it. */
+ plan(plan: SharedPlan): void;
  /** The connection dropped or the room was left: nothing sent is still on its way. */
  lost(): void;
 }
@@ -60,7 +65,9 @@ export function useOnline(events: RefObject<OnlineEvents>) {
     case 'command': events.current.command(m.index, m.command, m.note); return;
     case 'reject': events.current.reject(m.index, m.stale, m.message); return;
     case 'proposal': setProposal(m.proposal); if (m.declined) events.current.declined(m.declined.by, m.declined.command); return;
-    case 'signal': events.current.pass(m.from, m.index); return;
+    case 'signal': events.current.ask(m.kind, m.from, m.index); return;
+    case 'think': events.current.think(m.index, m.command); return;
+    case 'plan': events.current.plan(m.plan); return;
     case 'error': {
      setError(m.message);
      // The room is gone, or this browser has no place in it: forget it instead of knocking again.

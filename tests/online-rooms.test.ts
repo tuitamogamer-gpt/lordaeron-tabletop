@@ -143,6 +143,43 @@ describe('online rooms', () => {
   const stranger = client(); await restarted.receive(stranger, { t: 'resume', room, token: 'x'.repeat(43) });
   expect(stranger.last('error')).toMatchObject({ gone: true });
  });
+ it('shows every table what the driver’s shows: a bot thinking, and its reason with the move', async () => {
+  const { hub, host, guest, state } = await table(pvp, [[horde[0]], [alliance[0]]]);
+  // A bot of the Horde moves: the driver's table announces it thinking, then sends the move with the planner's reason.
+  const move = legalActions(p, state).find(c => c.type === 'rest' && c.hero === horde[1])!;
+  await hub.receive(host, { t: 'think', index: 0, command: move });
+  expect(guest.last('think')).toEqual({ t: 'think', index: 0, command: move }); expect(host.last('think')).toBeUndefined();
+  await hub.receive(host, { t: 'command', index: 0, command: move, note: 'Rests before the fight at Brightwater.' });
+  expect(guest.last('command')).toMatchObject({ index: 0, note: 'Rests before the fight at Brightwater.' });
+  // Only the browser that plays the bots announces their thinking, and only for the position the table is in.
+  await hub.receive(guest, { t: 'think', index: 1, command: move }); await hub.receive(host, { t: 'think', index: 7, command: move });
+  expect(host.last('think')).toBeUndefined(); expect(guest.got.filter(m => m.t === 'think')).toHaveLength(1);
+ });
+ it('passes a player’s request to the browser that plays the bots', async () => {
+  const { hub, host, guest } = await table(pvp, [[horde[0]], [alliance[0]]]);
+  for (const kind of ['ahead', 'step', 'pass'] as const) {
+   await hub.receive(guest, { t: 'signal', kind, index: 0 });
+   expect(host.last('signal')).toEqual({ t: 'signal', kind, index: 0, from: guest.me });
+  }
+  expect(guest.last('signal')).toBeUndefined();
+ });
+ it('shares the party plan with the whole table, in one order, and only for the bots beside the player who speaks', async () => {
+  const { hub, host, guest, room } = await table(pvp, [[horde[0]], [alliance[0]]]);
+  // The guest plays the Alliance: he agrees a plan with the Alliance's bot, and may not speak for the Horde's.
+  await hub.receive(guest, { t: 'plan', plan: { heroes: [alliance[1], horde[1]], modes: { [alliance[1]]: 'follow', [horde[1]]: 'lead' }, tactics: { [alliance[1]]: { stance: 'bold' } }, targets: {} } });
+  const shared = { t: 'plan', from: guest.me, plan: { heroes: [alliance[1]], modes: { [alliance[1]]: 'follow' }, tactics: { [alliance[1]]: { stance: 'bold' } }, targets: {} } };
+  expect(host.last('plan')).toEqual(shared); expect(guest.last('plan')).toEqual(shared);
+  // A player's own character is not a bot to give orders to.
+  await hub.receive(host, { t: 'plan', plan: { heroes: [horde[0]], modes: { [horde[0]]: 'lead' }, tactics: {}, targets: {} } });
+  expect(host.got.filter(m => m.t === 'plan')).toHaveLength(1);
+  // An agreement taken back is taken back for everyone, and a player who comes back gets the plan as it stands.
+  await hub.receive(host, { t: 'plan', plan: { heroes: [horde[1]], modes: { [horde[1]]: 'lead' }, tactics: {}, targets: {} } });
+  await hub.receive(guest, { t: 'plan', plan: { heroes: [alliance[1]], modes: {}, tactics: {}, targets: {} } });
+  expect(host.last('plan')!.plan).toEqual({ heroes: [alliance[1]], modes: {}, tactics: {}, targets: {} });
+  hub.leave(guest); const back = client(); await hub.receive(back, { t: 'resume', room, token: guest.token });
+  expect(back.last('plan')!.plan).toMatchObject({ modes: { [horde[1]]: 'lead' }, tactics: {}, targets: {} });
+  expect(back.last('plan')!.plan.heroes.sort()).toEqual([alliance[1], horde[1]].sort());
+ });
  it('never sends a token or its hash to anyone but its owner', async () => {
   const { host, guest } = await table(coop, [[horde[0]], [horde[1]]]);
   const seen = JSON.stringify(guest.got);
@@ -160,7 +197,9 @@ async function playThrough(config: TableConfig, seats: [string[], string[]], mov
   const legal = legalActions(p, s); expect(legal.length).toBeGreaterThan(0);
   // Keep the campaign moving: end a phase when it can be ended, otherwise anything the rules allow.
   const ending = legal.filter(c => c.type === 'endActions' || c.type === 'endManagement'), fights = legal.filter(c => c.type === 'challenge'), pick = <T,>(from: T[]) => from[Math.floor(next() * from.length)];
-  const c = fights.length && next() < .5 ? pick(fights) : ending.length && next() < .3 ? ending[0] : pick(legal);
+  // Trades can go back and forth for ever, so what spends an action or ends a phase is preferred to them.
+  const acting = legal.filter(c => ['travel', 'rest', 'train', 'town'].includes(c.type));
+  const c = fights.length && next() < .5 ? pick(fights) : ending.length && next() < .6 ? ending[0] : acting.length && next() < .7 ? pick(acting) : pick(legal);
   const owners = decisionOwners(p, s, c); expect(owners.length).toBeGreaterThan(0);
   // The bots' commands come from the driver; anyone else's from a player who owns the decision.
   const from = owners.every(id => bots.includes(id)) ? host : people.find(([, own]) => owners.some(id => own.includes(id)))![0];

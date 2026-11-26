@@ -106,6 +106,38 @@ describe('an online table', () => {
   expect(await screen.findByText('Your adventure begins here.')).toBeTruthy();
   expect(screen.getByText('LOCAL GAME')).toBeTruthy();
  });
+ it('shows a guest what the host sees of the bots: one thinking, then its move with the reason', async () => {
+  // The table announces what happens, as it does by default outside the tests.
+  localStorage.setItem('lordaeron-pace-v1', 'normal');
+  const host = player(), config: TableConfig = { mode: 'pvp', roster: four, overlord: 'kelthuzad', side: 'horde' };
+  await hub.receive(host, { t: 'create', name: 'Ana', config });
+  const room = host.last('welcome')!.room.id;
+  history.replaceState(null, '', `/?room=${room}`);
+  render(<Campaign/>);
+  fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Boris' } });
+  fireEvent.click(screen.getByRole('button', { name: /Join the room/ }));
+  await screen.findByLabelText('Invite link');
+  // The host plays one Horde character, the guest one of the Alliance; each has a bot beside him. The host's browser plays the bots.
+  await hub.receive(host, { t: 'seats', seats: [horde[0]] });
+  fireEvent.click(seat(alliance[0]));
+  await waitFor(() => expect(host.last('room')!.room.members[1].seats).toEqual([alliance[0]]));
+  await hub.receive(host, { t: 'start' });
+  await screen.findByText(`ONLINE · ${room}`);
+  expect(host.last('room')!.room.driver).toBe(host.me);
+  // The opening announcements (the starting quests laid out) are skipped, as a player would with Escape.
+  await waitFor(() => expect(document.querySelector('.table-stage')).toBeTruthy());
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  await waitFor(() => expect(document.querySelector('.table-stage')).toBeNull());
+  // The Horde's bot is about to rest: the guest's table shows it thinking, though the guest's browser plays no bots.
+  const rest = { type: 'rest' as const, hero: horde[1], health: 0 }, first = name(horde[1]).split(' ')[0];
+  await hub.receive(host, { t: 'think', index: 0, command: rest });
+  await waitFor(() => expect(document.body.textContent).toContain(`${first} is thinking`), { timeout: 15000 });
+  // The move arrives with the planner's reason: the notice gives way, and the party panel says why the bot did it.
+  await hub.receive(host, { t: 'command', index: 0, command: rest, note: 'Gathers strength for the road north.' });
+  await waitFor(() => expect(document.body.textContent).not.toContain(`${first} is thinking`), { timeout: 15000 });
+  fireEvent.click(screen.getAllByRole('button', { name: /Party controls/ })[0]);
+  expect(await screen.findByText('Gathers strength for the road north.')).toBeTruthy();
+ }, 60_000);
  it('lets a guest in by the link with nothing but a name', async () => {
   const host = player(), config: TableConfig = { mode: 'pvp', roster: four, overlord: 'kelthuzad', side: 'horde' };
   await hub.receive(host, { t: 'create', name: 'Ana', config });

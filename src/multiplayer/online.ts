@@ -80,6 +80,23 @@ export const defaultRoster = (roster: string[], size: 4 | 6) => size === 6 ? ros
 
 const name = z.string().trim().min(1).max(24), room = z.string().regex(ROOM_CODE), index = z.number().int().min(0).max(20000);
 const config = z.object({ mode: z.enum(['pvp', 'coop2', 'coop3']), roster: z.array(id).min(4).max(6), overlord: id, side: z.enum(['horde', 'alliance']), variants: z.object({ deadlyPvp: z.boolean().optional(), overlordOnly: z.boolean().optional() }).strict().optional() }).strict();
+/**
+ * What a faction's players agreed with the bots beside them (campaign/party-plan.ts), for the bots named in `heroes`: their
+ * entries are replaced whole, so that an agreement taken back is taken back for everyone. The server passes it to the whole
+ * table in one order, and every browser shows and uses the same plan.
+ */
+const plan = z.object({
+ heroes: z.array(id).max(3),
+ modes: z.record(id, z.enum(['alone', 'follow', 'lead'])),
+ tactics: z.record(id, z.object({ stance: z.enum(['careful', 'steady', 'bold']).optional(), energy: z.enum(['save', 'normal', 'spend']).optional() }).strict()),
+ targets: z.record(id, z.object({ key: z.string().min(1).max(200), turn: z.string().max(40) }).strict()),
+}).strict();
+export type SharedPlan = z.infer<typeof plan>;
+/**
+ * What one player asks of the browser that plays the bots, so that every player can do what the host can: let the bots go on
+ * past a reaction of his own (`pass`), let his AI allies act before him this turn (`ahead`), ask the bots for a move (`step`).
+ */
+export type Ask = 'pass' | 'ahead' | 'step';
 export const clientMessage = z.discriminatedUnion('t', [
  z.object({ t: z.literal('create'), name, config }).strict(),
  z.object({ t: z.literal('join'), room, name }).strict(),
@@ -92,7 +109,9 @@ export const clientMessage = z.discriminatedUnion('t', [
  z.object({ t: z.literal('answer'), id: z.number().int(), accept: z.boolean() }).strict(),
  z.object({ t: z.literal('cancel'), id: z.number().int() }).strict(),
  z.object({ t: z.literal('standin'), member: id, on: z.boolean() }).strict(),
- z.object({ t: z.literal('signal'), kind: z.literal('pass'), index }).strict(),
+ z.object({ t: z.literal('signal'), kind: z.enum(['pass', 'ahead', 'step']), index }).strict(),
+ z.object({ t: z.literal('think'), index, command: commandSchema }).strict(),
+ z.object({ t: z.literal('plan'), plan }).strict(),
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 export type ServerMessage =
@@ -102,5 +121,8 @@ export type ServerMessage =
  | { t: 'command'; index: number; command: Command; note?: string }
  | { t: 'reject'; index: number; stale: boolean; message: string }
  | { t: 'proposal'; proposal?: Proposal; declined?: { by: string; command: Command } }
- | { t: 'signal'; kind: 'pass'; index: number; from: string }
+ | { t: 'signal'; kind: Ask; index: number; from: string }
+ /** A bot is about to move: every table shows it thinking, as the driver's does. */
+ | { t: 'think'; index: number; command: Command }
+ | { t: 'plan'; from: string; plan: SharedPlan }
  | { t: 'error'; message: string; gone?: boolean };

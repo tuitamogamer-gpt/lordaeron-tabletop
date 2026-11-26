@@ -71,7 +71,7 @@ export default function Campaign(){
  // An online table (multiplayer/online.ts). The server keeps the campaign as its list of commands and sends each one on in order;
  // this browser replays them, shows the table from its own seats, and sends its own decisions instead of applying them. The bots
  // are played by one browser, the driver's (the host's while he is there), with everything the local game uses for them.
- const netEvents=useRef<OnlineEvents>({sync(){},command(){},reject(){},declined(){},pass(){},lost(){}}),net=useOnline(netEvents);
+ const netEvents=useRef<OnlineEvents>({sync(){},command(){},reject(){},declined(){},ask(){},think(){},plan(){},lost(){}}),net=useOnline(netEvents);
  const[onlineGame,setOnlineGame]=useState(false),onlineNow=useRef(false),[playMode,setPlayMode]=useState<'local'|'online'>('local'),[joinCode,setJoinCode]=useState(invitedRoom),[lobbyHidden,setLobbyHidden]=useState(false);
  const room=onlineGame?net.room:undefined,lobby=net.room&&!net.room.started?net.room:undefined,myName=(id?:string)=>net.room?.members.find(m=>m.id===id)?.name??'A player';
  const roomBots=useMemo(()=>room?.bots??[],[room?.bots.join()]),seatList=room?.members.find(m=>m.id===net.me)?.seats.join()??'',mySeats=useMemo(()=>seatList?seatList.split(','):[],[seatList]);
@@ -79,7 +79,7 @@ export default function Campaign(){
  // At an online table the bots always play by themselves: nobody else could set them going.
  const auto=room?true:autoChoice,combatResolve=room?true:resolveChoice;
  // What this browser has sent and the server has not yet answered, and the request that waits for another player.
- const inflight=useRef<{index:number;at:number;command:Command;note?:unknown;tries:number}|undefined>(undefined),outbox=useRef<{command:Command;note?:unknown}[]>([]),burst=useRef(false),sentNotes=useRef(new Map<number,string>()),proposal=room?net.proposal:undefined,proposalNow=useRef(proposal);proposalNow.current=proposal;
+ const inflight=useRef<{index:number;at:number;command:Command;note?:unknown;tries:number}|undefined>(undefined),outbox=useRef<{command:Command;note?:unknown}[]>([]),burst=useRef(false),proposal=room?net.proposal:undefined,proposalNow=useRef(proposal);proposalNow.current=proposal;
  const currentBots=useRef(bots);currentBots.current=bots;
  const planner=useRef<PlannerClient|null>(null),botRequest=useRef<symbol|null>(null);
  useEffect(()=>()=>{planner.current?.dispose();planner.current=null;botRequest.current=null;},[bots,difficulty,panel,detailOpen,workspaceOpen,questOpen,mapFocus,page,importBusy,auto,combatResolve]);
@@ -113,7 +113,9 @@ export default function Campaign(){
  const[invitation,setInvitation]=useState<{command:Challenge;reason:string;source:typeof game.state}>(),declined=useRef(new Set<string>());
  // What the bots and the player agreed for this turn (ai/orders.ts): asked before each of the player's faction turns, kept until changed.
  const[partyPlan,setPartyPlan]=useState(loadPartyPlan),[councilFor,setCouncilFor]=useState(''),[counselled,setCounselled]=useState(''),[counsel,setCounsel]=useState<Counsel[]>(),[look,setLook]=useState<{region:string;hero:string}>();
- useEffect(()=>{savePartyPlan(partyPlan);},[partyPlan]);
+ // On this device the plan is kept for the next visit. An online table's plan is the table's: only the choice to be asked stays here.
+ useEffect(()=>{savePartyPlan(onlineGame?{...loadPartyPlan(),ask:partyPlan.ask}:partyPlan);},[partyPlan,onlineGame]);
+ const planNow=useRef(partyPlan),planWire=useRef('');planNow.current=partyPlan;
  // What the party agreed: who goes with whom, and for each ally the objective named for it and how it is to fight (campaign/party-plan.ts).
  const planTurn=turnKey(game.state);
  const orders=useMemo(()=>partyOrders(p,game.session.setup.roster.map(id=>({id})),bots,partyPlan.modes,agreedTactics(partyPlan,planTurn)),[game.session.setup.roster,bots,partyPlan.modes,partyPlan.tactics,partyPlan.targets,planTurn]),currentOrders=useRef(orders);currentOrders.current=orders;
@@ -132,7 +134,10 @@ export default function Campaign(){
  // its own way is asked too once the player has made his first move: one that can win nothing alone goes with him (ai/strategy.ts).
  const early=holding&&(allies.some(v=>orders[v.id].mode!=='alone')||allies.length>0&&state.heroes.some(v=>humans.includes(v.id)&&faction(p,v.id)===state.faction&&v.actions<2));
  // Run AI from the table means now: the bots go ahead in this turn. Switched on in Settings, they keep to the player's turn.
- const playBots=(on:boolean,now=on)=>{if(room){setToast('At an online table the AI characters always play on their own.');if(now&&driving)setAhead(turnKey(state));return;}setAuto(on);saveAuto(on);if(now)setAhead(turnKey(state));},toggleBots=()=>playBots(!auto);
+ // "Allies first": the bots of the faction on turn act before its players this turn. Online any player of that faction may say
+ // so, as the host may: the browser that plays the bots is told.
+ const goAhead=()=>{setAhead(turnKey(state));if(room&&!driving)net.send({t:'signal',kind:'ahead',index:game.session.commands.length});};
+ const playBots=(on:boolean,now=on)=>{if(room){setToast('At an online table the AI characters always play on their own.');if(now)goAhead();return;}setAuto(on);saveAuto(on);if(now)setAhead(turnKey(state));},toggleBots=()=>playBots(!auto);
  const can=(type:Command['type'])=>legal.some(c=>c.type===type&&(!('hero'in c)||c.hero===h.id));
  // Whom the selected character can trade with now, and if not yet, why (campaign/trade.ts).
  const desk=tradeDesk(p,state,h.id,controlled);
@@ -172,9 +177,9 @@ export default function Campaign(){
  // server sends it back in its place in the order; until then nothing else is sent, so two clicks never become two moves.
  const transmit=(c:Command,note:unknown,tries:number,quiet=false)=>{
   try{apply(p,current.current.state,c);}catch(e){if(!quiet)setToast((e as Error).message);return false;}
-  const index=current.current.session.commands.length,said=typeof note==='string'?note:undefined;
+  const index=current.current.session.commands.length,said=typeof note==='string'?note.slice(0,400):undefined;
   if(!net.send({t:'command',index,command:c,...(said?{note:said}:{})})){if(!quiet)setToast('The connection to the table was lost. Reconnecting…');return false;}
-  inflight.current={index,at:Date.now(),command:c,note,tries};if(said)sentNotes.current.set(index,said);
+  inflight.current={index,at:Date.now(),command:c,note,tries};
   burst.current=true;queueMicrotask(()=>{burst.current=false;});return true;
  };
  const send=(c:Command,note?:unknown)=>{
@@ -194,13 +199,16 @@ export default function Campaign(){
  // A bot's move waits a moment before it is made: the table first shows who is about to act and where that character stands
  // (stage.ts > thinking). The move is made when that notice has had its time; if the game moved on meanwhile, it is dropped.
  const pendingMove=useRef<{command:Command;reason:string;note?:string;source:typeof game.state}|undefined>(undefined);
- const playPending=()=>{const v=pendingMove.current;pendingMove.current=undefined;if(v&&v.source===current.current.state&&!busy.current){setBotReason(v.reason);send(v.command,v.note);}};
+ // Online a bot's reason goes with its command to every table: each shows it under the move by the rule below, and in the party panel.
+ const playPending=()=>{const v=pendingMove.current;pendingMove.current=undefined;if(v&&v.source===current.current.state&&!busy.current){setBotReason(v.reason);send(v.command,onlineNow.current?v.reason:v.note);}};
  const act=(command:Command,reason:string,source:typeof game.state,seats:string[])=>{
   // An ally says why it moves, as a partner at the table would; the other faction keeps its counsel.
   const note='hero'in command&&source.heroes.some(v=>!seats.includes(v.id)&&faction(p,v.id)===faction(p,command.hero))?reason:undefined;
   const pause=pace!=='off'&&pace!=='step'&&source.phase!=='combat'&&(!onlineNow.current||pageNow.current==='board')?thinking(contentFor(p,source),source,command):undefined;
-  if(!pause){setBotReason(reason);send(command,note);return;}
+  if(!pause){setBotReason(reason);send(command,onlineNow.current?reason:note);return;}
   pendingMove.current={command,reason,note,source};setQueue(waiting=>[...waiting,pause]);
+  // Every other table shows the bot thinking too.
+  if(onlineNow.current)net.send({t:'think',index:current.current.session.commands.length,command});
  };
  useEffect(()=>{if(pendingMove.current&&pendingMove.current.source!==game.state){pendingMove.current=undefined;setQueue(waiting=>waiting.filter(beat=>beat.kind!=='think'));}},[game.state]);
  useEffect(()=>{if(pace==='off'||pace==='step')playPending();},[pace]);
@@ -226,7 +234,7 @@ export default function Campaign(){
   }catch(e){if(botRequest.current===request&&valid()&&current.current.state===source){setAuto(false);setCombatResolve(false);setToast((e as Error).message);}}
   finally{if(botRequest.current===request)botRequest.current=null;}
  };
- const botStep=()=>{if(!driving){setToast(`${myName(room?.driver)} runs the AI characters at this table.`);return;}if(state.phase==='combat'&&(diceRolling||presentation.busy))return;void planMove(state.phase==='combat'?availableBotMoves:tableMoves(game.state,allLegal),()=>true,false,true);};
+ const botStep=()=>{if(!driving){net.send({t:'signal',kind:'step',index:game.session.commands.length});return;}if(state.phase==='combat'&&(diceRolling||presentation.busy))return;void planMove(state.phase==='combat'?availableBotMoves:tableMoves(game.state,allLegal),()=>true,false,true);};
  useEffect(()=>{setInvitation(v=>v&&v.source!==game.state?undefined:v);},[game.state]);
  useEffect(()=>{if(invitation)audio.cue({voice:'invite'});},[invitation?.command]);
  const joinInvitation=()=>{const v=invitation;setInvitation(undefined);if(v&&v.source===current.current.state)send(v.command);};
@@ -313,7 +321,7 @@ export default function Campaign(){
  };
  // Entering and leaving an online table. The campaign saved on this device is not touched by either: it is read again on leaving.
  const outOfStep=useRef(false);
- const enterOnline=(next:ReturnType<typeof importSession>)=>{onlineNow.current=true;outOfStep.current=false;inflight.current=undefined;sentNotes.current.clear();declined.current.clear();setOnlineGame(true);layOut(next,next.state.heroes[0].id);setJoinCode(undefined);};
+ const enterOnline=(next:ReturnType<typeof importSession>)=>{onlineNow.current=true;outOfStep.current=false;inflight.current=undefined;declined.current.clear();planWire.current='';setOnlineGame(true);layOut(next,next.state.heroes[0].id);setJoinCode(undefined);};
  const leaveOnline=()=>{if(!onlineNow.current)return;onlineNow.current=false;inflight.current=undefined;setOnlineGame(false);const local=loadCampaign();layOut(local,local.state.heroes[0].id);setBots(loadBots(local.session.setup.roster));};
  const leaveTable=()=>{net.leave();setPanel(null);setLobbyHidden(false);if(onlineNow.current)setToast('You left the online table. Your seat is kept: the room’s link brings you back to it.');};
  useEffect(()=>{if(onlineGame&&!net.room)leaveOnline();},[onlineGame,net.room]);
@@ -363,16 +371,27 @@ export default function Campaign(){
  const decisionKey=`${state.phase}-${state.eventFlow?.event}-${state.eventFlow?.steps[0]?.hero}-${state.heroes.find(h=>h.talentChoices.length)?.id}-${state.reward?.offered.join()}`,[tucked,setTucked]=useState('');
  useEffect(()=>{setOverdue(false);if(!theirs||staged)return;const t=setTimeout(()=>setOverdue(true),BOT_PATIENCE_MS);return()=>clearTimeout(t);},[theirs,staged,game.state]);
  // The council before the player's faction turn: it opens once the table is free, and the bots wait while it is open.
- const councilDue=partyPlan.ask&&driving&&!game.needsSetup&&allies.length>0&&state.phase==='actions'&&playerToAct(p,state,legal,controlled)&&counselled!==turnKey(state);
+ const councilDue=partyPlan.ask&&!game.needsSetup&&allies.length>0&&state.phase==='actions'&&playerToAct(p,state,legal,controlled)&&counselled!==turnKey(state);
  useEffect(()=>{if(councilDue&&!staged&&!busyElsewhere&&!decision){setCouncil(true);setCounselled(turnKey(state));}},[councilDue,staged,busyElsewhere,decision]);
  useEffect(()=>{
   if(!council){setCounsel(undefined);setLook(undefined);return;}
   let cancelled=false;advisor.current??=new PlannerClient();
   // Each ally's plan under each agreement, from the planner that will play it.
-  (advisor.current.counsel?.(view(game.state,bots),allies.map(v=>v.id),difficulty,{independent:controlled,orders})??Promise.resolve([])).then(v=>{if(!cancelled)setCounsel(v);}).catch(()=>{if(!cancelled)setCounsel([]);});
+  (advisor.current.counsel?.(view(game.state,bots),allies.map(v=>v.id),difficulty,{independent:humans,orders})??Promise.resolve([])).then(v=>{if(!cancelled)setCounsel(v);}).catch(()=>{if(!cancelled)setCounsel([]);});
   return()=>{cancelled=true;};
  },[council,game.state,orders,difficulty]);
  // A new agreement about who goes with whom is a new question of where: the objective named under the old one is dropped.
+ // Online the plan for the bots beside this player is the whole table's (multiplayer/online.ts > SharedPlan): what is agreed here is
+ // sent to the server, which passes it to every table in one order, the driver's among them.
+ const alliedBots=room?bots.filter(id=>controlled.some(own=>faction(p,own)===faction(p,id))):[];
+ const planSlice=(v:typeof partyPlan,ids:string[])=>{const own=<T,>(from:Partial<Record<string,T>>)=>Object.fromEntries(Object.entries(from).filter(([id,value])=>ids.includes(id)&&value!==undefined));return{heroes:ids,modes:own(v.modes),tactics:own(v.tactics),targets:own(v.targets)};};
+ useEffect(()=>{
+  if(!room||!alliedBots.length)return;
+  const slice=planSlice(partyPlan,alliedBots),wire=JSON.stringify(slice);
+  // The plan a table begins with is nobody's agreement yet: nothing is sent until a player changes it.
+  if(!planWire.current){planWire.current=wire;return;}
+  if(wire!==planWire.current){planWire.current=wire;net.send({t:'plan',plan:slice});}
+ },[onlineGame,alliedBots.join(),partyPlan.modes,partyPlan.tactics,partyPlan.targets]);
  const choosePlan=(heroes:string[],mode:OrderMode)=>setPartyPlan(v=>({...v,modes:{...v.modes,...Object.fromEntries(heroes.map(id=>[id,mode]))},targets:Object.fromEntries(Object.entries(v.targets).filter(([id])=>!heroes.includes(id)||v.modes[id]===mode))}));
  const chooseTarget=(hero:string,key:string)=>setPartyPlan(v=>{const{[hero]:_,...rest}=v.targets;return{...v,targets:key?{...rest,[hero]:{key,turn:planTurn}}:rest};});
  const chooseTactics=(hero:string,change:{stance?:Stance;energy?:EnergyUse})=>setPartyPlan(v=>({...v,tactics:{...v.tactics,[hero]:{...v.tactics[hero],...change}}}));
@@ -394,16 +413,19 @@ export default function Campaign(){
    if(index>at){net.resync();return;}
    // This browser's own decision has come back, or another's took its place (then the server refuses this one: see reject).
    const echoed=inflight.current?.index===index&&sameCommand(inflight.current.command,command);if(echoed)inflight.current=undefined;
-   const own=echoed?sentNotes.current.get(index):undefined;sentNotes.current.delete(index);
-   // A bot's reason for its move is said to its own side.
-   const said=own??('hero'in command&&controlledNow.current.some(id=>faction(p,id)===faction(p,command.hero))?note:undefined);
-   if(own)setBotReason(own);
+   // A bot's reason is shown at every table as at the driver's: in the party panel, and under the move where a player sits in
+   // the bot's faction (an ally says why; the other faction keeps its counsel).
+   const before=current.current.state,seats=currentBots.current,owners=decisionOwners(p,before,command),bot=owners.length>0&&owners.every(id=>seats.includes(id));
+   const said=bot&&note&&'hero'in command&&before.heroes.some(v=>!seats.includes(v.id)&&faction(p,v.id)===faction(p,command.hero))?note:undefined;
+   if(bot&&note)setBotReason(note);
+   // The bot has moved: its "is thinking" notice, shown at this table for the driver's, is done.
+   if(bot&&!drivingNow.current)setQueue(waiting=>waiting.filter(beat=>beat.kind!=='think'));
    if(!commit(command,said)){outbox.current=[];net.resync();return;}
    // The next decision of the same gesture.
    if(echoed&&outbox.current.length){const next=outbox.current.shift()!;if(!transmit(next.command,next.note,0,true))outbox.current=[];}
   },
   reject(index,stale,message){
-   const sent=inflight.current?.index===index?inflight.current:undefined;if(sent)inflight.current=undefined;sentNotes.current.delete(index);
+   const sent=inflight.current?.index===index?inflight.current:undefined;if(sent)inflight.current=undefined;
    if(!stale){outbox.current=[];setToast(message);return;}
    // Another move came first. A player's own decision is offered again where it still stands; a bot's is planned afresh.
    if(sent&&sent.tries<2&&!proposalNow.current&&current.current.session.commands.length>index&&decisionOwners(p,current.current.state,sent.command).some(id=>controlledNow.current.includes(id))&&transmit(sent.command,sent.note,sent.tries+1,true))return;
@@ -414,15 +436,35 @@ export default function Campaign(){
    // A bot that was turned down decides again without that character and does not ask again this turn.
    if(command.type==='challenge'&&currentBots.current.includes(command.hero))for(const id of invitedPlayers(command,currentBots.current))declined.current.add(inviteKey(current.current.state,id));
   },
-  // Another player lets the bots go on past a reaction of his own (the combat window's "pass").
-  pass(_from,index){if(drivingNow.current&&index===current.current.session.commands.length&&botResponsePending&&!diceRolling&&!presentation.busy)void planMove(afterHumanResponse,()=>true,true);},
+  // What another player asks of the browser that plays the bots: every player can do what the host can.
+  ask(kind,from,index){
+   if(!drivingNow.current||index!==current.current.session.commands.length)return;
+   // Past a reaction of his own (the combat window's "pass").
+   if(kind==='pass'){if(botResponsePending&&!diceRolling&&!presentation.busy)void planMove(afterHumanResponse,()=>true,true);return;}
+   // His AI allies before him this turn: only a player of the faction on turn decides that.
+   if(kind==='ahead'){if(net.room?.members.find(m=>m.id===from)?.seats.some(id=>faction(p,id)===state.faction))setAhead(turnKey(state));return;}
+   if(state.phase==='combat'&&(diceRolling||presentation.busy))return;
+   void planMove(state.phase==='combat'?availableBotMoves:tableMoves(game.state,allLegal));
+  },
+  // The driver's bot is about to move: this table shows it thinking, as the driver's does.
+  think(index,command){
+   if(!onlineNow.current||drivingNow.current||index!==current.current.session.commands.length||pace==='off'||pace==='step'||pageNow.current!=='board')return;
+   const source=current.current.state,beat=source.phase!=='combat'?thinking(contentFor(p,source),source,command):undefined;
+   if(beat)setQueue(waiting=>[...waiting.filter(v=>v.kind!=='think'),beat]);
+  },
+  // The party plan as the server ordered it: the same at every table.
+  plan(shared){
+   const held=planNow.current,keep=<T,>(from:Partial<Record<string,T>>)=>Object.fromEntries(Object.entries(from).filter(([id])=>!shared.heroes.includes(id)));
+   const next={...held,modes:{...keep(held.modes),...shared.modes},tactics:{...keep(held.tactics),...shared.tactics},targets:{...keep(held.targets),...shared.targets}};
+   planNow.current=next;planWire.current=JSON.stringify(planSlice(next,alliedBots));setPartyPlan(next);
+  },
   lost(){inflight.current=undefined;outbox.current=[];},
  };
  return <div className={`campaign-app campaign-page-${page} ${page==='board'?'desktop-tabletop':''}`} style={live?{'--walk-step':`${Math.round(WALK_STEP_MS*tempo*.85)}ms`} as CSSProperties:undefined}>
  <header className="topbar"><button className="wordmark" onClick={()=>setPage('board')}><span className="brand-crest"><GameIcon name="melee" size={35}/></span><span><strong>WORLD <small>of</small> WARCRAFT</strong><em>THE BOARD GAME <i/> 2005 + FAQ</em></span></button><nav className="topnav" aria-label="Main navigation">{[['board',"Campaign"],['cards',"Card library"],['heroes',"Heroes"],['journal',"Chronicle"],['rules',"Rules"]].map(([id,label])=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>setPage(id)}>{label}</button>)}</nav><div className="header-right">{room?<button className={`session-badge online ${net.status==='reconnecting'?'save-unavailable':''}`} onClick={()=>open('settings')} title="Online table · players and invite link"><i/>{net.status==='reconnecting'?'RECONNECTING':`ONLINE · ${room.id}`}</button>:<button className={`session-badge ${saveUnavailable?'save-unavailable':''}`} onClick={()=>open('settings')} title={saveUnavailable?'Autosave is unavailable. Export your game before closing this tab.':'Local game · Manage saved games'}><i/>{saveUnavailable?'SAVE UNAVAILABLE':'LOCAL GAME'}</button>}<button className="icon-button" aria-label="New game" title="Set up a new campaign" onClick={()=>open('new')}><Icon name="plus"/></button><SoundToggle/><button className="icon-button" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></div></header>
  <main className="campaign-main"><div className={`campaign-title ${game.needsSetup?'awaiting-setup':''}`}><div><div className="eyebrow"><span className="chapter-dot"/>LORDAERON <span className="slash">/</span> A WAR OF TWO FACTIONS</div><h1>Fate of the kingdom<span>{phaseLabel[state.phase]}</span></h1></div><div className="campaign-turn"><FactionCrest faction={state.faction}/><span className={state.faction}>{factionLabel(state.faction)}</span><b>{state.turn}<small> / 30{state.lap?` · lap ${state.lap}`:''}</small></b>{page==='board'&&undoStack.length>0&&<button className="quiet-button undo-button" title="Undo (Ctrl+Z) · only moves that rolled no dice and revealed no cards" onClick={undo}><Icon name="reset" size={15}/>Undo {undoName(undoStack.at(-1)!.command)}</button>}{page==='board'?<button className="quiet-button" disabled={!nextPhase} onClick={()=>nextPhase&&tableSend(nextPhase)}>{state.phase==='actions'?"Management":state.phase==='final-management'?"Final battle":"End turn"}<Icon name="arrow"/></button>:!game.needsSetup&&<button className="quiet-button" onClick={()=>setPage('board')}>Back to the table<Icon name="arrow"/></button>}</div></div>
  {page==='board'&&game.needsSetup&&<Welcome onSetup={()=>{setPlayMode('local');open('new');}} onOnline={()=>{setPlayMode('online');open('new');}} onRules={()=>setPage('rules')} onSaves={()=>open('settings')}/>}
- {page==='board'&&!game.needsSetup&&<Tabletop key={questSession} rival={rivals.length?listed(rivals):undefined} state={state} h={h} legal={legal} controlled={controlled} bots={bots} trade={desk} takeControl={room?undefined:id=>{setBots(previous=>previous.filter(bot=>bot!==id));chooseHero(id);}} auto={auto} holding={auto&&holding&&botReady} alliesFirst={()=>setAhead(turnKey(state))} botReady={botReady} botReason={botReason} hint={hint} onHint={hintMoves.length?()=>{void askHint();}:undefined} onUseHint={useHint} onDismissHint={()=>{hintRequest.current++;setHint(undefined);}} selectHero={chooseHero} selected={selected} selectRegion={setSelected} inspect={inspect} open={open} send={tableSend} botStep={botStep} toggleBots={toggleBots} veiled={queue.slice(1).flatMap(beat=>beat.kind==='deploy'&&beat.quest?[beat.quest]:[])} arriving={queue[0]?.kind==='deploy'?queue[0].quest:undefined} focused={boardFocus} toggleFocus={toggleFocus} decision={onBoard} onDecide={send} notify={setToast} spotlight={staged&&queue[0].region?{region:queue[0].region,from:queue[0].from,path:queue[0].path}:council&&look?{region:look.region}:undefined} standing={standing} partyPlan={driving&&allies.length>0&&state.phase==='actions'?{words:planWords,open:()=>setCouncil(true)}:undefined} combatOpen={combatOpen} toggleCombat={()=>setCombatOpen(v=>!v)} onWorkspaceChange={setWorkspaceOpen} questActivity={<QuestActivity key={questSession} state={state} autoRevealSetup={revealSetup} announceOnly={auto||pace!=='off'} suspended={!!panel||detailOpen||workspaceOpen||decision||state.phase==='combat'} onOpenChange={visible=>{setQuestOpen(visible);if(visible)setRevealSetup(false);}} onLocate={region=>{setSelected(region);setMapFocus(true);}}/>}/>}
+ {page==='board'&&!game.needsSetup&&<Tabletop key={questSession} rival={rivals.length?listed(rivals):undefined} state={state} h={h} legal={legal} controlled={controlled} bots={bots} trade={desk} takeControl={room?undefined:id=>{setBots(previous=>previous.filter(bot=>bot!==id));chooseHero(id);}} auto={auto} holding={auto&&holding&&botReady} alliesFirst={goAhead} botReady={botReady} botReason={botReason} hint={hint} onHint={hintMoves.length?()=>{void askHint();}:undefined} onUseHint={useHint} onDismissHint={()=>{hintRequest.current++;setHint(undefined);}} selectHero={chooseHero} selected={selected} selectRegion={setSelected} inspect={inspect} open={open} send={tableSend} botStep={botStep} toggleBots={toggleBots} veiled={queue.slice(1).flatMap(beat=>beat.kind==='deploy'&&beat.quest?[beat.quest]:[])} arriving={queue[0]?.kind==='deploy'?queue[0].quest:undefined} focused={boardFocus} toggleFocus={toggleFocus} decision={onBoard} onDecide={send} notify={setToast} spotlight={staged&&queue[0].region?{region:queue[0].region,from:queue[0].from,path:queue[0].path}:council&&look?{region:look.region}:undefined} standing={standing} partyPlan={allies.length>0&&state.phase==='actions'?{words:planWords,open:()=>setCouncil(true)}:undefined} combatOpen={combatOpen} toggleCombat={()=>setCombatOpen(v=>!v)} onWorkspaceChange={setWorkspaceOpen} questActivity={<QuestActivity key={questSession} state={state} autoRevealSetup={revealSetup} announceOnly={auto||pace!=='off'} suspended={!!panel||detailOpen||workspaceOpen||decision||state.phase==='combat'} onOpenChange={visible=>{setQuestOpen(visible);if(visible)setRevealSetup(false);}} onLocate={region=>{setSelected(region);setMapFocus(true);}}/>}/>}
  {page==='cards'&&<BaseCatalog inspect={inspect}/>}
  {page==='heroes'&&<section className="character-codex"><div className="character-roster">{p.characters.map(c=><button key={c.id} aria-pressed={codexHero===c.id} onClick={()=>setCodexHero(c.id)}><HeroPortrait id={c.id} small/><span><strong>{c.name.split(' ')[0]}</strong><small>{c.classId} · {factionLabel(c.faction)}</small></span></button>)}</div><CharacterSheet key={codexHero} hero={state.heroes.find(h=>h.id===codexHero)??startingHero(codexHero)} inspect={inspect} preview/></section>}
  {page==='design'&&<Suspense fallback={<p>Loading…</p>}><DesignGallery/></Suspense>}
@@ -449,7 +491,7 @@ export default function Campaign(){
  :<><div className="play-mode" role="radiogroup" aria-label="How to play">{([['local','Single player','This device · the AI plays the rest'],['online','Multiplayer','Online with friends · share a link']] as const).map(([id,label,note])=><button key={id} type="button" role="radio" aria-checked={playMode===id} className={playMode===id?'selected':''} onClick={()=>setPlayMode(id)}><Icon name={id==='local'?'shield':'users'} size={18}/><span><strong>{label}</strong><small>{note}</small></span></button>)}</div>
  {playMode==='online'?<OnlineSetup net={net} onJoinCode={code=>{if(savedToken(code))net.join(code,'');else{setPanel(null);setJoinCode(code);}}}/>:<>{game.unreadableSave&&<p className="setup-recovery-notice" role="alert">Your saved game could not be opened. Its original file is preserved. <button className="quiet-button" onClick={()=>open('settings')}>Open save recovery</button></p>}<CampaignSetup onStart={reset} onCancel={()=>setPanel(null)} existing={!game.needsSetup}/></>}</>)}
  </Modal>}
- {council&&!panel&&<Modal title="Party plan" className="party-plan-modal" onClose={()=>setCouncil(false)}><PartyPlan state={state} orders={orders} counsel={counsel} ask={partyPlan.ask} onAsk={on=>setPartyPlan(v=>({...v,ask:on}))} holding={holding} onChoose={choosePlan} onTarget={chooseTarget} onTactics={chooseTactics} onLook={setLook} onPlay={()=>setCouncil(false)} onAlliesFirst={()=>{setAhead(turnKey(state));setCouncil(false);}}/></Modal>}
+ {council&&!panel&&<Modal title="Party plan" className="party-plan-modal" onClose={()=>setCouncil(false)}><PartyPlan state={state} orders={orders} counsel={counsel} ask={partyPlan.ask} onAsk={on=>setPartyPlan(v=>({...v,ask:on}))} holding={holding} onChoose={choosePlan} onTarget={chooseTarget} onTactics={chooseTactics} onLook={setLook} onPlay={()=>setCouncil(false)} onAlliesFirst={()=>{goAhead();setCouncil(false);}}/></Modal>}
  {invitation&&invitation.source===game.state&&!staged&&<Modal title="An ally asks for help" onClose={declineInvitation}><ChallengeInvite state={state} command={invitation.command} reason={invitation.reason} bots={bots} onJoin={joinInvitation} onDecline={declineInvitation}/></Modal>}
  {lobby&&!panel&&(lobbyHidden?<button className="combat-docked online-docked" onClick={()=>setLobbyHidden(false)}><Icon name="users"/><span>Room {lobby.id}<small>{lobby.members.length} {lobby.members.length===1?'player':'players'} · waiting to begin</small></span><Icon name="arrow" size={14}/></button>:<Modal title={`Room ${lobby.id} · gather your party`} wide className="online-modal" onClose={()=>setLobbyHidden(true)}><Lobby net={net} room={lobby} onLeave={leaveTable}/></Modal>)}
  {joinCode&&!net.room&&!savedToken(joinCode)&&!panel&&<Modal title="Join an online table" className="online-modal" onClose={cancelJoin}><JoinRoom net={net} code={joinCode} onCancel={cancelJoin}/></Modal>}

@@ -5,16 +5,16 @@
  */
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { BASE_PACK as pack } from '../src/data/base/index.js';
-import { RuleError } from '../src/rules/common.js';
+import { faction, RuleError } from '../src/rules/common.js';
 import { apply, createGame } from '../src/rules/game.js';
 import { decisionOwners } from '../src/multiplayer/ownership.js';
-import { clientMessage, configErrors, drafted, MAX_MEMBERS, ROOM_CODE, seatErrors, setupOf, startErrors, type ClientMessage, type Proposal, type RoomView, type ServerMessage } from '../src/multiplayer/online.js';
+import { clientMessage, configErrors, drafted, MAX_MEMBERS, ROOM_CODE, seatErrors, setupOf, startErrors, type ClientMessage, type Proposal, type RoomView, type ServerMessage, type SharedPlan } from '../src/multiplayer/online.js';
 import type { Command, State } from '../src/rules/model.js';
 import type { RoomStore, StoredMember, StoredRoom } from './store.js';
 
 /** One connection. `room` and `member` are set once it has created, joined or resumed a room. */
 export interface Peer { send(message: ServerMessage): void; close?(): void; room?: string; member?: string; }
-interface Live { room: StoredRoom; state?: State; peers: Set<Peer>; proposal?: Proposal; proposed?: State; proposals: number; dirty: boolean; idleSince: number; }
+interface Live { room: StoredRoom; state?: State; peers: Set<Peer>; proposal?: Proposal; proposed?: State; proposals: number; dirty: boolean; idleSince: number; /** The party plan the table shares: kept while the room is in memory, so that a player who comes back gets it. */ plan?: SharedPlan; }
 class Refusal extends Error { constructor(message: string, public gone = false) { super(message); } }
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', MAX_COMMANDS = 20000;
@@ -66,6 +66,7 @@ export class Hub {
   peer.send({ t: 'welcome', me: member.id, ...(token ? { token } : {}), room: this.view(live) });
   if (live.room.started && live.room.setup) peer.send({ t: 'sync', setup: live.room.setup, commands: live.room.commands });
   if (live.proposal) peer.send({ t: 'proposal', proposal: live.proposal });
+  if (live.plan?.heroes.length) peer.send({ t: 'plan', from: '', plan: live.plan });
   this.announce(live);
  }
  private commit(live: Live, command: Command, next: State, note?: string) {
@@ -190,9 +191,27 @@ export class Hub {
     live.proposal = live.proposed = undefined; this.broadcast(live, { t: 'proposal' }); return;
    }
    case 'signal': {
+    // One player's request to the browser that plays the bots.
     const driver = this.view(live).driver;
-    for (const other of live.peers) if (other.member === driver && other !== peer) other.send({ t: 'signal', kind: 'pass', index: m.index, from: member.id });
+    for (const other of live.peers) if (other.member === driver && other !== peer) other.send({ t: 'signal', kind: m.kind, index: m.index, from: member.id });
     return;
+   }
+   case 'think': {
+    // The driver's bot is about to move: the other tables show it thinking too.
+    if (this.view(live).driver !== member.id || m.index !== room.commands.length) return;
+    for (const other of live.peers) if (other !== peer) other.send({ t: 'think', index: m.index, command: m.command });
+    return;
+   }
+   case 'plan': {
+    // A player speaks for the bots of the faction he plays, and for no others.
+    const seen = this.view(live), sides = room.standins.includes(member.id) ? [] : member.seats.map(id => faction(pack, id));
+    const heroes = m.plan.heroes.filter(id => seen.bots.includes(id) && sides.includes(faction(pack, id))); if (!heroes.length) return;
+    const own = <T,>(from: Record<string, T>) => Object.fromEntries(Object.entries(from).filter(([id]) => heroes.includes(id)));
+    const said: SharedPlan = { heroes, modes: own(m.plan.modes), tactics: own(m.plan.tactics), targets: own(m.plan.targets) };
+    const kept = live.plan ?? { heroes: [], modes: {}, tactics: {}, targets: {} }, others = <T,>(from: Record<string, T>) => Object.fromEntries(Object.entries(from).filter(([id]) => !heroes.includes(id)));
+    live.plan = { heroes: [...new Set([...kept.heroes, ...heroes])], modes: { ...others(kept.modes), ...said.modes }, tactics: { ...others(kept.tactics), ...said.tactics }, targets: { ...others(kept.targets), ...said.targets } };
+    // Everyone gets it, the one who said it too: the order the server gives is the order every table applies.
+    this.broadcast(live, { t: 'plan', from: member.id, plan: said }); return;
    }
   }
  }
