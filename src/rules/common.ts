@@ -21,7 +21,7 @@ export const capacity = (p: ContentPack, h: Hero) => {
  return base;
 };
 /** The rules revision new campaigns begin with; see Variants.rules. */
-export const RULES_REVISION = 5;
+export const RULES_REVISION = 6;
 const maps = new WeakMap<ContentPack, Map<number, ContentPack>>();
 /**
  * The content a campaign is played with: the pack itself, or the pack with the map of the rules revision the campaign
@@ -33,6 +33,14 @@ export function contentFor(p: ContentPack, s: { variants?: { rules?: number } })
  let cached = maps.get(p); if (!cached) maps.set(p, cached = new Map());
  let pack = cached.get(earlier.before); if (!pack) cached.set(earlier.before, pack = { ...p, regions: earlier.regions });
  return pack;
+}
+/**
+ * The level a card carried under the rules revision this campaign began with, where a later revision corrected it. A choice made
+ * by that level stays legal when the campaign is replayed; what is offered from now on goes by the corrected level (rules/legal.ts).
+ */
+export function formerLevel(p: ContentPack, s: { variants?: { rules?: number } }, id: string): number | undefined {
+ const rules = s.variants?.rules ?? 1;
+ return p.earlierLevels?.find(e => rules < e.before)?.levels[id];
 }
 /** True for a campaign begun with at least this rules revision. */
 export const revised = (s: { variants?: { rules?: number } }, revision = 2) => (s.variants?.rules ?? 1) >= revision;

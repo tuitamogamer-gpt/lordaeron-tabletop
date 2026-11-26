@@ -23,7 +23,10 @@ export const CLASS_CARDS=[...WARRIOR_CARDS,...MAGE_CARDS,...HUNTER_CARDS,...ROGU
 export const BASE_ITEMS=[...TRIANGLE_ITEMS,...SQUARE_ITEMS,...CIRCLE_ITEMS,...SPECIAL_ITEMS];
 export const BASE_PACK:ContentPack={
  id:'base-2005-faq-1.4-v7',name:'World of Warcraft · 2005 + FAQ 1.4',officialComplete:true,
- regions:BOARD_REGIONS,earlierMaps:[{before:4,regions:LEGACY_REGIONS}],characters:BASE_CHARACTERS,creatures:BASE_CREATURES,quests:BASE_QUESTS,events:BASE_EVENTS,overlords:BASE_OVERLORDS,
+ regions:BOARD_REGIONS,earlierMaps:[{before:4,regions:LEGACY_REGIONS}],
+ // The talents whose level was entered wrongly until rules revision 6, with the level they carried (docs/TALENT-LEVELS-2026-11-26.md).
+ earlierLevels:[{before:6,levels:{'paladin-holy-shield':3,'paladin-mace-specialization':2,'mage-ice-block':3,'mage-arcane-meditation':2,'mage-combustion':4,'mage-incinerate':5,'rogue-improved-backstab':2,'rogue-ruthlessness':4,'rogue-opportunity':3,'rogue-improved-dual-wield':3,'rogue-relentless-strikes':2,'rogue-preparation':4,'rogue-premeditation':5,'priest-improved-smite':4,'priest-meditation':3,'warlock-fel-stamina':3,'warlock-conflagrate':5,'warlock-sacrifice':4,'shaman-elemental-fury':5,'shaman-improved-windfury':4}}],
+characters:BASE_CHARACTERS,creatures:BASE_CREATURES,quests:BASE_QUESTS,events:BASE_EVENTS,overlords:BASE_OVERLORDS,
  cards:[...STARTING_CARDS,...CLASS_CARDS,...BASE_ITEMS,...AUCTION_CARDS],xp:[0,4,10,18,28],
  track:{2:'triangle',4:'event',5:'triangle',7:'event',8:'triangle',10:'event',11:'triangle',13:'event',14:'square',16:'event',17:'square',19:'event',20:'square',22:'event',23:'circle',25:'event',26:'circle',29:'circle'},
 };

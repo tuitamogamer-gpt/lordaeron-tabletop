@@ -187,7 +187,10 @@ export function legalActions(pack: ContentPack, s: State): Command[] {
  else if (s.auction) for (const h of s.heroes) for (let amount = 0; amount <= Math.min(h.gold, 50); amount++) list.push({ type: 'bid', hero: h.id, amount });
  const bonus:Command[]=[];for(const cmd of list){if(cmd.type!=='ability')continue;const h=hero(s,cmd.hero),c=card(p,cmd.card);if(c.type==='instant'&&availableCards(p,h).some(id=>card(p,id).freeInstantOnce))bonus.push({...cmd,args:{...cmd.args,free:true}});if(c.abilities.some(a=>a.effects.some(e=>e.op==='heal-reaction'))&&availableCards(p,h).some(id=>card(p,id).healSplash?.cards.includes(c.id)))for(const id of s.battle?.participants??[])if(faction(p,id)===faction(p,h.id)&&id!==cmd.args?.target)bonus.push({...cmd,args:{...cmd.args,secondaryTarget:id}});}list.push(...bonus);
  const seen = new Set<string>();
- return list.filter(c => { const key = JSON.stringify(c); if (seen.has(key)) return false; seen.add(key); try { apply(p, s, c); return true; } catch { return false; } });
+ // A talent is offered by its printed level, in every campaign: one begun before a level was corrected still accepts the choices
+ // it holds (game.ts > talent), and is offered no more of them.
+ const tooHigh = (c: Command) => c.type === 'talent' && card(p, c.card).level > (s.heroes.find(h => h.id === c.hero)?.talentChoices[0] ?? 0);
+ return list.filter(c => { const key = JSON.stringify(c); if (seen.has(key)) return false; seen.add(key); if (tooHigh(c)) return false; try { apply(p, s, c); return true; } catch { return false; } });
 }
 export function commandLabel(p: ContentPack, c: Command): string {
  const name = 'hero' in c ? character(p, c.hero).name.split(' ')[0] : '';

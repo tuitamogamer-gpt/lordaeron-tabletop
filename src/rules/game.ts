@@ -1,4 +1,4 @@
-import { assert, capacity, card, character, contentFor, faction, factionName, hero, integer, listed, note, other, region, revised, shuffle, unique } from './common.js';
+import { assert, capacity, card, character, contentFor, faction, factionName, formerLevel, hero, integer, listed, note, other, region, revised, shuffle, unique } from './common.js';
 import { activate, automatic, effects, settleAutomatic, spendEnergy } from './effects.js';
 import { beginBattle, chooseAttacker, continueWounds, creatureRule, defeat, defense, enforceDicePenalties, finishAttack, living, monsterEffect, nextRound, omitDice, placeTokens, poolPenalties, removePenalty, reroll, resolution, wound } from './combat.js';
 import { battleEvents, bid, checkWars, drawEvents, endFactionTurn, eventChoice, nextNefarianBattle, purify, removeWorld, replacement, skipReplacement } from './events.js';
@@ -188,7 +188,7 @@ export function apply(pack: ContentPack, state: State, command: Command): State 
    if (s.phase === 'final-management') { assert(s.finalReady.length === s.heroes.length, "All heroes must finish preparing."); beginBattle(s, 'final', s.heroes.map(h => h.id), [], s.faction, 'final'); }
    else { assert(s.heroes.filter(h => faction(p, h.id) === s.faction).every(h => s.managed.includes(h.id)), "All active heroes must confirm their equipment."); advanceTurn(p, s); } break;
   }
-  case 'talent': { const h = hero(s, c.hero), t = card(p, c.card); assert(h.talentChoices.length && t.kind === 'talent' && t.classId === character(p, h.id).classId && t.level <= h.talentChoices[0] && !h.talents.includes(t.id), "This talent is unavailable."); h.talents.push(t.id); h.talentChoices.shift();for(const a of t.abilities.filter(a=>a.timing==='learn'))effects(p,s,h,t.id,a.effects,{}); break; }
+  case 'talent': { const h = hero(s, c.hero), t = card(p, c.card); assert(h.talentChoices.length && t.kind === 'talent' && t.classId === character(p, h.id).classId && Math.min(t.level, formerLevel(p, s, t.id) ?? t.level) <= h.talentChoices[0] && !h.talents.includes(t.id), "This talent is unavailable."); h.talents.push(t.id); h.talentChoices.shift();for(const a of t.abilities.filter(a=>a.timing==='learn'))effects(p,s,h,t.id,a.effects,{}); break; }
   case 'attacker': assert(s.phase === 'combat' && s.battle, "No combat in progress."); chooseAttacker(p, s, c.hero); break;
   case 'ability': { const pending = s.respawns.length; activate(p, s, c.hero, c.card, c.ability, c.args); if (s.battle?.stage === 'wounds' && !s.respawns.length) continueWounds(p, s); else if (!s.battle && pending && !s.respawns.length && s.eventFlow) drawEvents(p, s); break; }
   case 'roll': assert(s.battle?.stage === 'pool', "Dice cannot be rolled now."); poolPenalties(p,s);omitDice(s, c.omit); enforceDicePenalties(s); break;

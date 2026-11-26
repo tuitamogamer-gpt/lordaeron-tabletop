@@ -190,6 +190,7 @@ Granice mape ručno su precrtane iz dvije fotografije originala, uz dijagrame iz
 - [Imagegen promptovi](docs/IMAGEGEN-BASE.md)
 - [Porijeklo materijala](docs/ASSETS.md)
 - [Multiplayer: online stolovi, server i postavljanje na Hostinger VPS](docs/MULTIPLAYER.md)
+- [Nivoi talenata prema štampanim kartama: 20 ispravki, revizija pravila 6](docs/TALENT-LEVELS-2026-11-26.md)
 - [Pravi skenovi karata, žetona i listova](docs/SCANS-2026-11-05.md)
 - [Oprema, rub karata, zvuk i muzika](docs/EQUIPMENT-AND-SOUND-2026-11-10.md)
 - [Borba kao na stolu: polje borbe, protivnik, sposobnosti](docs/COMBAT-TABLE-2026-11-10.md)

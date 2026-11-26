@@ -724,8 +724,8 @@
     "src": "/assets/card-faces/v9/mage-ice-block.webp",
     "width": 768,
     "height": 1152,
-    "description": "Ice Block\nTALENT\nLEVEL 3\nmage · general\nAfter rolling: Leave PvE combat and remain in the same region\n0 energy · Free on level up",
-    "fingerprint": "935cc30a45c67dc1b65c954147a41b2cbfb2cc472b059ba86e80561d1e1748ab"
+    "description": "Ice Block\nTALENT\nLEVEL 2\nmage · general\nAfter rolling: Leave PvE combat and remain in the same region\n0 energy · Free on level up",
+    "fingerprint": "d66a67ab9f95e0bb44f2c39f43103ce49ffcd40f67effa32d76bf38647d698e0"
   },
   "mage-arcane-focus": {
     "src": "/assets/card-faces/v9/mage-arcane-focus.webp",
@@ -745,8 +745,8 @@
     "src": "/assets/card-faces/v9/mage-arcane-meditation.webp",
     "width": 768,
     "height": 1152,
-    "description": "Arcane Meditation\nTALENT\nLEVEL 2\nmage · general\nPreparation · choose one strength: Choose X from 1–7. Remove X (blue dice) → Recover X energy\n0 energy · Free on level up",
-    "fingerprint": "61a703757f066e6da96c5347e65f611204b177ec3c52e0e4b8f251e8c51272ff"
+    "description": "Arcane Meditation\nTALENT\nLEVEL 3\nmage · general\nPreparation · choose one strength: Choose X from 1–7. Remove X (blue dice) → Recover X energy\n0 energy · Free on level up",
+    "fingerprint": "785189700e63d63a1613cf760983c568808625df4b290d8e5079e82f6426bbc9"
   },
   "mage-impact": {
     "src": "/assets/card-faces/v9/mage-impact.webp",
@@ -780,8 +780,8 @@
     "src": "/assets/card-faces/v9/mage-combustion.webp",
     "width": 768,
     "height": 1152,
-    "description": "Combustion\nTALENT\nLEVEL 4\nmage · general\nAfter rerolls · choose one strength: Choose X from 1–7. Spot X (blue dice · 7+) → +X red dice\n0 energy · Free on level up",
-    "fingerprint": "4255698e62407bd6998c8ca04f68eb9a2804977181de46e1292e306d9fd0860e"
+    "description": "Combustion\nTALENT\nLEVEL 5\nmage · general\nAfter rerolls · choose one strength: Choose X from 1–7. Spot X (blue dice · 7+) → +X red dice\n0 energy · Free on level up",
+    "fingerprint": "9156151a34eaf2863ddaa4008e7cbf30df8b9aaebac9d428b64e6f3ccb901564"
   },
   "mage-arcane-power": {
     "src": "/assets/card-faces/v9/mage-arcane-power.webp",
@@ -794,8 +794,8 @@
     "src": "/assets/card-faces/v9/mage-incinerate.webp",
     "width": 768,
     "height": 1152,
-    "description": "Incinerate\nTALENT\nLEVEL 5\nmage · general\nAfter rolling · choose one (1/3): Unequip one power: Fireball / Fire Blast · Change 1 (blue dice · 3+) → 8\nAfter rolling · choose one (2/3): Unequip one power: Fireball / Fire Blast · Change 2 (blue dice · 3+) → 8\nAfter rolling · choose one (3/3): Unequip one power: Fireball / Fire Blast · Change 3 (blue dice · 3+) → 8\n0 energy · Free on level up",
-    "fingerprint": "3ef19e6ee3777b836769390dbe7117ffcdf141f7ccdafc0fce1c2b0fb2bcf5e5"
+    "description": "Incinerate\nTALENT\nLEVEL 4\nmage · general\nAfter rolling · choose one (1/3): Unequip one power: Fireball / Fire Blast · Change 1 (blue dice · 3+) → 8\nAfter rolling · choose one (2/3): Unequip one power: Fireball / Fire Blast · Change 2 (blue dice · 3+) → 8\nAfter rolling · choose one (3/3): Unequip one power: Fireball / Fire Blast · Change 3 (blue dice · 3+) → 8\n0 energy · Free on level up",
+    "fingerprint": "6dbdb3e1531f3fd1e65b1dabc050540015ff59351dee8ca198e0863ef0f4fe21"
   },
   "hunter-wing-clip": {
     "src": "/assets/card-faces/v9/hunter-wing-clip.webp",
@@ -1053,8 +1053,8 @@
     "src": "/assets/card-faces/v9/rogue-improved-backstab.webp",
     "width": 768,
     "height": 1152,
-    "description": "Improved Backstab\nTALENT\nLEVEL 2\nrogue · general\nBackstab may change one additional red die into a red 8.\n0 energy · Free on level up",
-    "fingerprint": "314298ca062a3f6fb486bfed1683a8ef3aa13255608be8b8e5037da859ce99ed"
+    "description": "Improved Backstab\nTALENT\nLEVEL 3\nrogue · general\nBackstab may change one additional red die into a red 8.\n0 energy · Free on level up",
+    "fingerprint": "a57b4d26c8f46e8dbf4c92eaafbe1dbc6436e46a444d60028f1b661177517f81"
   },
   "rogue-improved-sinister-strike": {
     "src": "/assets/card-faces/v9/rogue-improved-sinister-strike.webp",
@@ -1067,15 +1067,15 @@
     "src": "/assets/card-faces/v9/rogue-ruthlessness.webp",
     "width": 768,
     "height": 1152,
-    "description": "Ruthlessness\nTALENT\nLEVEL 4\nrogue · general\nFor Sinister Strike, Backstab the Spot threshold is 4+.\n0 energy · Free on level up",
-    "fingerprint": "ac8afee65ffefa5ce8deaf404dfb958405370e28787f39f6205a87bb8269027f"
+    "description": "Ruthlessness\nTALENT\nLEVEL 2\nrogue · general\nFor Sinister Strike, Backstab the Spot threshold is 4+.\n0 energy · Free on level up",
+    "fingerprint": "c45796e4a2cfb9935083fad4c10fc9ce3989583602b6c81ffef362a5fa8f6d95"
   },
   "rogue-opportunity": {
     "src": "/assets/card-faces/v9/rogue-opportunity.webp",
     "width": 768,
     "height": 1152,
-    "description": "Opportunity\nTALENT\nLEVEL 3\nrogue · general\nAfter rolling: If equipped: Stealth: Independently reroll up to 7 dice (red dice)\n0 energy · Free on level up",
-    "fingerprint": "5ea91e62540bfe0692939b93e2deba21ebac4a966ec69be01ea6d4d17ab1251a"
+    "description": "Opportunity\nTALENT\nLEVEL 2\nrogue · general\nAfter rolling: If equipped: Stealth: Independently reroll up to 7 dice (red dice)\n0 energy · Free on level up",
+    "fingerprint": "51a1898127e6c1f3d33fa6c7f264c5c7be4d0e1f9ca1d05d1c6b8800774ca070"
   },
   "rogue-cold-blood": {
     "src": "/assets/card-faces/v9/rogue-cold-blood.webp",
@@ -1088,15 +1088,15 @@
     "src": "/assets/card-faces/v9/rogue-improved-dual-wield.webp",
     "width": 768,
     "height": 1152,
-    "description": "Improved Dual Wield\nTALENT\nLEVEL 3\nrogue · general\nPreparation · passive: If equipped: Dual Wield: +1 red dice · +2 Reroll\n0 energy · Free on level up",
-    "fingerprint": "dc5cee25f9a2e81f4630ffcabf95ecb53202adedeeac7d61ab4b99b45dad09c9"
+    "description": "Improved Dual Wield\nTALENT\nLEVEL 4\nrogue · general\nPreparation · passive: If equipped: Dual Wield: +1 red dice · +2 Reroll\n0 energy · Free on level up",
+    "fingerprint": "1de9808bd53a8ac8af72219d95c61af32c66a250664d13e59ff44e5f04451ce3"
   },
   "rogue-relentless-strikes": {
     "src": "/assets/card-faces/v9/rogue-relentless-strikes.webp",
     "width": 768,
     "height": 1152,
-    "description": "Relentless Strikes\nTALENT\nLEVEL 2\nrogue · general\nRound end · passive: If used this round: combo-added: Recover 1 energy\n0 energy · Free on level up",
-    "fingerprint": "dbf96968a3a1f1dcb5eea60ab3436451153509bb07ab09e710f1eab929f690be"
+    "description": "Relentless Strikes\nTALENT\nLEVEL 3\nrogue · general\nRound end · passive: If used this round: combo-added: Recover 1 energy\n0 energy · Free on level up",
+    "fingerprint": "c0276a1196359644a5897352857ac28101d32e28e1c79fe8437ee91765eef994"
   },
   "rogue-improved-ambush": {
     "src": "/assets/card-faces/v9/rogue-improved-ambush.webp",
@@ -1116,8 +1116,8 @@
     "src": "/assets/card-faces/v9/rogue-preparation.webp",
     "width": 768,
     "height": 1152,
-    "description": "Preparation\nTALENT\nLEVEL 4\nrogue · general\nRetain when used: Vanish.\n0 energy · Free on level up",
-    "fingerprint": "9cc59f66cc2c13f0b729253eb300fc37c19529d89ae89a328b53d9f70026f9cf"
+    "description": "Preparation\nTALENT\nLEVEL 5\nrogue · general\nRetain when used: Vanish.\n0 energy · Free on level up",
+    "fingerprint": "c1a7225951b3c96348926ce19cf43d4248893a7f77a906d8fd2fa29bade61f3c"
   },
   "rogue-seal-fate": {
     "src": "/assets/card-faces/v9/rogue-seal-fate.webp",
@@ -1130,8 +1130,8 @@
     "src": "/assets/card-faces/v9/rogue-premeditation.webp",
     "width": 768,
     "height": 1152,
-    "description": "Premeditation\nTALENT\nLEVEL 5\nrogue · general\nRound start: If first combat round: Place 4 tokens on an equipped Finishing Move\n0 energy · Free on level up",
-    "fingerprint": "71d11a239916c6373e7ab9a145d31f0d107d2db49797b759d5efa796bb904506"
+    "description": "Premeditation\nTALENT\nLEVEL 4\nrogue · general\nRound start: If first combat round: Place 4 tokens on an equipped Finishing Move\n0 energy · Free on level up",
+    "fingerprint": "ec763c3b1a1ddad935c1df1a9eec158f9ce01fe1ce3deff4643e0e1600b50668"
   },
   "priest-mind-control": {
     "src": "/assets/card-faces/v9/priest-mind-control.webp",
@@ -1207,15 +1207,15 @@
     "src": "/assets/card-faces/v9/priest-improved-smite.webp",
     "width": 768,
     "height": 1152,
-    "description": "Improved Smite\nTALENT\nLEVEL 4\npriest · general\nPreparation · passive: If used this round: Smite: +1 blue dice\n0 energy · Free on level up",
-    "fingerprint": "323bbc95d55f772d123ef3420a19b933b7bebcb026c2058162a9ac2b669ac713"
+    "description": "Improved Smite\nTALENT\nLEVEL 3\npriest · general\nPreparation · passive: If used this round: Smite: +1 blue dice\n0 energy · Free on level up",
+    "fingerprint": "380ea311cea71009dde6a689ac1d3dae0fc200a967bdff8c460d5b782e9ae8ed"
   },
   "priest-meditation": {
     "src": "/assets/card-faces/v9/priest-meditation.webp",
     "width": 768,
     "height": 1152,
-    "description": "Meditation\nTALENT\nLEVEL 3\npriest · general\nOn Rest · passive: Recover all health · Recover all energy\n0 energy · Free on level up",
-    "fingerprint": "84b11fe3932ffaab70b289a82d2cac07b1b4b5e22f4a47aca2c058d89bae6d63"
+    "description": "Meditation\nTALENT\nLEVEL 4\npriest · general\nOn Rest · passive: Recover all health · Recover all energy\n0 energy · Free on level up",
+    "fingerprint": "70bde579b9da3d97e536dd0e7a9c20461652b5d7dd4e7de77f326be120cdbd60"
   },
   "priest-shadowform": {
     "src": "/assets/card-faces/v9/priest-shadowform.webp",
@@ -1319,8 +1319,8 @@
     "src": "/assets/card-faces/v9/warlock-fel-stamina.webp",
     "width": 768,
     "height": 1152,
-    "description": "Fel Stamina\nTALENT\nLEVEL 3\nwarlock · general\nDemon: health capacity +2.\n0 energy · Free on level up",
-    "fingerprint": "0c2cd8326cf8d4ce777a252bce5058b94eb58473e94a5defe666872ac571770b"
+    "description": "Fel Stamina\nTALENT\nLEVEL 2\nwarlock · general\nDemon: health capacity +2.\n0 energy · Free on level up",
+    "fingerprint": "83fb9492154b10c738501f5f43f8b4a49587ecc066961e03a44822ccd9b89afc"
   },
   "warlock-improved-immolate": {
     "src": "/assets/card-faces/v9/warlock-improved-immolate.webp",
@@ -1333,8 +1333,8 @@
     "src": "/assets/card-faces/v9/warlock-conflagrate.webp",
     "width": 768,
     "height": 1152,
-    "description": "Conflagrate\nTALENT\nLEVEL 5\nwarlock · general\nImmolate may be used 2 times per round.\n0 energy · Free on level up",
-    "fingerprint": "b84dc2c385846d41ef89ac7a1c4061ff62bb780d00ce31446c36d921ef5e7941"
+    "description": "Conflagrate\nTALENT\nLEVEL 4\nwarlock · general\nImmolate may be used 2 times per round.\n0 energy · Free on level up",
+    "fingerprint": "3a64020706df41067ae3d792b8412dd0d8f788d4aafef34c144207d59ef0d4e7"
   },
   "warlock-siphon-life": {
     "src": "/assets/card-faces/v9/warlock-siphon-life.webp",
@@ -1354,8 +1354,8 @@
     "src": "/assets/card-faces/v9/warlock-sacrifice.webp",
     "width": 768,
     "height": 1152,
-    "description": "Sacrifice\nTALENT\nLEVEL 4\nwarlock · general\nAfter rerolls: Unequip one power: Voidwalker · Gain health equal to your level\nRound end · passive: If used this round: Sacrifice: Lose health above capacity\n0 energy · Free on level up",
-    "fingerprint": "3af39e4e17d5396dbe6957b2d077a8b01805336fc2197d3e93fe06beebf5d75d"
+    "description": "Sacrifice\nTALENT\nLEVEL 3\nwarlock · general\nAfter rerolls: Unequip one power: Voidwalker · Gain health equal to your level\nRound end · passive: If used this round: Sacrifice: Lose health above capacity\n0 energy · Free on level up",
+    "fingerprint": "58553507b8c7bcb40dede94f444a9e32ae04b1a80ed7c8f823ac850dc3b60f86"
   },
   "warlock-unholy-power": {
     "src": "/assets/card-faces/v9/warlock-unholy-power.webp",
@@ -1515,8 +1515,8 @@
     "src": "/assets/card-faces/v9/paladin-holy-shield.webp",
     "width": 768,
     "height": 1152,
-    "description": "Holy Shield\nTALENT\nLEVEL 3\npaladin · general\nAfter rerolls: Spot 1 (green dice · 7+) → Recover 1 health; +1 attrition\n0 energy · Free on level up",
-    "fingerprint": "d129c6e464d51bd198b6196de73163cad0d67ee508850a56c7ae1cb15cdef8b2"
+    "description": "Holy Shield\nTALENT\nLEVEL 2\npaladin · general\nAfter rerolls: Spot 1 (green dice · 7+) → Recover 1 health; +1 attrition\n0 energy · Free on level up",
+    "fingerprint": "2898eb5fd78b916fb628074ece7fdb8b2c83e3be4da574d045e95b937de82013"
   },
   "paladin-improved-righteousness": {
     "src": "/assets/card-faces/v9/paladin-improved-righteousness.webp",
@@ -1550,8 +1550,8 @@
     "src": "/assets/card-faces/v9/paladin-mace-specialization.webp",
     "width": 768,
     "height": 1152,
-    "description": "Mace Specialization\nTALENT\nLEVEL 2\npaladin · general\nPreparation · passive: If equipped: Mace: +1 red dice · +1 Reroll\n0 energy · Free on level up",
-    "fingerprint": "bce27813f8992c10f22db94ccb4c7c10e388b48a2504673df42896027f2352c3"
+    "description": "Mace Specialization\nTALENT\nLEVEL 3\npaladin · general\nPreparation · passive: If equipped: Mace: +1 red dice · +1 Reroll\n0 energy · Free on level up",
+    "fingerprint": "b2dada8e9262ea997407006ff7c96b5b429c67dcf6f00da93dc2b931d279a4d4"
   },
   "paladin-holy-shock": {
     "src": "/assets/card-faces/v9/paladin-holy-shock.webp",
@@ -1837,8 +1837,8 @@
     "src": "/assets/card-faces/v9/shaman-elemental-fury.webp",
     "width": 768,
     "height": 1152,
-    "description": "Elemental Fury\nTALENT\nLEVEL 5\nshaman · general\nHits · choose one strength: Choose X from 1–10. Spot 2×X (any color dice · 8) → +X ranged hits\n0 energy · Free on level up",
-    "fingerprint": "06c9206bb094eac911a1694764a4fc982ff0f8437544eb69f5d35a4539b5f6b5"
+    "description": "Elemental Fury\nTALENT\nLEVEL 4\nshaman · general\nHits · choose one strength: Choose X from 1–10. Spot 2×X (any color dice · 8) → +X ranged hits\n0 energy · Free on level up",
+    "fingerprint": "cc73408d389d0d8d55a0c7da09e7e87d0c8d0a59b7cbecd53ac402d3a3468fff"
   },
   "shaman-parry": {
     "src": "/assets/card-faces/v9/shaman-parry.webp",
@@ -1865,8 +1865,8 @@
     "src": "/assets/card-faces/v9/shaman-improved-windfury.webp",
     "width": 768,
     "height": 1152,
-    "description": "Improved Windfury\nTALENT\nLEVEL 4\nshaman · general\nWindfury Weapon can Spot dice showing 8 in any color; add one die in your chosen color for each.\n0 energy · Free on level up",
-    "fingerprint": "a2136acf79d0390955bfbc4b99ef738b9febfa11bfec48ddba8e9bd950baa1c8"
+    "description": "Improved Windfury\nTALENT\nLEVEL 5\nshaman · general\nWindfury Weapon can Spot dice showing 8 in any color; add one die in your chosen color for each.\n0 energy · Free on level up",
+    "fingerprint": "834a40a5b14652c33faddf4fc951b2a8a86b7bcec6231c60e42bde01955a16de"
   },
   "shaman-elemental-mastery": {
     "src": "/assets/card-faces/v9/shaman-elemental-mastery.webp",

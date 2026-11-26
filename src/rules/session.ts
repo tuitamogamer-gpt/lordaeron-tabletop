@@ -12,7 +12,12 @@ export function contentHash(p:ContentPack){let hash=2166136261;for(const c of JS
  * and are replayed on the map they were played on (ContentPack.earlierMaps), so they stay loadable: nothing else in the pack changed.
  */
 const BEFORE_MAP_CORRECTION='c3affbac';
-function compatibleHash(p:ContentPack,saved:string,rules:number){return saved===contentHash(p)||saved===BEFORE_MAP_CORRECTION&&!!p.earlierMaps?.some(m=>rules<m.before);}
+/**
+ * The pack before twenty talent levels were corrected (26. 11. 2026) had this fingerprint. Its campaigns began under rules revision
+ * 5 or earlier; the choices they hold are replayed by the levels of their day (ContentPack.earlierLevels), so they stay loadable.
+ */
+const BEFORE_TALENT_LEVELS='8f982b13';
+function compatibleHash(p:ContentPack,saved:string,rules:number){return saved===contentHash(p)||saved===BEFORE_MAP_CORRECTION&&!!p.earlierMaps?.some(m=>rules<m.before)||saved===BEFORE_TALENT_LEVELS&&!!p.earlierLevels?.some(m=>rules<m.before);}
 export const newSession=(p:ContentPack,setup:Setup):Session=>({format:'lordaeron-rules-session',version:2,pack:p.id,contentHash:contentHash(p),setup,commands:[]});
 export function importSession(p:ContentPack,text:string){
  assert(text.length<=MAX_SESSION_SIZE,"The game file is too large.");

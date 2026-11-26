@@ -104,6 +104,8 @@ export interface Overlord { id: string; name: string; region: string; stats: Rec
 export interface ContentPack {
  /** The map as it was before a rules revision corrected it. A campaign begun under an earlier revision is played on that map: see contentFor. */
  earlierMaps?: { before: number; regions: Region[] }[];
+ /** The level a card carried before a rules revision corrected it against the printed card. A campaign begun under an earlier revision replays the choices made under it: see formerLevel. */
+ earlierLevels?: { before: number; levels: Record<string, number> }[];
  id: string; name: string; officialComplete: boolean; regions: Region[]; characters: Character[]; cards: Card[]; creatures: Creature[]; quests: Quest[]; events: EventCard[]; overlords: Overlord[]; xp: number[]; track: Record<number, 'event' | ItemDeck>; }
 export interface Equipped { card?: string; addons: string[]; }
 export interface Hero { id: string; location: string; health: number; energy: number; gold: number; level: number; xp: number; actions: number; curse: number; stun: number; learned: string[]; talents: string[]; bag: string[]; slots: Equipped[]; pets: Record<string, number>; auctionItems: string[]; talentChoices: number[]; }
@@ -127,6 +129,9 @@ export interface Log { id: number; turn: number; text: string; }
  * Revision 4 also plays on the map corrected against the printed board (six connections; docs/MAP-AUDIT-2026-11-12.md).
  * Revision 5 (20. 11. 2026) shuffles the Event discard pile into a new deck when the deck runs out (rules/events.ts > reshuffleEvents):
  * before it a long campaign simply had no more Events.
+ * Revision 6 (26. 11. 2026) corrects the level of twenty talents against the printed cards (docs/TALENT-LEVELS-2026-11-26.md): a
+ * Paladin of level 2 could take Mace Specialization, a talent of level 3. A campaign begun earlier is offered talents by the
+ * corrected levels from now on, and the choices it already holds are replayed as they were made.
  */
 export interface Variants { deadlyPvp?: boolean; overlordOnly?: boolean; rules?: number; }
 export interface State { variants?: Variants; lap?: number; factions?:Record<string,Faction>; world?:WorldEvent[];eventFlow?:EventFlow;lastAction?:string;lastActions?:string[];travelPowers?:string[];nefarianFinal?:Faction[];kazzak?:KazzakToken[]; pendingPortal?: string; energySpent?: string[]; travels?: Record<string,number>; turnStarted?: number; version: 2; pack: string; revision: number; rng: number; phase: 'actions' | 'management' | 'combat' | 'reward' | 'event' | 'final-management' | 'finished'; turn: number; faction: Faction; heroes: Hero[]; enemies: Enemy[]; quests: string[]; completed: string[]; questDecks: Record<Faction, Record<Tier, string[]>>; itemDecks: Record<ItemDeck, string[]>; merchant: string[]; eventDeck: string[]; /** Every Event card turned up so far, in order. From `eventRecycled` on they lie in the discard pile; the ones before went back into the deck. */ eventDiscard: string[]; /** How many entries of `eventDiscard` had been turned up when the discard pile was last shuffled into a new deck. */ eventRecycled?: number; /** How many times that has happened. */ eventShuffles?: number; eventSeen: string[]; wars: War[]; auction?: Auction; overlord: { id: string; region: string; attack: number; health: number; threat: number }; battle?: Battle; reward?: RewardState; tradeWindow: boolean; finalReady: string[]; managed: string[]; respawns: string[]; winner?: Faction | 'draw'; log: Log[]; }

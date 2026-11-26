@@ -1,4 +1,4 @@
-import { assert, capacity, card, character, faction, hero, note, other, random, region, shuffle, unique } from './common.js';
+import { assert, capacity, card, character, faction, hero, note, other, random, region, shuffle, unique, formerLevel } from './common.js';
 import { effects } from './effects.js';
 import { addWorld, drawEvents, endFactionTurn, removeWorld, startNefarian, teamLeader } from './events.js';
 import { receiveItem, rest } from './inventory.js';
@@ -53,8 +53,9 @@ export function eventChoice(p:ContentPack,s:State,id:string,c:EventChoiceArgs){
   case 'retrain':{
    if(c.mode==='gold'){h.gold+=h.level*2;break;}
    assert(c.mode==='talents'&&c.talents&&c.talents.length===h.talents.length&&unique(c.talents),"Choose replacement talents.");
-   const old=[...h.talents],limits=old.map(id=>card(p,id).level).sort(),next=c.talents.map(id=>card(p,id)).sort((a,b)=>a.level-b.level);
-   assert(next.every((v,i)=>v.kind==='talent'&&v.classId===character(p,h.id).classId&&v.level<=limits[i]),"The new talent must be the same level or lower.");
+   // By the printed levels; a swap made before a level was corrected (common.ts > formerLevel) is replayed by the levels of its day.
+   const old=[...h.talents],fits=(level:(id:string)=>number)=>{const limits=old.map(level).sort(),next=[...c.talents!].sort((a,b)=>level(a)-level(b));return next.every((id,i)=>card(p,id).kind==='talent'&&card(p,id).classId===character(p,h.id).classId&&level(id)<=limits[i]);};
+   assert(fits(id=>card(p,id).level)||fits(id=>formerLevel(p,s,id)??card(p,id).level),"The new talent must be the same level or lower.");
    h.talents=old.filter(id=>c.talents!.includes(id));const cap=capacity(p,h);h.health=Math.min(h.health,cap.health);h.energy=Math.min(h.energy,cap.energy);h.talents=[...c.talents];
    for(const id of h.talents.filter(id=>!old.includes(id)))for(const a of card(p,id).abilities.filter(a=>a.timing==='learn'))effects(p,s,h,id,a.effects,{});break;
   }

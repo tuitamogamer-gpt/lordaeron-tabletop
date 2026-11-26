@@ -227,7 +227,8 @@ async function playThrough(config: TableConfig, seats: [string[], string[]], mov
  // Both players hold the same campaign, command for command.
  const log = (v: Client) => v.got.filter(m => m.t === 'command').map(m => JSON.stringify(m));
  expect(log(guest)).toEqual(log(host)); expect(log(host)).toHaveLength(index);
- return { index, asked, refused, turn: s.turn };
+ // Faction turns played: after turn 30 the track begins another lap at 1 (the campaign goes on until the Overlord falls).
+ return { index, asked, refused, turn: ((s.lap ?? 1) - 1) * 30 + s.turn };
 }
 describe('a campaign through the server', () => {
  it('takes every command of two allied players and the bots they face', async () => {

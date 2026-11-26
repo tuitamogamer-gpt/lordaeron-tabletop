@@ -11227,7 +11227,7 @@
       }
     },
     "mage-ice-block": {
-      "fingerprint": "935cc30a45c67dc1b65c954147a41b2cbfb2cc472b059ba86e80561d1e1748ab",
+      "fingerprint": "d66a67ab9f95e0bb44f2c39f43103ce49ffcd40f67effa32d76bf38647d698e0",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "0e13973b903eae596d9a2b3ef567101aee0d844e454217593484895d57eacab5",
       "category": "ability",
@@ -11236,7 +11236,7 @@
         "category": "ability",
         "title": "Ice Block",
         "kind": "TALENT",
-        "rank": "LEVEL 3",
+        "rank": "LEVEL 2",
         "subtitle": "mage · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -11255,7 +11255,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 3",
+            "text": "TALENT · LEVEL 2",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -11551,7 +11551,7 @@
       }
     },
     "mage-arcane-meditation": {
-      "fingerprint": "61a703757f066e6da96c5347e65f611204b177ec3c52e0e4b8f251e8c51272ff",
+      "fingerprint": "785189700e63d63a1613cf760983c568808625df4b290d8e5079e82f6426bbc9",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "ce5041fd8d212785a621c7773d40c48b89544a11aca6b52ca7795388a531c299",
       "category": "ability",
@@ -11560,7 +11560,7 @@
         "category": "ability",
         "title": "Arcane Meditation",
         "kind": "TALENT",
-        "rank": "LEVEL 2",
+        "rank": "LEVEL 3",
         "subtitle": "mage · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -11579,7 +11579,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 2",
+            "text": "TALENT · LEVEL 3",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -12154,7 +12154,7 @@
       }
     },
     "mage-combustion": {
-      "fingerprint": "4255698e62407bd6998c8ca04f68eb9a2804977181de46e1292e306d9fd0860e",
+      "fingerprint": "9156151a34eaf2863ddaa4008e7cbf30df8b9aaebac9d428b64e6f3ccb901564",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "61677099b5a40cae20e0f51fc457a31f276990f716a6f9c522ce3ee4cd3dbb18",
       "category": "ability",
@@ -12163,7 +12163,7 @@
         "category": "ability",
         "title": "Combustion",
         "kind": "TALENT",
-        "rank": "LEVEL 4",
+        "rank": "LEVEL 5",
         "subtitle": "mage · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -12182,7 +12182,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 4",
+            "text": "TALENT · LEVEL 5",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -12359,7 +12359,7 @@
       }
     },
     "mage-incinerate": {
-      "fingerprint": "3ef19e6ee3777b836769390dbe7117ffcdf141f7ccdafc0fce1c2b0fb2bcf5e5",
+      "fingerprint": "6dbdb3e1531f3fd1e65b1dabc050540015ff59351dee8ca198e0863ef0f4fe21",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "65cda8bd9c53569d7e100066fb34bba0b8e73150e0e0dc6d17b3668cece23f5a",
       "category": "ability",
@@ -12368,7 +12368,7 @@
         "category": "ability",
         "title": "Incinerate",
         "kind": "TALENT",
-        "rank": "LEVEL 5",
+        "rank": "LEVEL 4",
         "subtitle": "mage · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -12395,7 +12395,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 5",
+            "text": "TALENT · LEVEL 4",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -16922,7 +16922,7 @@
       }
     },
     "rogue-improved-backstab": {
-      "fingerprint": "314298ca062a3f6fb486bfed1683a8ef3aa13255608be8b8e5037da859ce99ed",
+      "fingerprint": "a57b4d26c8f46e8dbf4c92eaafbe1dbc6436e46a444d60028f1b661177517f81",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "f138bca5426bbbbc5c37937339ed3e2ae3ba87cbb3a4e4a22e4118d7e23b1fc0",
       "category": "ability",
@@ -16931,7 +16931,7 @@
         "category": "ability",
         "title": "Improved Backstab",
         "kind": "TALENT",
-        "rank": "LEVEL 2",
+        "rank": "LEVEL 3",
         "subtitle": "rogue · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -16950,7 +16950,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 2",
+            "text": "TALENT · LEVEL 3",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -17116,7 +17116,7 @@
       }
     },
     "rogue-ruthlessness": {
-      "fingerprint": "ac8afee65ffefa5ce8deaf404dfb958405370e28787f39f6205a87bb8269027f",
+      "fingerprint": "c45796e4a2cfb9935083fad4c10fc9ce3989583602b6c81ffef362a5fa8f6d95",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "f61813957ce66be157031920b02819fff26ecfe71b3c03a377bc065bf25cfeaa",
       "category": "ability",
@@ -17125,7 +17125,7 @@
         "category": "ability",
         "title": "Ruthlessness",
         "kind": "TALENT",
-        "rank": "LEVEL 4",
+        "rank": "LEVEL 2",
         "subtitle": "rogue · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -17144,7 +17144,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 4",
+            "text": "TALENT · LEVEL 2",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -17213,7 +17213,7 @@
       }
     },
     "rogue-opportunity": {
-      "fingerprint": "5ea91e62540bfe0692939b93e2deba21ebac4a966ec69be01ea6d4d17ab1251a",
+      "fingerprint": "51a1898127e6c1f3d33fa6c7f264c5c7be4d0e1f9ca1d05d1c6b8800774ca070",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "ee886ea9ba4dbdc40c433011871a141d932aea65bb9d8390237e106fcc3691c8",
       "category": "ability",
@@ -17222,7 +17222,7 @@
         "category": "ability",
         "title": "Opportunity",
         "kind": "TALENT",
-        "rank": "LEVEL 3",
+        "rank": "LEVEL 2",
         "subtitle": "rogue · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -17241,7 +17241,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 3",
+            "text": "TALENT · LEVEL 2",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -17429,7 +17429,7 @@
       }
     },
     "rogue-improved-dual-wield": {
-      "fingerprint": "dc5cee25f9a2e81f4630ffcabf95ecb53202adedeeac7d61ab4b99b45dad09c9",
+      "fingerprint": "1de9808bd53a8ac8af72219d95c61af32c66a250664d13e59ff44e5f04451ce3",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "c7b1632eb53dedeeb959968f59f65b04bee40186c3aa18efab807bb515c35971",
       "category": "ability",
@@ -17438,7 +17438,7 @@
         "category": "ability",
         "title": "Improved Dual Wield",
         "kind": "TALENT",
-        "rank": "LEVEL 3",
+        "rank": "LEVEL 4",
         "subtitle": "rogue · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -17457,7 +17457,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 3",
+            "text": "TALENT · LEVEL 4",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -17526,7 +17526,7 @@
       }
     },
     "rogue-relentless-strikes": {
-      "fingerprint": "dbf96968a3a1f1dcb5eea60ab3436451153509bb07ab09e710f1eab929f690be",
+      "fingerprint": "c0276a1196359644a5897352857ac28101d32e28e1c79fe8437ee91765eef994",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "6f7fbccf70e64aa7e76107bf0a5503da41e47b123d6a3676de8190ebb1d8537e",
       "category": "ability",
@@ -17535,7 +17535,7 @@
         "category": "ability",
         "title": "Relentless Strikes",
         "kind": "TALENT",
-        "rank": "LEVEL 2",
+        "rank": "LEVEL 3",
         "subtitle": "rogue · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -17554,7 +17554,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 2",
+            "text": "TALENT · LEVEL 3",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -17854,7 +17854,7 @@
       }
     },
     "rogue-preparation": {
-      "fingerprint": "9cc59f66cc2c13f0b729253eb300fc37c19529d89ae89a328b53d9f70026f9cf",
+      "fingerprint": "c1a7225951b3c96348926ce19cf43d4248893a7f77a906d8fd2fa29bade61f3c",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "8e7d897a70ba559122dcfff31283711ff03612be657fd0929e5edf8f58cbf5cf",
       "category": "ability",
@@ -17863,7 +17863,7 @@
         "category": "ability",
         "title": "Preparation",
         "kind": "TALENT",
-        "rank": "LEVEL 4",
+        "rank": "LEVEL 5",
         "subtitle": "rogue · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -17882,7 +17882,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 4",
+            "text": "TALENT · LEVEL 5",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -18037,7 +18037,7 @@
       }
     },
     "rogue-premeditation": {
-      "fingerprint": "71d11a239916c6373e7ab9a145d31f0d107d2db49797b759d5efa796bb904506",
+      "fingerprint": "ec763c3b1a1ddad935c1df1a9eec158f9ce01fe1ce3deff4643e0e1600b50668",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "8f63e4756bd773f063ede116384d02a46409cd3033fbd10d1a1c74a438a849b9",
       "category": "ability",
@@ -18046,7 +18046,7 @@
         "category": "ability",
         "title": "Premeditation",
         "kind": "TALENT",
-        "rank": "LEVEL 5",
+        "rank": "LEVEL 4",
         "subtitle": "rogue · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -18065,7 +18065,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 5",
+            "text": "TALENT · LEVEL 4",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -19207,7 +19207,7 @@
       }
     },
     "priest-improved-smite": {
-      "fingerprint": "323bbc95d55f772d123ef3420a19b933b7bebcb026c2058162a9ac2b669ac713",
+      "fingerprint": "380ea311cea71009dde6a689ac1d3dae0fc200a967bdff8c460d5b782e9ae8ed",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "8bc5b1acf1f33b0f109552282a6f4bcbcd241d5eef4b6d283c3bfc3f17697d27",
       "category": "ability",
@@ -19216,7 +19216,7 @@
         "category": "ability",
         "title": "Improved Smite",
         "kind": "TALENT",
-        "rank": "LEVEL 4",
+        "rank": "LEVEL 3",
         "subtitle": "priest · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -19235,7 +19235,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 4",
+            "text": "TALENT · LEVEL 3",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -19304,7 +19304,7 @@
       }
     },
     "priest-meditation": {
-      "fingerprint": "84b11fe3932ffaab70b289a82d2cac07b1b4b5e22f4a47aca2c058d89bae6d63",
+      "fingerprint": "70bde579b9da3d97e536dd0e7a9c20461652b5d7dd4e7de77f326be120cdbd60",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "9e8b9af8a00ea762904097415dd81ffbe25bcfd6acccafeacbeab96a262c7f22",
       "category": "ability",
@@ -19313,7 +19313,7 @@
         "category": "ability",
         "title": "Meditation",
         "kind": "TALENT",
-        "rank": "LEVEL 3",
+        "rank": "LEVEL 4",
         "subtitle": "priest · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -19332,7 +19332,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 3",
+            "text": "TALENT · LEVEL 4",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -20958,7 +20958,7 @@
       }
     },
     "warlock-fel-stamina": {
-      "fingerprint": "0c2cd8326cf8d4ce777a252bce5058b94eb58473e94a5defe666872ac571770b",
+      "fingerprint": "83fb9492154b10c738501f5f43f8b4a49587ecc066961e03a44822ccd9b89afc",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "5ecbcf9b691db4350a18e23666464f06b3446970caeab497d534c70a78f3de3b",
       "category": "ability",
@@ -20967,7 +20967,7 @@
         "category": "ability",
         "title": "Fel Stamina",
         "kind": "TALENT",
-        "rank": "LEVEL 3",
+        "rank": "LEVEL 2",
         "subtitle": "warlock · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -20986,7 +20986,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 3",
+            "text": "TALENT · LEVEL 2",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -21141,7 +21141,7 @@
       }
     },
     "warlock-conflagrate": {
-      "fingerprint": "b84dc2c385846d41ef89ac7a1c4061ff62bb780d00ce31446c36d921ef5e7941",
+      "fingerprint": "3a64020706df41067ae3d792b8412dd0d8f788d4aafef34c144207d59ef0d4e7",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "51bf2eb632f35b75a82c808763538fd4fbecc5a19304545683e5574d3a646ad3",
       "category": "ability",
@@ -21150,7 +21150,7 @@
         "category": "ability",
         "title": "Conflagrate",
         "kind": "TALENT",
-        "rank": "LEVEL 5",
+        "rank": "LEVEL 4",
         "subtitle": "warlock · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -21169,7 +21169,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 5",
+            "text": "TALENT · LEVEL 4",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -21421,7 +21421,7 @@
       }
     },
     "warlock-sacrifice": {
-      "fingerprint": "3af39e4e17d5396dbe6957b2d077a8b01805336fc2197d3e93fe06beebf5d75d",
+      "fingerprint": "58553507b8c7bcb40dede94f444a9e32ae04b1a80ed7c8f823ac850dc3b60f86",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "ea3458030a974171b7a0ea5787ac7f10218275bb5278b068b5b04fa785884634",
       "category": "ability",
@@ -21430,7 +21430,7 @@
         "category": "ability",
         "title": "Sacrifice",
         "kind": "TALENT",
-        "rank": "LEVEL 4",
+        "rank": "LEVEL 3",
         "subtitle": "warlock · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -21453,7 +21453,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 4",
+            "text": "TALENT · LEVEL 3",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -24015,7 +24015,7 @@
       }
     },
     "paladin-holy-shield": {
-      "fingerprint": "d129c6e464d51bd198b6196de73163cad0d67ee508850a56c7ae1cb15cdef8b2",
+      "fingerprint": "2898eb5fd78b916fb628074ece7fdb8b2c83e3be4da574d045e95b937de82013",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "590db98a9cacf6fb8ab8689a4c9107f73afad5034766c5bbd037f45cc8b216eb",
       "category": "ability",
@@ -24024,7 +24024,7 @@
         "category": "ability",
         "title": "Holy Shield",
         "kind": "TALENT",
-        "rank": "LEVEL 3",
+        "rank": "LEVEL 2",
         "subtitle": "paladin · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -24043,7 +24043,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 3",
+            "text": "TALENT · LEVEL 2",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -24500,7 +24500,7 @@
       }
     },
     "paladin-mace-specialization": {
-      "fingerprint": "bce27813f8992c10f22db94ccb4c7c10e388b48a2504673df42896027f2352c3",
+      "fingerprint": "b2dada8e9262ea997407006ff7c96b5b429c67dcf6f00da93dc2b931d279a4d4",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "876a56490dcb7d9b6f1989b1e15e97e25c369cb33b2c5d7d58761f579c9a1473",
       "category": "ability",
@@ -24509,7 +24509,7 @@
         "category": "ability",
         "title": "Mace Specialization",
         "kind": "TALENT",
-        "rank": "LEVEL 2",
+        "rank": "LEVEL 3",
         "subtitle": "paladin · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -24528,7 +24528,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 2",
+            "text": "TALENT · LEVEL 3",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -29056,7 +29056,7 @@
       }
     },
     "shaman-elemental-fury": {
-      "fingerprint": "06c9206bb094eac911a1694764a4fc982ff0f8437544eb69f5d35a4539b5f6b5",
+      "fingerprint": "cc73408d389d0d8d55a0c7da09e7e87d0c8d0a59b7cbecd53ac402d3a3468fff",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "d357bea921759acd5d5c09686246e68595ebd7fc685ab0bf59ca2f449024090c",
       "category": "ability",
@@ -29065,7 +29065,7 @@
         "category": "ability",
         "title": "Elemental Fury",
         "kind": "TALENT",
-        "rank": "LEVEL 5",
+        "rank": "LEVEL 4",
         "subtitle": "shaman · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -29084,7 +29084,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 5",
+            "text": "TALENT · LEVEL 4",
             "x": 384,
             "y": 51,
             "size": 25,
@@ -29444,7 +29444,7 @@
       }
     },
     "shaman-improved-windfury": {
-      "fingerprint": "a2136acf79d0390955bfbc4b99ef738b9febfa11bfec48ddba8e9bd950baa1c8",
+      "fingerprint": "834a40a5b14652c33faddf4fc951b2a8a86b7bcec6231c60e42bde01955a16de",
       "sourceFingerprint": "5323f01e4f0f19e548857ec9189bd41c7bf6611eb3f88d0106821e2d1b437485",
       "artFingerprint": "d1d1c64a0b81a55f379d4f9d191db6932dbca63f5a5afe27df01fc1f1f4f842e",
       "category": "ability",
@@ -29453,7 +29453,7 @@
         "category": "ability",
         "title": "Improved Windfury",
         "kind": "TALENT",
-        "rank": "LEVEL 4",
+        "rank": "LEVEL 5",
         "subtitle": "shaman · general",
         "footer": "0 energy · Free on level up",
         "sections": [
@@ -29472,7 +29472,7 @@
         "bodyBottom": 1054,
         "lines": [
           {
-            "text": "TALENT · LEVEL 4",
+            "text": "TALENT · LEVEL 5",
             "x": 384,
             "y": 51,
             "size": 25,

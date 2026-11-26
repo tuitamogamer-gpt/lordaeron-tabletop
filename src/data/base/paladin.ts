@@ -9,12 +9,12 @@ power(3,'Blessing of Protection','active',4,14,4,many('after-pool',7,n=>[change(
 power(4,'Blessing of Freedom','active',3,7,3,[],{...blessing,travelThroughBlue:true,leaveBlue:true});
 talent(5,'Improved Might',3,[],{cardRepeat:{card:'paladin-blessing-of-might',uses:2}});
 talent(6,'Improved Devotion',2,[ability('pool',[dice('green'),stat('reroll',1)],{automatic:true,condition:{kind:'equipped',cardId:'paladin-devotion-aura'}})]);
-talent(7,'Holy Shield',3,[ability('after-reroll',[spot({colors:['green'],min:7},1,resource('health',1),token('attrition'))])]);
+talent(7,'Holy Shield',2,[ability('after-reroll',[spot({colors:['green'],min:7},1,resource('health',1),token('attrition'))])]);
 talent(8,'Improved Righteousness',2,[],{description:"Judgement: Seal of Righteousness adds one more red die."});
 talent(9,'Vengeance',4,[ability('tokens',[spot({colors:['red'],values:[8]},1,token('damage',2))])]);
 talent(10,'Benediction',4,[],{equipFreeTraits:['Blessing','Seal','Aura']});
 talent(11,'Reckoning',3,[pool(stat('attrition',2))]);
-talent(12,'Mace Specialization',2,[ability('pool',[dice('red'),stat('reroll',1)],{automatic:true,condition:{kind:'trait',traits:['Mace']}})]);
+talent(12,'Mace Specialization',3,[ability('pool',[dice('red'),stat('reroll',1)],{automatic:true,condition:{kind:'trait',traits:['Mace']}})]);
 talent(13,'Holy Shock',5,[pool(dice('blue',2),stat('reroll',2))]);
 talent(14,'Conviction',5,eachSpot('after-reroll',{colors:['red'],values:[8]},n=>[stat('threat',-n)]));
 talent(15,'Blessing of Kings',5,[ability('learn',[resource('health',2,true),resource('energy',2,true)],{automatic:true})],{capacity:{health:2,energy:2}});
