@@ -90,7 +90,7 @@ curl -fsSL https://raw.githubusercontent.com/tuitamogamer-gpt/lordaeron-tabletop
 
 Tada Caddy ispred igre sam pribavlja i obnavlja certifikat (portovi 80 i 443). Bez `DOMAIN`, `PUBLIC_PORT=3005` bira drugi port.
 
-**Docker Manager u hPanelu** (bez SSH-a): VPS → Docker Manager → Compose → sadržaj `deploy/hostinger/docker-compose.yml`. Slika se gradi na VPS-u direktno iz javnog repozitorija (`GAME_REF` bira granu).
+**Docker Manager u hPanelu ili Hostinger API** (bez SSH-a): VPS → Docker Manager → Compose → sadržaj `deploy/hostinger/docker-compose.yml`. Gotova slika `node:24-bookworm` pri prvom pokretanju preuzme igru iz javnog repozitorija, izgradi je (nekoliko minuta) i pokrene; sobe i izgrađena igra ostaju u volumenu. Restart projekta ažurira igru na najnoviji commit grane `GAME_REF`. Prvi broj u `ports` je port na kojem igra izlazi (zadano 3005, jer 80/443 često drži drugi projekat). Izgradnja slike direktno iz repozitorija (`build:` s git adresom) pod Docker Managerom nije proradila: akcija prijavi uspjeh, a kontejner ne nastane.
 
 U hPanelu firewall mora propuštati izabrani port (80/443 ili `PUBLIC_PORT`).
 
