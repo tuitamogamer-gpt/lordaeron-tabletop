@@ -51,8 +51,11 @@ import { invitedPlayers, inviteKey, jointChallenges, type Challenge } from './ca
 import { useTooltips } from './campaign/tooltips';
 import { BOT_PATIENCE_MS, BOT_PAUSE_MS, botCombatDelay, botsDecide, loadAuto, playerClaims, playerDecides, playerToAct, saveAuto, turnKey, UNDO_GRACE_MS } from './campaign/bot-turns';
 import { BOTS_KEY as BOTS, loadBots, loadCampaign, PREVIOUS_SAVE_KEY, readSave, RECOVERY_SAVE_KEY, recoverySave, SAVE_KEY as SAVE } from './campaign/saves';
-const CampaignCombat=lazy(()=>import('./campaign/Combat'));
-const DesignGallery=lazy(()=>import('./campaign/DesignGallery'));
+// A part of the game that the server no longer has (the page is older than the last update) makes the page reload (main.tsx), and
+// its import then resolves to nothing: the table waits for the reload instead of failing with "reading 'default'".
+const part=<T,>(load:()=>Promise<T>)=>()=>load().then(found=>found??new Promise<T>(()=>{}));
+const CampaignCombat=lazy(part(()=>import('./campaign/Combat')));
+const DesignGallery=lazy(part(()=>import('./campaign/DesignGallery')));
 const LEGACY_SAVE='lordaeron-base-save-v6',AUTO_CONTINUE='lordaeron-base-auto-continue';
 function legacy(){try{return localStorage.getItem(LEGACY_SAVE)??localStorage.getItem('lordaeron-base-save-v4')??localStorage.getItem('lordaeron-base-save-v3');}catch{return null;}}
 function downloadSession(raw:string,name:string){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
@@ -87,6 +90,9 @@ export default function Campaign(){
  const controlled=game.state.heroes.filter(h=>room?mySeats.includes(h.id)&&!bots.includes(h.id):!bots.includes(h.id)).map(h=>h.id),controlledNow=useRef(controlled);controlledNow.current=controlled;
  const state=useMemo(()=>view(game.state,controlled),[game.state,bots,mySeats]),allLegal=useMemo(()=>legalActions(p,game.state),[game.state]);
  useTooltips();
+ // The combat window is a part of the game fetched on its own. It is fetched soon after the page opens, not when the first fight
+ // begins: a page that has it keeps it, whatever the server is updated to meanwhile.
+ useEffect(()=>{if(import.meta.env?.MODE==='test')return;const t=setTimeout(()=>{void import('./campaign/Combat').catch(()=>{});},2000);return()=>clearTimeout(t);},[]);
  // The table's pace: each thing that happens is shown by itself before the next (campaign/stage.ts). The bots and the dialogs wait for it.
  const[pace,setPace]=useState<Pace>(loadPace),[queue,setQueue]=useState<Beat[]>([]),staged=queue.length>0&&page==='board';
  useEffect(()=>{savePace(pace);if(pace==='off')setQueue([]);},[pace]);

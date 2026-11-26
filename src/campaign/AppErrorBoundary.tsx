@@ -19,6 +19,22 @@ export function reloadForUpdate(now = Date.now()) {
  return true;
 }
 
+/**
+ * Said over the table while the page reloads for an update. If the reload does not come (a browser inside another app may
+ * refuse it), the notice stays with a button, instead of a table that waits for a part of the game it can no longer fetch.
+ */
+export function announceUpdate() {
+ if (typeof document === 'undefined' || document.getElementById('game-updating')) return;
+ const note = document.createElement('div'), button = document.createElement('button');
+ note.id = 'game-updating'; note.setAttribute('role', 'status');
+ note.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;background:#0d110ff2;color:#e7c77f;font:18px/1.5 Georgia,serif;text-align:center';
+ note.textContent = 'The game was updated. Loading the new version…';
+ button.type = 'button'; button.textContent = 'Reload now';
+ button.style.cssText = 'padding:10px 18px;border:1px solid #e7c77f;border-radius:6px;background:#2c291f;color:#f2dcb2;font:600 14px Arial,sans-serif;cursor:pointer';
+ button.onclick = () => location.reload();
+ note.appendChild(button); document.body.appendChild(note);
+}
+
 function downloadAutosave() {
  let raw: string | null = null;
  try { raw = localStorage.getItem(SAVE_KEY); } catch { /* Storage is blocked; the button explains below. */ }

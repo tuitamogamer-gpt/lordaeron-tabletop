@@ -7,7 +7,7 @@ import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import App from './Campaign';
-import AppErrorBoundary, { reloadForUpdate } from './campaign/AppErrorBoundary';
+import AppErrorBoundary, { announceUpdate, reloadForUpdate } from './campaign/AppErrorBoundary';
 import './styles.css';
 import './campaign/styles.css';
 import './campaign/design-system.css';
@@ -63,5 +63,5 @@ import './campaign/party-switch.css';
 import './campaign/online.css';
 import './campaign/clean-layout.css';
 // After a deployment, an open tab can ask for code chunks the server no longer has; reload once and resume from the autosave.
-window.addEventListener('vite:preloadError',event=>{if(reloadForUpdate())event.preventDefault();});
+window.addEventListener('vite:preloadError',event=>{if(reloadForUpdate()){event.preventDefault();announceUpdate();}});
 createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>);

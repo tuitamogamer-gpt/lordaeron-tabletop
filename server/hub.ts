@@ -25,7 +25,7 @@ const tidy = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, 24) || 
 export class Hub {
  private live = new Map<string, Live>();
  private opening = new Map<string, Promise<Live | undefined>>();
- constructor(private store: RoomStore, private options: { maxRooms?: number; idleMs?: number; now?: () => number } = {}) {}
+ constructor(private store: RoomStore, private options: { maxRooms?: number; idleMs?: number; now?: () => number; /** The game this server serves, told to every page that connects. */ build?: () => string | undefined } = {}) {}
  private now() { return this.options.now?.() ?? Date.now(); }
  get rooms() { return this.live.size; }
 
@@ -63,7 +63,8 @@ export class Hub {
   peer.room = live.room.id; peer.member = member.id; live.peers.add(peer);
   // A player who comes back plays his own characters again.
   if (live.room.standins.includes(member.id)) { live.room.standins = live.room.standins.filter(id => id !== member.id); this.touch(live); }
-  peer.send({ t: 'welcome', me: member.id, ...(token ? { token } : {}), room: this.view(live) });
+  const build = this.options.build?.();
+  peer.send({ t: 'welcome', me: member.id, ...(token ? { token } : {}), room: this.view(live), ...(build ? { build } : {}) });
   if (live.room.started && live.room.setup) peer.send({ t: 'sync', setup: live.room.setup, commands: live.room.commands });
   if (live.proposal) peer.send({ t: 'proposal', proposal: live.proposal });
   if (live.plan?.heroes.length) peer.send({ t: 'plan', from: '', plan: live.plan });

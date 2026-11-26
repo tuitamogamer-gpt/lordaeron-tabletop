@@ -180,6 +180,14 @@ describe('online rooms', () => {
   expect(back.last('plan')!.plan).toMatchObject({ modes: { [horde[1]]: 'lead' }, tactics: {}, targets: {} });
   expect(back.last('plan')!.plan.heroes.sort()).toEqual([alliance[1], horde[1]].sort());
  });
+ it('tells every page that connects which build of the game it serves', async () => {
+  // A page opened before an update runs another build: told so, it reloads itself (multiplayer/useOnline.ts).
+  const hub = new Hub(new MemoryStore(), { build: () => 'index-AbC123.js' }), host = client(), guest = client();
+  await hub.receive(host, { t: 'create', name: 'Ana', config: coop });
+  expect(host.last('welcome')).toMatchObject({ build: 'index-AbC123.js' });
+  await hub.receive(guest, { t: 'join', room: host.last('welcome')!.room.id, name: 'Boris' });
+  expect(guest.last('welcome')).toMatchObject({ build: 'index-AbC123.js' });
+ });
  it('never sends a token or its hash to anyone but its owner', async () => {
   const { host, guest } = await table(coop, [[horde[0]], [horde[1]]]);
   const seen = JSON.stringify(guest.got);

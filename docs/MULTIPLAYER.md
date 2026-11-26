@@ -48,6 +48,17 @@ Svi igrači gledaju isti sto kao domaćin i mogu isto što i on (26. 11. 2026). 
 
 Razlike koje ostaju su po pravilima igre ili po ulozi: svako vidi svoje zapečaćene ponude na aukciji i ono što je njegova frakcija saznala o Kazzaku; vlastiti potez se ne najavljuje onome ko ga je povukao; tempo najava i zvuk svako bira za sebe; samo domaćin uređuje sobu (početak, uklanjanje iz lobija, „Let the AI play”).
 
+### Ažuriranje servera dok su stranice otvorene
+
+Svaka izgradnja igre daje dijelovima koda nova imena. Stranica otvorena prije ažuriranja traži stara, kojih na serveru više nema (prozor borbe se učitava naknadno), i igra po starim pravilima protiv novog servera. Gostu je to 26. 11. 2026. pokazalo „The table could not be drawn · Cannot read properties of undefined (reading 'default')”. Zato:
+
+- server pri spajanju kaže koju izgradnju servira (`welcome.build`, ime glavne skripte); stranica druge izgradnje se sama ponovo učita i vrati na svoje mjesto u sobi;
+- dok se ponovo učitava, preko stola stoji obavijest „The game was updated…” s dugmetom, a dio koji nedostaje više ne ruši sto;
+- prozor borbe se preuzima ubrzo nakon otvaranja stranice, ne tek pri prvoj borbi;
+- server se pri zaustavljanju gasi odmah (zatvara i veze koje preglednici drže otvorene), pa restart traje kraće.
+
+Restart projekta ipak prekida igru na dvadesetak sekundi: bolje ga je raditi kad niko ne igra.
+
 ### Šta ovo jeste, a šta nije
 
 Preglednik drži cijelo stanje u memoriji, kao i sačuvana igra. Interfejs prikazuje samo ono što igrač smije vidjeti, a server odbija svaki nelegalan ili tuđi potez, ali tehnički vješt igrač može iz memorije pročitati poredak špilova i buduća bacanja. Ovo je sto za ljude koji se međusobno pozivaju linkom, ne takmičarska platforma. Nema naloga, matchmakinga ni chata.

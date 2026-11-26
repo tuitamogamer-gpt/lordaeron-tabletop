@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Command, Setup } from '../rules/model';
+import { announceUpdate, reloadForUpdate } from '../campaign/AppErrorBoundary';
 import { ROOM_CODE, type Ask, type Proposal, type RoomView, type ServerMessage, type SharedPlan, type TableConfig } from './online';
 
 /** What the table (Campaign.tsx) does when the server speaks about the campaign itself. */
@@ -35,6 +36,8 @@ export async function multiplayerAvailable(): Promise<boolean> { try { const r =
 export const savedName = () => saved().name ?? '';
 export const savedToken = (room: string) => saved().rooms[room]?.token;
 
+/** The game this page runs: the name of its main script, as the server names the one it serves (server/main.ts > build). */
+const BUILD = import.meta.env?.PROD ? new URL(import.meta.url).pathname.split('/').pop() : undefined;
 export type OnlineStatus = 'idle' | 'connecting' | 'open' | 'reconnecting';
 export function useOnline(events: RefObject<OnlineEvents>) {
  const [status, setStatus] = useState<OnlineStatus>('idle'), [room, setRoom] = useState<RoomView>(), [me, setMe] = useState<string>(), [proposal, setProposal] = useState<Proposal>(), [error, setError] = useState('');
@@ -58,6 +61,9 @@ export function useOnline(events: RefObject<OnlineEvents>) {
      attempt.current = 0; entered.current = true; setStatus('open'); setMe(m.me); setRoom(m.room); setProposal(undefined); setError('');
      const token = m.token ?? (intent.current?.t === 'resume' ? intent.current.token : undefined), name = intent.current && 'name' in intent.current ? intent.current.name : undefined;
      if (token) { intent.current = { t: 'resume', room: m.room.id, token }; save(v => { v.current = m.room.id; v.rooms[m.room.id] = { token, at: Date.now() }; if (name) v.name = name; }); }
+     // The server was updated while this page was open: its code is of another build, with other rules perhaps and with parts
+     // the server no longer has. The page reloads once and comes back to the same seat; if that did not help, it says so.
+     if (m.build && BUILD && m.build !== BUILD) { if (reloadForUpdate()) announceUpdate(); else setError('The game was updated. Reload this page to continue with the new version.'); }
      return;
     }
     case 'room': setRoom(m.room); return;

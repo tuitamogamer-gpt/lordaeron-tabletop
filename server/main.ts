@@ -4,7 +4,7 @@
  *   PORT (8080) · HOST (0.0.0.0) · STATIC_DIR (./dist) · DATA_DIR (./.local-data) · TRUST_PROXY=1 behind a reverse proxy ·
  *   ALLOWED_ORIGINS, comma separated, for a game page served from another address than this server.
  */
-import { createReadStream } from 'node:fs';
+import { createReadStream, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -20,7 +20,11 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '
 export interface ServerOptions { staticDir?: string; store?: RoomStore; dataDir?: string; trustProxy?: boolean; allowedOrigins?: string[]; production?: boolean; }
 export function createGameServer(options: ServerOptions = {}) {
  const root = resolve(options.staticDir ?? 'dist'), production = options.production ?? process.env.NODE_ENV === 'production';
- const hub = new Hub(options.store ?? new FileStore(join(resolve(options.dataDir ?? '.local-data'), 'rooms')));
+ // Which game this server serves: the name of its main script, which changes with every build. A page that was opened before an
+ // update runs another one; told so when it connects, it reloads itself instead of playing old rules against a new server.
+ let served: string | undefined;
+ const build = () => { if (served === undefined) { try { served = /\/assets\/(index-[\w-]+\.js)/.exec(readFileSync(join(root, 'index.html'), 'utf8'))?.[1] ?? ''; } catch { served = ''; } } return served || undefined; };
+ const hub = new Hub(options.store ?? new FileStore(join(resolve(options.dataDir ?? '.local-data'), 'rooms')), { build });
  const address = (req: IncomingMessage) => (options.trustProxy && String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()) || req.socket.remoteAddress || 'unknown';
  const allowed = (req: IncomingMessage) => {
   const origin = req.headers.origin; if (!origin) return true;
@@ -62,7 +66,7 @@ export function createGameServer(options: ServerOptions = {}) {
  }
  const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  if (url.pathname === '/api/health') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ ok: true, multiplayer: true, rooms: hub.rooms })); return; }
+  if (url.pathname === '/api/health') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ ok: true, multiplayer: true, rooms: hub.rooms, build: build() })); return; }
   if (url.pathname.startsWith('/api/')) { res.writeHead(404, { 'Content-Type': 'application/json' }).end('{"error":"Not found"}'); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   file(req, res, url.pathname).catch(() => { if (!res.headersSent) res.writeHead(400); res.end(); });
@@ -98,7 +102,17 @@ export function createGameServer(options: ServerOptions = {}) {
  const beat = setInterval(() => { for (const ws of wss.clients) { if (alive.get(ws) === false) { ws.terminate(); continue; } alive.set(ws, false); ws.ping(); } }, 25_000);
  const saving = setInterval(() => { void hub.flush(); }, 2_000), sweeping = setInterval(() => { void hub.sweep(); }, 60_000);
  for (const timer of [beat, saving, sweeping]) timer.unref();
- const close = async () => { for (const timer of [beat, saving, sweeping]) clearInterval(timer); for (const ws of wss.clients) ws.close(1001); wss.close(); await hub.flush(); await new Promise<void>(done => server.close(() => done())); };
+ // Stopping: the rooms are written first. Then the listener closes, and connections that browsers keep open (a page loading its
+ // pictures, a socket that has not answered the close) are ended, so that the process stops at once instead of waiting for them.
+ const close = async () => {
+  for (const timer of [beat, saving, sweeping]) clearInterval(timer);
+  for (const ws of wss.clients) ws.close(1001);
+  await hub.flush();
+  const closed = new Promise<void>(done => server.close(() => done()));
+  for (const ws of wss.clients) ws.terminate();
+  wss.close(); server.closeAllConnections();
+  await closed;
+ };
  return { server, hub, close };
 }
 

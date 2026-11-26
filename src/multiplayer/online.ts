@@ -115,7 +115,8 @@ export const clientMessage = z.discriminatedUnion('t', [
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 export type ServerMessage =
- | { t: 'welcome'; me: string; token?: string; room: RoomView }
+ /** `build` names the game the server serves (its main script): a page running another one reloads itself. */
+ | { t: 'welcome'; me: string; token?: string; room: RoomView; build?: string }
  | { t: 'room'; room: RoomView }
  | { t: 'sync'; setup: Setup; commands: Command[] }
  | { t: 'command'; index: number; command: Command; note?: string }
