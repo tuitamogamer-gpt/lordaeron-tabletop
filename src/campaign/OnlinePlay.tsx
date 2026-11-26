@@ -2,7 +2,7 @@
  * Playing online: opening a table as its host, joining one from a link, the lobby where seats are taken, and the room's
  * panel during the game. The rules of a room are in multiplayer/online.ts; the server that keeps it is server/hub.ts.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../data/base';
 import { character, faction, listed } from '../rules/common';
 import type { Command, Faction } from '../rules/model';
@@ -85,10 +85,15 @@ export function JoinRoom({ net, code, onCancel }: { net: Online; code: string; o
 
 /** The room's link, with a button that copies it. */
 export function InviteLink({ room }: { room: string }) {
- const [copied, setCopied] = useState(false), link = inviteLink(room);
+ const [copied, setCopied] = useState(false), link = inviteLink(room), field = useRef<HTMLInputElement>(null);
  useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(false), 2500); return () => clearTimeout(t); }, [copied]);
- const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* the field is selectable: the link can be copied by hand */ } };
- return <div className="online-invite"><span><small>Invite link · room <b className="online-code">{room}</b></small><input readOnly aria-label="Invite link" value={link} onFocus={e => e.currentTarget.select()}/></span>
+ // The clipboard of a page served over plain HTTP is closed to scripts: there the link is selected in its field and copied as a
+ // keyboard copy would, and if that is refused too it stays selected for the player to copy.
+ const copy = async () => {
+  try { await navigator.clipboard.writeText(link); setCopied(true); return; } catch { /* try the field */ }
+  try { field.current?.focus(); field.current?.select(); if (document.execCommand('copy')) setCopied(true); } catch { /* the link is selected: it can be copied by hand */ }
+ };
+ return <div className="online-invite"><span><small>Invite link · room <b className="online-code">{room}</b></small><input ref={field} readOnly aria-label="Invite link" value={link} onFocus={e => e.currentTarget.select()}/></span>
   <button type="button" className="gold-button" onClick={() => { void copy(); }}><Icon name={copied ? 'check' : 'layers'} size={15}/>{copied ? 'Copied' : 'Copy link'}</button></div>;
 }
 
