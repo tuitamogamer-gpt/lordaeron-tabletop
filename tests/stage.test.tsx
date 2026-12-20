@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Campaign from '../src/Campaign';
 import { audio } from '../src/campaign/audio';
-import Stage, { holdOf, MIN_HOLD } from '../src/campaign/Stage';
+import Stage, { holdOf, MIN_HOLD } from '../src/campaign/CampaignStage';
 import { beats, loadPace, PACES, savePace, STAGED_VOICES, type Beat } from '../src/campaign/stage';
 import { STINGERS } from '../src/campaign/stingers';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';

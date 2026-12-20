@@ -30,7 +30,7 @@ import SaveManager from './campaign/SaveManager';
 import BuildStamp from './campaign/BuildStamp';
 import { audio, SoundControls, SoundToggle, useCombatAudio, useGameAudio } from './campaign/audio';
 import { warNews } from './campaign/war-news';
-import Stage from './campaign/Stage';
+import Stage from './campaign/CampaignStage';
 import { actionCue, beats, loadPace, paceFactor, PACES, savePace, setupBeats, thinking, type Beat, type Pace } from './campaign/stage';
 import { continueMs, diceSettleMs, readMs, WALK_STEP_MS } from './campaign/table-time';
 import PartyPlan from './campaign/PartyPlan';
