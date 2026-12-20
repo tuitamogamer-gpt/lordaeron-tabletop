@@ -129,6 +129,23 @@ describe('a faction of one’s own, through the wizard', () => {
   expect(container.querySelector('.setup-stage-heading p')!.textContent).toBe('Your first turn belongs to Horde. Review your table, then begin when you’re ready.');
  });
 
+ it('follows the actual hero and control mode when explaining who plays the opening turn', () => {
+  const { container } = render(<CampaignSetup onStart={() => {}} onCancel={() => {}}/>);
+  const opening = () => container.querySelector('.setup-stage-heading p')!.textContent;
+  next();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Your character' }), { target: { value: ALLIANCE[0] } });
+  next(); next();
+  expect(opening()).toContain('played by the AI');
+  fireEvent.click(step('Characters'));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Your character' }), { target: { value: HORDE[0] } });
+  next(); next();
+  expect(opening()).toContain('Your first turn belongs to Horde');
+  fireEvent.click(step('Table'));
+  choose(/^One faction/); side('Alliance'); choose(/^Every hero/);
+  next(); next(); next();
+  expect(opening()).toContain('Your first turn belongs to Horde');
+ });
+
  it('begins the campaign with the opposing faction for the AI, and the table open on the faction’s first hero', () => {
   const cases: [string, () => void, string, string[]][] = [
    ['the Horde', () => { choose(/^One faction/); }, HORDE[0], ALLIANCE],

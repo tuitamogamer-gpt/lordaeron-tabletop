@@ -3,6 +3,7 @@ import { WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { faction } from '../src/rules/common';
+import { beginBattle } from '../src/rules/combat';
 import { apply, createGame } from '../src/rules/game';
 import { legalActions } from '../src/rules/legal';
 import { decisionOwners } from '../src/multiplayer/ownership';
@@ -77,6 +78,21 @@ describe('online rooms', () => {
   const { hub, host } = await table(coop, [[horde[0]], [horde[1]]]);
   await hub.receive(host, { t: 'command', index: 0, command: { type: 'travel', hero: horde[0], path: ['nowhere'] } });
   expect(host.last('reject')?.stale).toBe(false); expect(host.last('command')).toBeUndefined();
+ });
+ it('lets only the escaped character close a solo fight ended by Ice Block', () => {
+  const state = createGame(p, { ...DEFAULT_SETUP, roster: four });
+  const mage = state.heroes.find(h => h.id === 'sofeea-icecall')!;
+  mage.level = 2; mage.talents = ['mage-ice-block'];
+  state.enemies = [{ id: 'enemy', creature: 'murloc', color: 'green', region: mage.location }];
+  beginBattle(state, 'pve', [mage.id], ['enemy'], 'horde', mage.location);
+  const rolled = apply(p, apply(p, state, { type: 'attacker', hero: mage.id }), { type: 'roll' });
+  const escape = legalActions(p, rolled).find(c => c.type === 'ability' && c.card === 'mage-ice-block')!;
+  const escaped = apply(p, rolled, escape);
+  expect(escaped.battle?.participants).toEqual([]);
+  const close = { type: 'closeBattle' } as const;
+  expect(legalActions(p, escaped)).toContainEqual(close);
+  expect(decisionOwners(p, escaped, close)).toEqual([mage.id]);
+  expect(apply(p, escaped, close).phase).toBe('actions');
  });
  it('takes the bots’ moves only from the driver', async () => {
   const { hub, host, guest, state } = await table(coop, [[horde[0]], [horde[1]]]);

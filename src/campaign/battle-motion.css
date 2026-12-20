@@ -1,0 +1,94 @@
+/* Each WebP contains full transparent frames rendered from a rigged 3D miniature. */
+.duel-stage {
+ position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;
+ background:#101b1d url('/assets/combat-motion/arena.webp') center bottom / cover;
+}
+.duel-stage .duel-sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom}
+.duel-floor{position:absolute;bottom:0;left:50%;translate:-50%;height:100%;aspect-ratio:7/3;max-width:100%}
+.duel-reverse{transform:scaleX(-1)}
+.duel-piece{position:absolute;height:100%;aspect-ratio:7/4;top:0;translate:-50%}
+.duel-piece::before{
+ content:'';position:absolute;bottom:4%;left:31%;width:38%;height:10%;
+ background:radial-gradient(ellipse closest-side,#000e,#0006 55%,transparent);
+}
+.duel-piece span{position:absolute;inset:0;background-repeat:no-repeat}
+.duel-attack{left:24%;z-index:1}
+.duel-guard{left:76%}
+.duel-attack span{background-image:url('/assets/combat-motion/knightSlash.webp');background-size:600% 600%}
+.duel-guard span{background-image:url('/assets/combat-motion/opponentGuard.webp');background-size:400% 300%}
+.duel-reverse .duel-attack span{background-image:url('/assets/combat-motion/opponentSlash.webp')}
+.duel-reverse .duel-guard span{background-image:url('/assets/combat-motion/knightGuard.webp')}
+.duel-stage:is([data-move=melee],[data-move=defend],[data-move=hurt])[data-beat=action] .duel-attack{animation:duel-advance var(--beat-time) ease-in both}
+.duel-stage:is([data-move=melee],[data-move=defend],[data-move=hurt])[data-beat=impact] .duel-attack{animation:duel-withdraw var(--beat-time) ease-out both}
+@keyframes duel-advance {from{transform:translateX(0)}to{transform:translateX(18%)}}
+@keyframes duel-withdraw {0%,14%{transform:translateX(18%)}100%{transform:translateX(0)}}
+.duel-stage:is([data-move=melee],[data-move=ranged],[data-move=hurt])[data-beat=impact] .duel-guard{animation:duel-recoil var(--beat-time) both}
+@keyframes duel-recoil{0%,100%{transform:none}12%{transform:translateX(4%);filter:brightness(1.45)}}
+.duel-stage .duel-bolt {
+ position:absolute;top:47%;left:22%;width:19%;height:1%;border-radius:50%;
+ background:linear-gradient(to right,transparent,#c5f7ff 80%,white);
+ filter:drop-shadow(0 0 6px #34e3ff);animation:duel-shot var(--beat-time) ease-in both;
+}
+@keyframes duel-shot{0%,35%{transform:none;opacity:0}55%{opacity:1}100%{transform:translateX(180%)}}
+.duel-stage :is(.duel-contact,.duel-aura),.physical-d8 .d8-tumble.rolling::after{
+ background:url('/assets/combat-motion/impact.webp') left center/1200% 100% no-repeat;
+ position:absolute;pointer-events:none;translate:-50% -50%;mix-blend-mode:screen;
+ animation:impact-sheet var(--spark-time) steps(11,end) both,impact-fade var(--spark-time) ease-out both;
+}
+.duel-stage :is(.duel-contact,.duel-aura){
+ --spark-time:calc(var(--beat-time) * .75);z-index:2;top:32%;left:65%;height:44%;aspect-ratio:1;
+}
+.duel-reverse .duel-contact{top:36%;left:62%}
+.duel-stage[data-move=ranged] .duel-contact{top:47%;left:72%}
+.duel-stage .duel-aura{top:55%;left:24%;height:84%;filter:hue-rotate(98deg)}
+.duel-stage:is([data-move=defend],[data-move=ranged]) .duel-contact{filter:hue-rotate(164deg)}
+.duel-stage:is([data-move=power],[data-move=bank],[data-move=prepare]) .duel-aura{filter:none}
+.physical-d8 .d8-tumble.rolling::after{
+ content:'';left:0;top:calc(var(--d8-height) * .35);width:calc(var(--d8-height) * 2.3);
+ height:calc(var(--d8-height) * 1.05);--spark-time:calc(var(--d8-toss) * .48);
+ animation-delay:calc(var(--die-delay) + var(--d8-toss) * .49);
+}
+@keyframes impact-sheet{to{background-position:100% 50%}}
+@keyframes impact-fade{0%,100%{opacity:0}12%,50%{opacity:1}}
+
+/* Keep the current portraits, target tooltip and words visible around the miniature stage. */
+.campaign-app .combat-room .battle-scene.cinematic-scene{
+ display:grid;grid-template-columns:minmax(58px,1fr) minmax(120px,2fr) minmax(58px,1fr);
+ grid-template-rows:clamp(104px,14vh,148px) auto;gap:0;isolation:isolate;
+ min-height:0;padding:0;overflow:hidden;flex-shrink:0;
+}
+.cinematic-scene .duel-stage{position:relative;grid-row:1;grid-column:1/-1;align-self:stretch;min-width:0}
+@media(max-width:480px){
+ .cinematic-scene .duel-floor{height:clamp(65px,19vw,91px);bottom:8px}
+ .campaign-app .combat-room .cinematic-scene .battle-fighter>span{overflow-wrap:anywhere}
+}
+.cinematic-scene .duel-stage::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0c131ada,transparent 32% 68%,#0c131ad9)}
+.campaign-app .combat-room .cinematic-scene .battle-fighter{grid-row:1;justify-self:center;max-width:100%;padding:4px;text-shadow:0 1px 4px black}
+.cinematic-scene .battle-fighter.hero{grid-column:1}
+.cinematic-scene .battle-fighter.enemy{grid-column:3}
+.campaign-app .combat-room .cinematic-scene .battle-scene-center{
+ grid-row:2;grid-column:1/-1;align-self:stretch;padding:5px 12px 7px;
+ background:#0c161a;border-top:1px solid #bd955348;gap:0;
+}
+.campaign-app .combat-room .cinematic-scene .battle-scene-center>small{color:#cad1ce;font-size:11px}
+.campaign-app .combat-room .cinematic-scene :is(.battle-scene-caption,.battle-exchange,.battle-beats){display:none}
+.campaign-app .combat-room .cinematic-scene .battle-fighter .battle-portrait-ring>:is(.portrait,.boss-portrait,.creature-glyph){width:clamp(38px,5.5vh,58px);height:clamp(38px,5.5vh,58px)}
+.campaign-app .combat-room .cinematic-scene .battle-health{margin-bottom:10px}
+.campaign-app a.combat-practice-link{display:inline-flex;gap:8px;align-items:center;color:#ebcb8a;font:600 12px/1.4 var(--sans);text-underline-offset:4px}
+.campaign-app .dialog-content>a.combat-practice-link{padding:12px 0}
+.campaign-app .setup-footer>a.combat-practice-link{margin-right:0}
+@media(max-width:720px){
+ .campaign-app .setup-flow .setup-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+ .campaign-app .setup-flow .setup-footer>a{max-width:none;margin:0;text-align:center;justify-self:center;padding:5px 0}
+ .campaign-app .setup-flow .setup-footer button{width:100%;white-space:normal}
+ .campaign-app .combat-room .battle-scene.cinematic-scene{grid-template-rows:102px auto}
+}
+@media(max-height:740px) and (min-width:721px){
+ .campaign-app .combat-room .battle-scene.cinematic-scene{grid-template-rows:98px auto}
+ .campaign-app .combat-room .cinematic-scene .battle-scene-center{display:block;padding-block:4px}
+ .campaign-app .combat-room .cinematic-scene .battle-scene-center>strong{margin-right:10px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .duel-stage *,.physical-d8 .d8-tumble.rolling::after{animation:none!important}
+ .duel-sky,.duel-stage :is(.duel-contact,.duel-aura,.duel-bolt),.physical-d8 .d8-tumble.rolling::after{display:none}
+}

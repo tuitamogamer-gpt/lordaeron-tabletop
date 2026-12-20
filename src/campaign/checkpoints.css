@@ -1,0 +1,73 @@
+.campaign-checkpoints {
+ min-width: 0;
+ color: #d2d1bd;
+ background: #080d1260;
+ border: 1px solid #bca46b40;
+ border-radius: 7px;
+ padding: 0 12px;
+ font: 12px/1.5 var(--sans, Inter, sans-serif);
+}
+.campaign-checkpoints > summary {
+ padding: 12px 0;
+ cursor: pointer;
+ color: #ead09a;
+ font-weight: 600;
+}
+.campaign-checkpoints > summary span { float: right; color: #b6c1b5; font-weight: 400; }
+.campaign-checkpoints p { margin: 0 0 10px; line-height: 1.5; font-size: 12px; }
+.campaign-checkpoints [role="alert"] { color: #ffcb8b; }
+.campaign-checkpoints [role="status"] { color: #bddcbe; }
+.checkpoint-slot {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ gap: 8px;
+ border-top: 1px solid #bca46b33;
+ padding-block: 10px;
+}
+.checkpoint-label {
+ display: flex;
+ flex: 1 1 auto;
+ align-items: center;
+ min-width: 0;
+ overflow-wrap: anywhere;
+ gap: 10px;
+}
+.checkpoint-label > span {
+ flex: none;
+ text-align: center;
+ width: 26px;
+ line-height: 24px;
+ border: 1px solid #bca46b55;
+ border-radius: 50%;
+ color: #ead09a;
+}
+.checkpoint-label strong { color: #eee2c9; font-size: 13px; font-weight: 600; }
+.checkpoint-label small { display: block; color: #b6c1b5; font-size: 11px; }
+.checkpoint-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.campaign-checkpoints .checkpoint-buttons .quiet-button {
+ min-height: 36px;
+ flex: 1 1 auto;
+ padding: 7px 10px;
+ color: #e0dec9;
+}
+.campaign-checkpoints .checkpoint-buttons .checkpoint-remove { color: #f0b49f; }
+.checkpoint-editor { flex: 1 0 100%; min-width: 0; }
+.checkpoint-editor label { display: grid; gap: 5px; margin-bottom: 9px; }
+.checkpoint-editor input {
+ width: 100%;
+ min-width: 0;
+ font: inherit;
+ padding: 9px;
+ background: #101914;
+ color: #f5e9cb;
+ border: 1px solid #958664;
+ border-radius: 4px;
+}
+.campaign-checkpoints :focus-visible { outline: 2px solid #eac37b; outline-offset: 2px; }
+@media (max-width: 540px) {
+ .campaign-checkpoints .checkpoint-buttons { display: grid; flex: 1 0 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .campaign-checkpoints .checkpoint-buttons .quiet-button { min-height: 44px; padding: 6px 3px; }
+ .campaign-checkpoints .checkpoint-buttons .quiet-button:only-child { grid-column: 1 / -1; }
+ .checkpoint-editor input { font-size: 16px; }
+}

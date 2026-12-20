@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import Combat from '../src/campaign/Combat';
 import { thrownDice } from '../src/campaign/combat-flow';
+import { DICE_STAGGER_MS, DICE_TOSS_MS } from '../src/campaign/table-time';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { beginBattle, chooseAttacker } from '../src/rules/combat';
 import { hero } from '../src/rules/common';
@@ -96,6 +97,17 @@ describe('the dice on the table', () => {
  it('all turn on the roll of an attack', () => {
   render(<Combat {...room(fight(rows), { busy: true, thrown: [0, 1, 2, 3] })} />);
   expect(turning()).toEqual([true, true, true, true]);
+ });
+
+ it('uses the table pace and throw order for the motion and the contact shadows', () => {
+  const pace = .5;
+  const { container } = render(<Combat {...room(fight(rows), { busy: true, thrown: [2, 0] })} live={pace} />);
+  const duration = container.querySelector<HTMLElement>('.combat-workbench')!.style.getPropertyValue('--die-toss');
+  expect(duration).toBe(`${Math.round(DICE_TOSS_MS * pace)}ms`);
+  expect(container.querySelectorAll('.d8-contact')).toHaveLength(2);
+  const delay = (id: number) => container.querySelector<HTMLElement>(`[aria-description="Die #${id}"]`)!.style.getPropertyValue('--die-delay');
+  expect(delay(2)).toBe('0ms');
+  expect(delay(0)).toBe(`${DICE_STAGGER_MS * pace}ms`);
  });
 
  it('lie still once the throw has come to rest', () => {

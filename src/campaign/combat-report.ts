@@ -82,6 +82,7 @@ export function outcomeNext(p: ContentPack, view: GameView): string {
  if (!b || b.stage !== 'over') return '';
  if (b.winner === 'draw') return 'Neither side prevails. Finish combat to continue.';
  if (b.kind !== 'pve') return 'The battle is settled. Finish combat to continue.';
+ if (!b.participants.length) return 'The party escaped. Finish combat to return to the map.';
  if (b.winner !== b.first) return 'The party is defeated. Fallen characters return to a graveyard or their starting region.';
  return questWon(p, view) ? 'The battle is won. Finish combat to collect the quest reward.' : 'The battle is won. Finish combat to continue.';
 }

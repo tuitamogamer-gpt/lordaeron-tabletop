@@ -1,6 +1,10 @@
 import { faction } from '../rules/common.js';
-import type { Command, ContentPack, State } from '../rules/model.js';
+import type { Battle, Command, ContentPack, State } from '../rules/model.js';
 type DecisionState=Pick<State,'heroes'|'faction'|'phase'|'battle'|'reward'>&Partial<Pick<State,'eventFlow'>>;
+export function lastEscapedHero(battle: Pick<Battle,'report'>): string | undefined {
+ const prefix='escaped:';
+ for(let i=battle.report.length-1;i>=0;i--) if(battle.report[i].startsWith(prefix)) return battle.report[i].slice(prefix.length);
+}
 export function decisionOwners(p:ContentPack,s:DecisionState,c:Command):string[]{
  const team=(f=s.faction)=>s.heroes.filter(h=>faction(p,h.id)===f).map(h=>h.id);
  if(c.type==='attacker'){
@@ -28,6 +32,12 @@ export function decisionOwners(p:ContentPack,s:DecisionState,c:Command):string[]
  if(c.type==='quest')return s.reward?.replacementFaction?team(s.reward.replacementFaction):s.reward?.eligible??[];
  if(c.type==='skip-quest')return team(s.reward?.replacementFaction??s.reward?.faction??s.faction);
  if(['roll','reroll','penalty','monster','tokens'].includes(c.type)||(c.type==='advance'&&['after-pool','reroll','after-tokens'].includes(s.battle?.stage??'')))return s.battle?.active?[s.battle.active.heroId]:[];
+ // Ice Block removes the solo attacker from the fight. That seat still owns the final dismissal.
+ const battle=s.battle;
+ if(c.type==='closeBattle'&&battle?.stage==='over'&&!battle.participants.length){
+  const escaped=lastEscapedHero(battle);
+  return escaped&&s.heroes.some(h=>h.id===escaped)?[escaped]:[];
+ }
  if(c.type==='closeBattle'||c.type==='advance'){const alive=s.battle?.participants.filter(id=>!s.battle!.defeated.includes(id))??[];return alive.length?alive:s.battle?.participants??[];}
  if(c.type==='endManagement'&&s.phase==='final-management')return s.heroes.map(h=>h.id);
  return team();

@@ -31,22 +31,80 @@
 .physical-d8.hit .d8-result{color:var(--channel)}
 .physical-d8 .d8-result.d8-source{white-space:normal}
 
-/* A throw. The die is in the air, turning, for four fifths of the toss, then lies with its result and settles. Only a die that
-   was thrown has this: one that was not rolled again lies as it lay. The twelve frames of the turn are the second row of the
-   sheet; the steps below are those twelve. */
-.physical-d8 .d8-tumble.rolling{animation:d8-hop var(--die-toss,1050ms) cubic-bezier(.3,.55,.4,1) var(--die-delay) both}
-@keyframes d8-hop{0%{transform:translateY(-5px) scale(1.05)}45%{transform:translateY(-10px) scale(1.09)}80%{transform:translateY(0) scale(1)}90%{transform:translateY(-3px) scale(1.015)}100%{transform:none}}
-/* Dice thrown together do not turn together: each begins its turn at another step (--d8-phase), and every other one turns the
-   other way (--d8-way). */
-.physical-d8 .d8-air{background-position:0 100%;animation-name:d8-turn,d8-in-air;animation-duration:460ms,var(--die-toss,1050ms);animation-timing-function:steps(12,jump-none),linear;animation-iteration-count:infinite,1;animation-delay:calc(460ms*var(--d8-phase,0)),var(--die-delay);animation-direction:var(--d8-way,normal),normal;animation-fill-mode:none,both}
-@keyframes d8-turn{from{background-position-x:0%}to{background-position-x:100%}}
-@keyframes d8-in-air{0%,79.9%{opacity:1}80%,100%{opacity:0}}
-.physical-d8 .d8-tumble.rolling .d8-rest{animation:d8-landed var(--die-toss,1050ms) linear var(--die-delay) both}
-@keyframes d8-landed{0%,79.9%{opacity:0}80%,100%{opacity:1}}
+/* The shadow and body travel together across the felt. Only the body leaves it.
+   Keep the button, labels and selection targets still. The combat clock supplies
+   both the duration and each die's stagger, even at the faster table pace. */
+.physical-d8 .d8-body{position:absolute;inset:0;pointer-events:none}
+.physical-d8 .d8-tumble.rolling{
+ --d8-toss:var(--die-toss,1050ms);
+ --lift:calc(var(--d8-height) * var(--d8-rise) * -1);
+ --drift:calc(var(--d8-height) * var(--d8-drift));
+ animation-name:d8-travel;
+}
+.physical-d8 .rolling .d8-body{animation-name:d8-flight,d8-rock}
+.physical-d8 .rolling .d8-contact{
+ position:absolute;left:0;top:calc(var(--d8-height) * .38);translate:-50% -50%;
+ width:var(--d8-height);height:calc(var(--d8-height) * .32);
+ background:radial-gradient(ellipse closest-side,#000e,transparent);
+ pointer-events:none;animation-name:d8-contact;
+}
+.physical-d8 .rolling .d8-rest{animation-name:d8-landed}
+.physical-d8 .d8-tumble.rolling,
+.physical-d8 .rolling :is(.d8-contact,.d8-body,.d8-sprite){
+ animation-duration:var(--d8-toss);
+ animation-delay:var(--die-delay);
+ animation-timing-function:linear;
+ animation-fill-mode:both;
+}
+@keyframes d8-travel{
+ 0%,100%{transform:translateX(0)}
+ 50%{transform:translateX(var(--drift))}
+ 78%{transform:translateX(calc(var(--drift) * -.28))}
+ 92%{transform:translateX(calc(var(--drift) * .08))}
+}
+/* The two halves of a parabola. Rebounds take 56% and 28% as long as
+   the first flight, so their heights fall with the square of those times. */
+@keyframes d8-flight{
+ 0%,50%,78%{transform:none;animation-timing-function:cubic-bezier(.333,.667,.667,1)}
+ 25%{transform:translateY(var(--lift)) scale(1.08);animation-timing-function:cubic-bezier(.333,0,.667,.333)}
+ 64%{transform:translateY(calc(var(--lift) * .314)) scale(1.025);animation-timing-function:cubic-bezier(.333,0,.667,.333)}
+ 85%{transform:translateY(calc(var(--lift) * .078)) scale(1.006);animation-timing-function:cubic-bezier(.333,0,.667,.333)}
+ 92%,100%{transform:none}
+}
+@keyframes d8-rock{
+ 0%,100%{rotate:0deg}
+ 50%{rotate:var(--d8-tilt)}
+ 78%{rotate:calc(var(--d8-tilt) * -.45)}
+ 92%{rotate:calc(var(--d8-tilt) * .16)}
+ 97%{rotate:calc(var(--d8-tilt) * -.055)}
+}
+@keyframes d8-contact{
+ 0%,100%{opacity:0;transform:scale(.85)}
+ 25%{opacity:.25;transform:scale(1.28)}
+ 50%{opacity:1;transform:scale(.85)}
+ 64%{opacity:.45;transform:scale(1.1)}
+ 78%{opacity:.9;transform:scale(.85)}
+ 85%{opacity:.56;transform:scale(.98)}
+ 92%{opacity:.7;transform:scale(.85)}
+}
+/* Walk whole frames across the tiled spin row, losing angular speed at first
+   contact. On the short last bounce the result face is already upright. */
+.physical-d8 .rolling .d8-air{
+ --first-flight:calc(var(--d8-toss) * .5);
+ background-repeat:repeat-x;
+ animation:
+  d8-turn var(--first-flight) steps(var(--d8-turn-steps),end) var(--die-delay) both,
+  d8-rebound calc(var(--d8-toss) * .28) steps(var(--d8-rebound-steps),end) calc(var(--die-delay) + var(--first-flight)) forwards,
+  d8-in-air var(--d8-toss) linear var(--die-delay) both;
+}
+@keyframes d8-turn{from{background-position:var(--d8-launch-frame)}to{background-position:var(--d8-strike-frame)}}
+@keyframes d8-rebound{from{background-position:var(--d8-strike-frame)}to{background-position:var(--d8-final-frame)}}
+@keyframes d8-in-air{0%,77.99%{opacity:1}78%,100%{opacity:0}}
+@keyframes d8-landed{0%,77.99%{opacity:0}78%,100%{opacity:1}}
 /* The glow arrives with the result, when the die has come to rest. */
 .physical-d8.hit:has(.d8-tumble.rolling)::before{animation:d8-glow calc(var(--die-toss,1050ms) + 100ms) both;animation-delay:var(--die-delay)}
 @keyframes d8-glow{0%,85%{opacity:0}}
 @media(prefers-reduced-motion:reduce){
- .physical-d8 .d8-tumble.rolling,.physical-d8 .d8-tumble.rolling .d8-rest,.physical-d8 .d8-tumble.rolling~.d8-result,.physical-d8.hit:has(.d8-tumble.rolling)::before{animation:none}
- .physical-d8 .d8-air{display:none}
+ .physical-d8 .d8-tumble.rolling,.physical-d8 .rolling :is(.d8-contact,.d8-body,.d8-sprite),.physical-d8 .d8-tumble.rolling~.d8-result,.physical-d8.hit:has(.d8-tumble.rolling)::before{animation:none}
+ .physical-d8 .d8-air,.physical-d8 .d8-contact{display:none}
 }

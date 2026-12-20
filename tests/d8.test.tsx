@@ -70,9 +70,44 @@ describe('a die turns in the air only when it is thrown', () => {
  it('shows the turning frames over its result while it is thrown', () => {
   const { container } = render(<D8 die={die} animate />);
   expect(container.querySelector('.d8-tumble')!.className).toContain('rolling');
-  expect(container.querySelector('.d8-air')).toBeTruthy();
+  expect(container.querySelector('.d8-contact + .d8-body .d8-air')).toBeTruthy();
   // The result lies under them from the start: the stylesheet shows it when the die lands.
   expect(rest(container).getAttribute('data-face')).toBe('8');
+ });
+
+ it('steps through whole frames in either direction and loses spin on the first bounce', () => {
+  const { rerender } = render(<D8 die={die} />);
+  const style = screen.getByRole('button').style;
+  const column = (name: string) => parseFloat(style.getPropertyValue(name)) * (sheet.columns - 1) / 100;
+  const directions = new Set<number>(), heights = new Set<string>();
+  for (let id = 0; id < 8; id++) {
+   rerender(<D8 die={{ ...die, id }} index={id} />);
+   const start = column('--d8-launch-frame'), strike = column('--d8-strike-frame'), end = column('--d8-final-frame');
+   const turns = Number(style.getPropertyValue('--d8-turn-steps')), rebound = Number(style.getPropertyValue('--d8-rebound-steps'));
+   expect(start).toBeCloseTo(Math.round(start), 4);
+   expect(Number.isInteger(turns) && Number.isInteger(rebound)).toBe(true);
+   expect(Math.abs(strike - start)).toBeCloseTo(turns, 4);
+   expect(Math.abs(end - strike)).toBeCloseTo(rebound, 4);
+   expect((end - strike) * (strike - start)).toBeGreaterThan(0);
+   expect(turns / .50).toBeGreaterThan(rebound / .28);
+   directions.add(Math.sign(strike - start));
+   heights.add(style.getPropertyValue('--d8-rise'));
+  }
+  expect(directions.size).toBe(2);
+  expect(heights.size).toBeGreaterThan(1);
+ });
+
+ it('keeps the throw independent of the result and lands on the face supplied by the rules', () => {
+  const { container, rerender } = render(<D8 die={die} hit />);
+  const button = screen.getByRole('button'), flight = button.style.cssText;
+  for (let value = 1; value <= 8; value++) {
+   rerender(<D8 die={{ ...die, value }} hit={value >= 5} />);
+   expect(button.style.cssText).toBe(flight);
+   expect(rest(container).style.backgroundPosition).toBe(frameAt(value - 1, 0));
+  }
+  rerender(<D8 die={{ ...die, removed: true }} />);
+  expect(container.querySelector('.rolling,.d8-air,.d8-contact')).toBeNull();
+  expect(button.style.getPropertyValue('--d8-rise')).toBe('');
  });
 
  it('lies still when it is not in the throw', () => {

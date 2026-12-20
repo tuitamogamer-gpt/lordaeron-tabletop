@@ -187,6 +187,19 @@ describe('combat room controls and dice', () => {
   const after = apply(p, s, command);
   expect(after.heroes[0].slots[1].card).toBeUndefined();
  });
+ it('lets the last hero leave the combat window after a solo escape', () => {
+  const s = battle(), b = s.battle!;
+  b.report.push('escaped:' + b.participants[0]);
+  b.participants = [];
+  delete b.active;
+  b.stage = 'over';
+  b.winner = 'alliance';
+  const pr = props(s);
+  render(<Combat {...pr} />);
+  expect(within(screen.getByLabelText('Battle animation')).getByText(/The party escaped/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish combat & continue' }));
+  expect(pr.send).toHaveBeenCalledWith({ type: 'closeBattle' });
+ });
  it('shows each D8 as the picture of its result, with hit labels and removed dice', () => {
   const r = render(<Combat {...props(battle())} />);
   expect([...r.container.querySelectorAll('.d8-rest')].map(face => face.getAttribute('data-face'))).toEqual(['8', '2', '1']);

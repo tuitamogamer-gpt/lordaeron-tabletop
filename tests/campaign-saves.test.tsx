@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import Campaign from '../src/Campaign';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { MAX_SESSION_SIZE, newSession } from '../src/rules/session';
-import { BOTS_KEY, loadBots, PREVIOUS_SAVE_KEY, RECOVERY_SAVE_KEY, SAVE_KEY } from '../src/campaign/saves';
+import { BOTS_KEY, loadBots, PREVIOUS_BOTS_KEY, PREVIOUS_SAVE_KEY, RECOVERY_SAVE_KEY, SAVE_KEY } from '../src/campaign/saves';
 
 const saved = (seed = 2005) => JSON.stringify(newSession(p, { ...DEFAULT_SETUP, seed }));
 const settings = () => fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -31,6 +31,89 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('campaign save recovery', () => {
+ it('does not clobber another tab even if a storage event has not arrived', () => {
+  localStorage.setItem(SAVE_KEY, saved(71));
+  localStorage.setItem(BOTS_KEY, '[]');
+  render(<Campaign/>); settings();
+  localStorage.setItem(SAVE_KEY, saved(99));
+  localStorage.setItem(PREVIOUS_SAVE_KEY, saved(33));
+  const seats = JSON.stringify([DEFAULT_SETUP.roster[1]]);
+  localStorage.setItem(BOTS_KEY, seats);
+  fireEvent.click(screen.getAllByRole('checkbox').find(node => node.closest('.bot-seats'))!);
+  expect(screen.getByText('Autosave paused')).toBeTruthy();
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved(99));
+  expect(localStorage.getItem(PREVIOUS_SAVE_KEY)).toBe(saved(33));
+  expect(localStorage.getItem(BOTS_KEY)).toBe(seats);
+  fireEvent.click(screen.getByRole('button', {name:'Export game'}));
+  expect(JSON.parse((screen.getByRole('textbox', {name:'Game backup'}) as HTMLTextAreaElement).value).setup.seed).toBe(71);
+  fireEvent.click(screen.getByRole('button', {name:'Reopen browser save'}));
+  fireEvent.click(screen.getByRole('button', {name:'Discard changes and reopen'}));
+  expect(screen.getByText('LOCAL GAME')).toBeTruthy();
+  expect(localStorage.getItem(BOTS_KEY)).toBe(seats);
+  expect(localStorage.getItem(PREVIOUS_SAVE_KEY)).toBe(saved(33));
+  settings();
+  fireEvent.click(screen.getByRole('button', {name:'Export game'}));
+  expect(JSON.parse((screen.getByRole('textbox', {name:'Game backup'}) as HTMLTextAreaElement).value).setup.seed).toBe(99);
+ });
+
+ it('detects a seat change in another tab and leaves checkpoint storage independent', () => {
+  localStorage.setItem(SAVE_KEY, saved());
+  render(<Campaign/>);
+  act(() => { window.dispatchEvent(new StorageEvent('storage', {key:'other-key'})); });
+  expect(screen.getByText('LOCAL GAME')).toBeTruthy();
+  localStorage.setItem(BOTS_KEY, '[]');
+  act(() => { window.dispatchEvent(new StorageEvent('storage', {key:BOTS_KEY})); });
+  expect(screen.getByRole('button', {name:'SAVE PAUSED'})).toBeTruthy();
+  settings();
+  expect(screen.getByRole('button',{name:'Import game'}).hasAttribute('disabled')).toBe(true);
+  expect(localStorage.getItem(BOTS_KEY)).toBe('[]');
+ });
+
+ it('rolls back a failed autosave swap including the previous AI assignments', () => {
+  localStorage.setItem(SAVE_KEY, saved(10));
+  localStorage.setItem(BOTS_KEY, '[]');
+  localStorage.setItem(PREVIOUS_SAVE_KEY, saved(20));
+  const previousSeats = JSON.stringify([DEFAULT_SETUP.roster[1]]);
+  localStorage.setItem(PREVIOUS_BOTS_KEY, previousSeats);
+  render(<Campaign/>); settings();
+  const put = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+   if (key === SAVE_KEY) throw new DOMException('Storage full','QuotaExceededError');
+   put.call(this,key,value);
+  });
+  fireEvent.click(screen.getByRole('button',{name:'Restore previous campaign'}));
+  expect(screen.getByText('SAVE UNAVAILABLE')).toBeTruthy();
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved(10));
+  expect(localStorage.getItem(BOTS_KEY)).toBe('[]');
+  expect(localStorage.getItem(PREVIOUS_SAVE_KEY)).toBe(saved(20));
+  expect(localStorage.getItem(PREVIOUS_BOTS_KEY)).toBe(previousSeats);
+ });
+
+ it('loads a named checkpoint after import, keeping the replaced game and its seats recoverable', async () => {
+  const seats = JSON.stringify([DEFAULT_SETUP.roster[1]]);
+  localStorage.setItem(SAVE_KEY,saved(70));
+  localStorage.setItem(BOTS_KEY,seats);
+  const {container}=render(<Campaign/>); settings();
+  fireEvent.click(screen.getByText('Checkpoints'));
+  fireEvent.click(screen.getAllByRole('button',{name:'Save here'})[0]);
+  fireEvent.change(screen.getByLabelText('Checkpoint name'),{target:{value:'Before battle'}});
+  fireEvent.click(screen.getByRole('button',{name:'Save checkpoint'}));
+  await upload(container,saved(80)); settings();
+  fireEvent.click(screen.getByText('Checkpoints'));
+  expect(screen.getByText('Before battle')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Load'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm load'}));
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved(70));
+  expect(localStorage.getItem(BOTS_KEY)).toBe(seats);
+  expect(localStorage.getItem(PREVIOUS_SAVE_KEY)).toBe(saved(80));
+  expect(localStorage.getItem(PREVIOUS_BOTS_KEY)).toBe('[]');
+  settings();
+  fireEvent.click(screen.getByRole('button',{name:'Restore previous campaign'}));
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved(80));
+  expect(localStorage.getItem(BOTS_KEY)).toBe('[]');
+  expect(localStorage.getItem(PREVIOUS_BOTS_KEY)).toBe(seats);
+ });
+
  it('cannot start or export a placeholder game after dismissing setup', () => {
   render(<Campaign/>);
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));

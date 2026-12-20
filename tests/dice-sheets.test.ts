@@ -39,9 +39,18 @@ describe('the sheets of the rendered dice', () => {
  it('describes a sheet of two rows: eight results and the die before the roll, then the twelve steps of a turn', () => {
   expect(sheet).toMatchObject({ rows: 2, ready: 8, spin: 12 });
   expect(sheet.columns).toBeGreaterThanOrEqual(Math.max(sheet.ready + 1, sheet.spin));
-  // The stylesheet steps through the turn's frames: as many steps as the sheet has columns, so each step is one frame.
+  // The turn fills one row so that wrapping in either direction always shows a complete frame.
   expect(sheet.spin).toBe(sheet.columns);
-  expect(readFileSync('src/campaign/dice.css', 'utf8')).toContain(`steps(${sheet.spin},jump-none)`);
+  const css = readFileSync('src/campaign/dice.css', 'utf8').replace(/\s/g, '');
+  expect(css).toContain('background-repeat:repeat-x');
+  expect(css).toContain('steps(var(--d8-turn-steps),end)');
+  expect(css).toContain('steps(var(--d8-rebound-steps),end)');
+ });
+
+ it('shows the result immediately without a moving die or shadow under reduced motion', () => {
+  const reduced = readFileSync('src/campaign/dice.css', 'utf8').replace(/\s/g, '').split('@media(prefers-reduced-motion:reduce)')[1];
+  for (const part of ['d8-tumble', 'd8-body', 'd8-sprite']) expect(reduced).toMatch(new RegExp(`\\.${part}[^{}]*\\{animation:none`));
+  for (const part of ['d8-air', 'd8-contact']) expect(reduced).toMatch(new RegExp(`\\.${part}[^{}]*\\{display:none`));
  });
 
  it.each(COLOURS)('%s: every frame the game shows is there, and the die lies where the sheet says', async colour => {

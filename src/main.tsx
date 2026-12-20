@@ -61,7 +61,13 @@ import './campaign/design-polish.css';
 import './campaign/onboarding.css';
 import './campaign/party-switch.css';
 import './campaign/online.css';
+import './campaign/battle-motion.css';
 import './campaign/clean-layout.css';
+
+const practice = new URLSearchParams(window.location.search).get('preview') === 'combat';
+const BattlePreview = React.lazy(() => import('./campaign/BattlePreview'));
 // After a deployment, an open tab can ask for code chunks the server no longer has; reload once and resume from the autosave.
 window.addEventListener('vite:preloadError',event=>{if(reloadForUpdate()){event.preventDefault();announceUpdate();}});
-createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary>
+ {practice ? <React.Suspense fallback={<div role="status">Preparing combat…</div>}><BattlePreview /></React.Suspense> : <App />}
+</AppErrorBoundary></React.StrictMode>);

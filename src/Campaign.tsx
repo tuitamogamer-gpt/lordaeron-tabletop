@@ -50,7 +50,8 @@ import ChallengeInvite from './campaign/ChallengeInvite';
 import { invitedPlayers, inviteKey, jointChallenges, type Challenge } from './campaign/invitations';
 import { useTooltips } from './campaign/tooltips';
 import { BOT_PATIENCE_MS, BOT_PAUSE_MS, botCombatDelay, botsDecide, loadAuto, playerClaims, playerDecides, playerToAct, saveAuto, turnKey, UNDO_GRACE_MS } from './campaign/bot-turns';
-import { BOTS_KEY as BOTS, loadBots, loadCampaign, PREVIOUS_SAVE_KEY, readSave, RECOVERY_SAVE_KEY, recoverySave, SAVE_KEY as SAVE } from './campaign/saves';
+import { loadBots, loadCampaign, readFiles } from './campaign/saves';
+import { useAutosave } from './campaign/useAutosave';
 // A part of the game that the server no longer has (the page is older than the last update) makes the page reload (main.tsx), and
 // its import then resolves to nothing: the table waits for the reload instead of failing with "reading 'default'".
 const part=<T,>(load:()=>Promise<T>)=>()=>load().then(found=>found??new Promise<T>(()=>{}));
@@ -61,10 +62,10 @@ function legacy(){try{return localStorage.getItem(LEGACY_SAVE)??localStorage.get
 function downloadSession(raw:string,name:string){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
 type Panel=TablePanel|'new'|'settings'|null;
 export default function Campaign(){
- const[legacySave]=useState(legacy),[previousSave,setPreviousSave]=useState(()=>readSave(PREVIOUS_SAVE_KEY));
- const[game,setGame]=useState(loadCampaign),[page,setPage]=useState('board'),[panel,setPanel]=useState<Panel>(()=>game.needsSetup&&!invitedRoom()?'new':null),[heroId,setHeroId]=useState(DEFAULT_SETUP.roster[0]),[selected,setSelected]=useState('brill'),[toast,setToast]=useState(()=>{try{return legacySave&&!localStorage.getItem(SAVE)?"Equipment and combat rules have been updated. Your previous game is preserved; download a copy in Settings.":'';}catch{return '';}}),[detailCard,setDetailCard]=useState(p.cards[0].id);
- const[recoveredSave]=useState(()=>game.unreadableSave??recoverySave()),[saveUnavailable,setSaveUnavailable]=useState(!!game.storageUnavailable),[importBusy,setImportBusy]=useState(false);
- const[localBots,setBots]=useState<string[]>(()=>loadBots(game.session.setup.roster)),[autoChoice,setAuto]=useState(loadAuto),[difficulty,setDifficulty]=useState<Difficulty>('balanced'),[botReason,setBotReason]=useState('');
+ const[legacySave]=useState(legacy),[initialFiles]=useState(readFiles);
+ const[game,setGame]=useState(()=>loadCampaign(initialFiles)),[page,setPage]=useState('board'),[panel,setPanel]=useState<Panel>(()=>game.needsSetup&&!invitedRoom()?'new':null),[heroId,setHeroId]=useState(DEFAULT_SETUP.roster[0]),[selected,setSelected]=useState('brill'),[toast,setToast]=useState(()=>{try{return legacySave&&!initialFiles?.active?"Equipment and combat rules have been updated. Your previous game is preserved; download a copy in Settings.":'';}catch{return '';}}),[detailCard,setDetailCard]=useState(p.cards[0].id);
+ const[importBusy,setImportBusy]=useState(false);
+ const[localBots,setBots]=useState<string[]>(()=>loadBots(game.session.setup.roster,initialFiles?.bots??null)),[autoChoice,setAuto]=useState(loadAuto),[difficulty,setDifficulty]=useState<Difficulty>('balanced'),[botReason,setBotReason]=useState('');
  const[training,setTraining]=useState<string[]>([]),[exportJSON,setExportJSON]=useState(''),[codexHero,setCodexHero]=useState(DEFAULT_SETUP.roster[0]),[mapFocus,setMapFocus]=useState(false),[detailOpen,setDetailOpen]=useState(false),[summaryHidden,setSummaryHidden]=useState(false),[undoStack,setUndoStack]=useState<{game:ReturnType<typeof loadCampaign>;command:Command}[]>([]);
  const[combatOpen,setCombatOpen]=useState(false),[resolveChoice,setCombatResolve]=useState(true),[settledRoll,setSettledRoll]=useState(''),[throwInfo,setThrow]=useState<{at?:unknown;dice:number[];count:number}>({dice:[],count:0});
  const[autoContinue,setAutoContinue]=useState(()=>{try{return localStorage.getItem(AUTO_CONTINUE)!=='false';}catch{return true;}});
@@ -76,6 +77,14 @@ export default function Campaign(){
  // are played by one browser, the driver's (the host's while he is there), with everything the local game uses for them.
  const netEvents=useRef<OnlineEvents>({sync(){},command(){},reject(){},declined(){},ask(){},think(){},plan(){},lost(){}}),net=useOnline(netEvents);
  const[onlineGame,setOnlineGame]=useState(false),onlineNow=useRef(false),[playMode,setPlayMode]=useState<'local'|'online'>('local'),[joinCode,setJoinCode]=useState(invitedRoom),[lobbyHidden,setLobbyHidden]=useState(false);
+ const saves=useAutosave(initialFiles,game,localBots,onlineGame);
+ const saveUnavailable=saves.unavailable||saves.conflict;
+ useEffect(()=>{
+  if(saves.conflict&&!onlineGame){
+   importRequest.current++;setImportBusy(false);
+   setToast('Autosave paused. Another tab changed the saved game. Open Settings to review.');
+  }
+ },[saves.conflict,onlineGame]);
  const room=onlineGame?net.room:undefined,lobby=net.room&&!net.room.started?net.room:undefined,myName=(id?:string)=>net.room?.members.find(m=>m.id===id)?.name??'A player';
  const roomBots=useMemo(()=>room?.bots??[],[room?.bots.join()]),seatList=room?.members.find(m=>m.id===net.me)?.seats.join()??'',mySeats=useMemo(()=>seatList?seatList.split(','):[],[seatList]);
  const bots=room?roomBots:localBots,driving=!room||room.driver===net.me,drivingNow=useRef(driving);drivingNow.current=driving;
@@ -131,7 +140,7 @@ export default function Campaign(){
  const council=allies.length>0&&state.phase==='actions'&&councilFor===turnKey(state),setCouncil=(on:boolean)=>setCouncilFor(on?turnKey(state):'');
  // Online the table does not stop for one player's open window: the bots play on, and wait only for an answer that is owed.
  const browsing=!!panel||detailOpen||workspaceOpen||questOpen||mapFocus||page!=='board',entering=!onlineGame&&net.status!=='idle';
- const busyElsewhere=importBusy||!room&&browsing||!!invitation||council||!!proposal||entering,busy=useRef(busyElsewhere);busy.current=busyElsewhere;
+ const busyElsewhere=importBusy||!room&&(browsing||saves.conflict)||!!invitation||council||!!proposal||entering,busy=useRef(busyElsewhere);busy.current=busyElsewhere;
  const automationPaused=busyElsewhere||staged;
  // The bots play on their own (campaign/bot-turns.ts). In his own faction's turn the player's characters act first, unless he
  // lets his allies go ahead; and while a decision dialog is open for a choice of his own, the bots wait behind it.
@@ -154,16 +163,6 @@ export default function Campaign(){
  const tableMoves=(s:typeof game.state,legalNow:Command[])=>[...legalNow.filter(c=>botOwns(p,s,c,currentBots.current)),...jointChallenges(s,legalNow,currentBots.current,declined.current)];
  const afterHumanResponse=state.phase==='combat'?combatCandidates(p,state,allLegal,bots,{resolve:true,campaignAuto:auto,difficulty,humanResponsePassed:true}):[];
  const botResponsePending=!availableBotMoves.length&&afterHumanResponse.length>0;
- useEffect(()=>{
-  try{
-   // Preserve backups before replacing the autosave, including when storage is full.
-   if(recoveredSave)localStorage.setItem(RECOVERY_SAVE_KEY,recoveredSave);
-   if(previousSave)localStorage.setItem(PREVIOUS_SAVE_KEY,previousSave);
-   // An online table is kept by its server; the campaign saved on this device stays as it was.
-   if(game.needsSetup||onlineGame)return;
-   localStorage.setItem(SAVE,JSON.stringify(game.session));localStorage.setItem(BOTS,JSON.stringify(localBots));setSaveUnavailable(false);
-  }catch{setSaveUnavailable(true);}
- },[game,localBots,onlineGame,recoveredSave,previousSave]);
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(''),8000);return()=>clearTimeout(t);},[toast]);
  useEffect(()=>{const next=state.heroes.find(h=>faction(p,h.id)===state.faction&&controlled.includes(h.id))??state.heroes.find(h=>faction(p,h.id)===state.faction);if(next){setHeroId(next.id);setSelected(next.location);}},[state.faction]);
  useEffect(()=>{window.scrollTo(0,0);},[page]);
@@ -322,13 +321,24 @@ export default function Campaign(){
   setCombatOpen(next.state.phase==='combat');setSettledRoll('');setQuestSession(n=>n+1);setRevealSetup(false);setQuestOpen(false);setPanel(null);setPage('board');
  };
  const replaceCampaign=(next:ReturnType<typeof importSession>,human:string,nextBots:string[])=>{
-  if(!current.current.needsSetup)setPreviousSave(JSON.stringify(current.current.session));
+  saves.remember(current.current,localBots);
   setBots(nextBots);layOut(next,human);
  };
- // Entering and leaving an online table. The campaign saved on this device is not touched by either: it is read again on leaving.
+ // Keep even a local game that could not be written to disk. A server resync
+ // must never replace this reference with the online campaign.
+ const localTable=useRef<{game:ReturnType<typeof loadCampaign>;hero:string}|null>(null);
  const outOfStep=useRef(false);
- const enterOnline=(next:ReturnType<typeof importSession>)=>{onlineNow.current=true;outOfStep.current=false;inflight.current=undefined;declined.current.clear();planWire.current='';setOnlineGame(true);layOut(next,next.state.heroes[0].id);setJoinCode(undefined);};
- const leaveOnline=()=>{if(!onlineNow.current)return;onlineNow.current=false;inflight.current=undefined;setOnlineGame(false);const local=loadCampaign();layOut(local,local.state.heroes[0].id);setBots(loadBots(local.session.setup.roster));};
+ const enterOnline=(next:ReturnType<typeof importSession>)=>{
+  if(!onlineNow.current)localTable.current={game:current.current,hero:heroId};
+  onlineNow.current=true;outOfStep.current=false;inflight.current=undefined;declined.current.clear();planWire.current='';
+  importRequest.current++;setImportBusy(false);setOnlineGame(true);layOut(next,next.state.heroes[0].id);setJoinCode(undefined);
+ };
+ const leaveOnline=()=>{
+  if(!onlineNow.current||!localTable.current)return;
+  onlineNow.current=false;inflight.current=undefined;setOnlineGame(false);
+  const {game:local,hero}=localTable.current;localTable.current=null;
+  layOut(local,local.session.setup.roster.includes(hero)?hero:local.state.heroes[0].id);
+ };
  const leaveTable=()=>{net.leave();setPanel(null);setLobbyHidden(false);if(onlineNow.current)setToast('You left the online table. Your seat is kept: the room’s link brings you back to it.');};
  useEffect(()=>{if(onlineGame&&!net.room)leaveOnline();},[onlineGame,net.room]);
  useEffect(()=>{if(net.room){setPanel(v=>v==='new'?null:v);setJoinCode(undefined);setLobbyHidden(false);}},[net.room?.id]);
@@ -348,6 +358,29 @@ export default function Campaign(){
   // N: the next of the player's own characters of the faction on turn that still has an action (campaign/Tabletop.tsx > party-switch).
   if(e.key.toLowerCase()==='n'&&page==='board'&&state.phase==='actions'){const seats=state.heroes.filter(v=>faction(p,v.id)===state.faction&&controlled.includes(v.id)),at=seats.findIndex(v=>v.id===heroId),next=[...seats.slice(at+1),...seats.slice(0,Math.max(0,at))].find(v=>v.actions>0);if(seats.length>1&&next){e.preventDefault();chooseHero(next.id);}}
  };window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);});
+ const loadLocal=(next:ReturnType<typeof importSession>, seats:string[], source:string)=>{
+  if(onlineNow.current||saves.conflict)return;
+  const hero=next.state.heroes.find(h=>!seats.includes(h.id)&&faction(p,h.id)===next.state.faction)
+   ??next.state.heroes.find(h=>!seats.includes(h.id))??next.state.heroes[0];
+  importRequest.current++;setImportBusy(false);replaceCampaign(next,hero.id,seats);setToast(source);
+ };
+ const restorePrevious=()=>{
+  if(!saves.previous.session)return;
+  try{
+   const next=importSession(p,saves.previous.session);
+   const seats=loadBots(next.session.setup.roster,saves.previous.bots??'[]');
+   loadLocal(next,seats,'Previous campaign restored.');
+  }catch(e){setToast((e as Error).message);}
+ };
+ const reopenBrowserSave=()=>{
+  try{
+   const {latest,bots:raw}=saves.reopen(), seats=loadBots(latest.session.setup.roster,raw);
+   importRequest.current++;setImportBusy(false);setBots(seats);
+   layOut(latest,latest.session.setup.roster.find(id=>!seats.includes(id))??latest.state.heroes[0].id);
+   if(latest.needsSetup)setPanel('new');
+   setToast(latest.needsSetup?'There is no saved campaign in this browser.':'Browser save reopened.');
+  }catch(e){setToast((e as Error).message);}
+ };
  const exportSave=()=>{const raw=JSON.stringify(game.session,null,2);setExportJSON(raw);try{downloadSession(raw,`lordaeron-${game.state.turn}.json`);}catch{setPanel('settings');setToast('Copy the game backup below and save it as a JSON file.');}};
  const importFile=async(f?:File)=>{
   if(!f)return;const request=++importRequest.current,source=current.current;setImportBusy(true);
@@ -467,7 +500,7 @@ export default function Campaign(){
   lost(){inflight.current=undefined;outbox.current=[];},
  };
  return <div className={`campaign-app campaign-page-${page} ${page==='board'?'desktop-tabletop':''}`} style={live?{'--walk-step':`${Math.round(WALK_STEP_MS*tempo*.85)}ms`} as CSSProperties:undefined}>
- <header className="topbar"><button className="wordmark" onClick={()=>setPage('board')}><span className="brand-crest"><GameIcon name="melee" size={35}/></span><span><strong>WORLD <small>of</small> WARCRAFT</strong><em>THE BOARD GAME <i/> 2005 + FAQ</em></span></button><nav className="topnav" aria-label="Main navigation">{[['board',"Campaign"],['cards',"Card library"],['heroes',"Heroes"],['journal',"Chronicle"],['rules',"Rules"]].map(([id,label])=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>setPage(id)}>{label}</button>)}</nav><div className="header-right">{room?<button className={`session-badge online ${net.status==='reconnecting'?'save-unavailable':''}`} onClick={()=>open('settings')} title="Online table · players and invite link"><i/>{net.status==='reconnecting'?'RECONNECTING':`ONLINE · ${room.id}`}</button>:<button className={`session-badge ${saveUnavailable?'save-unavailable':''}`} onClick={()=>open('settings')} title={saveUnavailable?'Autosave is unavailable. Export your game before closing this tab.':'Local game · Manage saved games'}><i/>{saveUnavailable?'SAVE UNAVAILABLE':'LOCAL GAME'}</button>}<button className="icon-button" aria-label="New game" title="Set up a new campaign" onClick={()=>open('new')}><Icon name="plus"/></button><SoundToggle/><button className="icon-button" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></div></header>
+ <header className="topbar"><button className="wordmark" onClick={()=>setPage('board')}><span className="brand-crest"><GameIcon name="melee" size={35}/></span><span><strong>WORLD <small>of</small> WARCRAFT</strong><em>THE BOARD GAME <i/> 2005 + FAQ</em></span></button><nav className="topnav" aria-label="Main navigation">{[['board',"Campaign"],['cards',"Card library"],['heroes',"Heroes"],['journal',"Chronicle"],['rules',"Rules"]].map(([id,label])=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>setPage(id)}>{label}</button>)}</nav><div className="header-right">{room?<button className={`session-badge online ${net.status==='reconnecting'?'save-unavailable':''}`} onClick={()=>open('settings')} title="Online table · players and invite link"><i/>{net.status==='reconnecting'?'RECONNECTING':`ONLINE · ${room.id}`}</button>:<button className={`session-badge ${saveUnavailable?'save-unavailable':''}`} onClick={()=>open('settings')} title={saves.conflict?'Autosave paused. Review the other save in Settings.':saveUnavailable?'Autosave is unavailable. Export your game before closing this tab.':'Local game · Manage saved games'}><i/>{saves.conflict?'SAVE PAUSED':saveUnavailable?'SAVE UNAVAILABLE':'LOCAL GAME'}</button>}<button className="icon-button" aria-label="New game" title="Set up a new campaign" onClick={()=>open('new')}><Icon name="plus"/></button><SoundToggle/><button className="icon-button" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></div></header>
  <main className="campaign-main"><div className={`campaign-title ${game.needsSetup?'awaiting-setup':''}`}><div><div className="eyebrow"><span className="chapter-dot"/>LORDAERON <span className="slash">/</span> A WAR OF TWO FACTIONS</div><h1>Fate of the kingdom<span>{phaseLabel[state.phase]}</span></h1></div><div className="campaign-turn"><FactionCrest faction={state.faction}/><span className={state.faction}>{factionLabel(state.faction)}</span><b>{state.turn}<small> / 30{state.lap?` · lap ${state.lap}`:''}</small></b>{page==='board'&&undoStack.length>0&&<button className="quiet-button undo-button" title="Undo (Ctrl+Z) · only moves that rolled no dice and revealed no cards" onClick={undo}><Icon name="reset" size={15}/>Undo {undoName(undoStack.at(-1)!.command)}</button>}{page==='board'?<button className="quiet-button" disabled={!nextPhase} onClick={()=>nextPhase&&tableSend(nextPhase)}>{state.phase==='actions'?"Management":state.phase==='final-management'?"Final battle":"End turn"}<Icon name="arrow"/></button>:!game.needsSetup&&<button className="quiet-button" onClick={()=>setPage('board')}>Back to the table<Icon name="arrow"/></button>}</div></div>
  {page==='board'&&game.needsSetup&&<Welcome onSetup={()=>{setPlayMode('local');open('new');}} onOnline={()=>{setPlayMode('online');open('new');}} onRules={()=>setPage('rules')} onSaves={()=>open('settings')}/>}
  {page==='board'&&!game.needsSetup&&<Tabletop key={questSession} rival={rivals.length?listed(rivals):undefined} state={state} h={h} legal={legal} controlled={controlled} bots={bots} trade={desk} takeControl={room?undefined:id=>{setBots(previous=>previous.filter(bot=>bot!==id));chooseHero(id);}} auto={auto} holding={auto&&holding&&botReady} alliesFirst={goAhead} botReady={botReady} botReason={botReason} hint={hint} onHint={hintMoves.length?()=>{void askHint();}:undefined} onUseHint={useHint} onDismissHint={()=>{hintRequest.current++;setHint(undefined);}} selectHero={chooseHero} selected={selected} selectRegion={setSelected} inspect={inspect} open={open} send={tableSend} botStep={botStep} toggleBots={toggleBots} veiled={queue.slice(1).flatMap(beat=>beat.kind==='deploy'&&beat.quest?[beat.quest]:[])} arriving={queue[0]?.kind==='deploy'?queue[0].quest:undefined} focused={boardFocus} toggleFocus={toggleFocus} decision={onBoard} onDecide={send} notify={setToast} spotlight={staged&&queue[0].region?{region:queue[0].region,from:queue[0].from,path:queue[0].path}:council&&look?{region:look.region}:undefined} standing={standing} partyPlan={allies.length>0&&state.phase==='actions'?{words:planWords,open:()=>setCouncil(true)}:undefined} combatOpen={combatOpen} toggleCombat={()=>setCombatOpen(v=>!v)} onWorkspaceChange={setWorkspaceOpen} questActivity={<QuestActivity key={questSession} state={state} autoRevealSetup={revealSetup} announceOnly={auto||pace!=='off'} suspended={!!panel||detailOpen||workspaceOpen||decision||state.phase==='combat'} onOpenChange={visible=>{setQuestOpen(visible);if(visible)setRevealSetup(false);}} onLocate={region=>{setSelected(region);setMapFocus(true);}}/>}/>}
@@ -492,7 +525,15 @@ export default function Campaign(){
  {panel==='manage'&&<EquipmentEditor key={h.id} hero={h} busy={!can('manage')} send={closeAfter} pending={toEquip(game.state).filter(id=>id!==h.id)}/>}
  {panel==='trade'&&<TradeEditor key={h.id} hero={h} heroes={state.heroes} busy={!desk.open} send={closeAfter} bots={bots}/>}
  {panel==='challenge'&&<ChallengeDialog key={h.id} state={state} hero={h.id} legal={legal} bots={bots} send={closeAfter} assess={assessChallenge}/>}
- {panel==='settings'&&<div className="dialog-content">{room?<RoomPanel net={net} room={room} onLeave={leaveTable}/>:<SaveManager needsSetup={!!game.needsSetup} unavailable={saveUnavailable} importing={importBusy} previous={previousSave} recovered={recoveredSave} legacy={legacySave} exported={exportJSON} onExport={exportSave} onImport={()=>file.current?.click()} onDownload={(raw,name)=>{setExportJSON(raw);try{downloadSession(raw,name);}catch{setToast('Copy the game backup below and save it as a JSON file.');}}} onRestore={()=>{if(!previousSave)return;try{const next=importSession(p,previousSave),human=next.state.heroes.find(hero=>faction(p,hero.id)===next.state.faction)??next.state.heroes[0];importRequest.current++;setImportBusy(false);replaceCampaign(next,human.id,[]);setToast('Previous campaign restored. All characters are under your control; assign AI in Settings.');}catch(e){setToast((e as Error).message);}}}/>}<SoundControls/><label className="setting-row">Pace of the table<select aria-label="Pace of the table" value={pace} onChange={e=>setPace(e.target.value as Pace)}>{PACES.map(v=><option key={v.id} value={v.id}>{v.label} · {v.note}</option>)}</select></label>{!room&&<label className="setting-row">AI characters<select aria-label="AI characters" value={auto?'on':'off'} onChange={e=>playBots(e.target.value==='on',false)}><option value="on">Play on their own · your characters act first</option><option value="off">Wait for “Run AI”</option></select></label>}<label className="setting-row">Party plan<select aria-label="Party plan" value={partyPlan.ask?'ask':'keep'} onChange={e=>setPartyPlan(v=>({...v,ask:e.target.value==='ask'}))}><option value="ask">Ask before each of my turns</option><option value="keep">Keep the last plan · change it with “Party plan”</option></select></label><label className="setting-row">Bot play style<select value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty)}><option value="balanced">Balanced</option><option value="cautious">Cautious</option><option value="aggressive">Aggressive</option></select></label>{!room&&<div className="bot-seats">{state.heroes.map(hero=><label key={hero.id}><HeroPortrait id={hero.id} small/><span>{character(p,hero.id).name}</span><input type="checkbox" checked={bots.includes(hero.id)} onChange={e=>setBots(v=>e.target.checked?[...v,hero.id]:v.filter(id=>id!==hero.id))}/>AI</label>)}</div>}{!room&&<><button className="gold-button full-width" onClick={()=>{setPlayMode('local');open('new');}}>New campaign</button><button className="quiet-button full-width" onClick={()=>{setPlayMode('online');open('new');}}><Icon name="users" size={15}/>Play online with friends</button></>}<BuildStamp rules={game.needsSetup?undefined:state.variants?.rules??1}/></div>}
+ {panel==='settings'&&<div className="dialog-content">{room?<RoomPanel net={net} room={room} onLeave={leaveTable}/>:<SaveManager
+  current={game.needsSetup?null:{session:game.session,turn:game.state.turn,bots:localBots}}
+  conflict={saves.conflict} onReopen={reopenBrowserSave} unavailable={saves.unavailable} importing={importBusy}
+  previous={saves.previous.session} recovered={saves.recovered} legacy={legacySave} exported={exportJSON}
+  onExport={exportSave} onImport={()=>file.current?.click()} onRestore={restorePrevious}
+  onLoad={(next,seats)=>loadLocal(next,seats,'Checkpoint restored.')}
+  onDownload={(raw,name)=>{setExportJSON(raw);try{downloadSession(raw,name);}catch{setToast('Copy the game backup below and save it as a JSON file.');}}}/>}
+ <a className="combat-practice-link" target="_blank" rel="noopener" href="?preview=combat"><Icon name="swords" size={18} /> Combat practice · Try the dice and moves ↗</a>
+ <SoundControls/><label className="setting-row">Pace of the table<select aria-label="Pace of the table" value={pace} onChange={e=>setPace(e.target.value as Pace)}>{PACES.map(v=><option key={v.id} value={v.id}>{v.label} · {v.note}</option>)}</select></label>{!room&&<label className="setting-row">AI characters<select aria-label="AI characters" value={auto?'on':'off'} onChange={e=>playBots(e.target.value==='on',false)}><option value="on">Play on their own · your characters act first</option><option value="off">Wait for “Run AI”</option></select></label>}<label className="setting-row">Party plan<select aria-label="Party plan" value={partyPlan.ask?'ask':'keep'} onChange={e=>setPartyPlan(v=>({...v,ask:e.target.value==='ask'}))}><option value="ask">Ask before each of my turns</option><option value="keep">Keep the last plan · change it with “Party plan”</option></select></label><label className="setting-row">Bot play style<select value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty)}><option value="balanced">Balanced</option><option value="cautious">Cautious</option><option value="aggressive">Aggressive</option></select></label>{!room&&<div className="bot-seats">{state.heroes.map(hero=><label key={hero.id}><HeroPortrait id={hero.id} small/><span>{character(p,hero.id).name}</span><input type="checkbox" checked={bots.includes(hero.id)} onChange={e=>setBots(v=>e.target.checked?[...v,hero.id]:v.filter(id=>id!==hero.id))}/>AI</label>)}</div>}{!room&&<><button className="gold-button full-width" onClick={()=>{setPlayMode('local');open('new');}}>New campaign</button><button className="quiet-button full-width" onClick={()=>{setPlayMode('online');open('new');}}><Icon name="users" size={15}/>Play online with friends</button></>}<BuildStamp rules={game.needsSetup?undefined:state.variants?.rules??1}/></div>}
  {panel==='new'&&(room?<div className="dialog-content online-leave-first"><p>You are at an online table: {modeTitle(room.config)}, room {room.id}. Leave it to set up a campaign on this device. Your seat stays yours, and the room’s link brings you back to it.</p><div className="invite-actions"><button className="gold-button" onClick={leaveTable}>Leave the table</button><button className="quiet-button" onClick={()=>setPanel(null)}>Stay at the table</button></div></div>
  :<><div className="play-mode" role="radiogroup" aria-label="How to play">{([['local','Single player','This device · the AI plays the rest'],['online','Multiplayer','Online with friends · share a link']] as const).map(([id,label,note])=><button key={id} type="button" role="radio" aria-checked={playMode===id} className={playMode===id?'selected':''} onClick={()=>setPlayMode(id)}><Icon name={id==='local'?'shield':'users'} size={18}/><span><strong>{label}</strong><small>{note}</small></span></button>)}</div>
  {playMode==='online'?<OnlineSetup net={net} onJoinCode={code=>{if(savedToken(code))net.join(code,'');else{setPanel(null);setJoinCode(code);}}}/>:<>{game.unreadableSave&&<p className="setup-recovery-notice" role="alert">Your saved game could not be opened. Its original file is preserved. <button className="quiet-button" onClick={()=>open('settings')}>Open save recovery</button></p>}<CampaignSetup onStart={reset} onCancel={()=>setPanel(null)} existing={!game.needsSetup}/></>}</>)}

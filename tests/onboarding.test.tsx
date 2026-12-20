@@ -79,6 +79,34 @@ describe('the steps of the wizard', () => {
   for (const c of p.characters) expect(screen.getByRole('button', { name: new RegExp(`^${c.name}`) }).textContent).toContain(`${c.classId}${c.capacities[0].health} health${c.capacities[0].energy} energy`);
  });
 
+ it.each([4, 6])('explains a full %i-seat draft and names the hero blocking a shared class without a hover', count => {
+  render(<CampaignSetup onStart={() => {}} onCancel={() => {}}/>);
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${count} characters`) })); next();
+  const status = screen.getByRole('status');
+  expect(status.textContent).toContain('deselect one in the same faction');
+  for (const faction of ['Horde', 'Alliance']) {
+   expect(screen.getByRole('region', { name: faction + ' characters' }).getAttribute('aria-describedby')).toBe(status.id);
+  }
+  const horde = screen.getByRole('button', { name: /^Grumbaz Crowsblood/ });
+  const alliance = screen.getByRole('button', { name: /^Shailara Witherblade/ }) as HTMLButtonElement;
+  expect(alliance.disabled).toBe(true);
+  expect(alliance.textContent).toContain('Class held by Grumbaz');
+  // Opening a seat in that faction alone does not free a shared class.
+  fireEvent.click(screen.getByRole('button', { name: /^Brandon Lightstone/ }));
+  expect(status.textContent).toBe('Choose 1 more Alliance hero.');
+  expect(alliance.disabled).toBe(true);
+  fireEvent.click(horde);
+  expect(status.textContent).toBe('Choose 1 more Horde hero and 1 more Alliance hero.');
+  expect(alliance.disabled).toBe(false);
+  expect(alliance.textContent).not.toContain('Class held by');
+  fireEvent.click(alliance);
+  expect(horde.textContent).toContain('Class held by Shailara');
+  expect(status.textContent).toBe('Choose 1 more Horde hero.');
+  fireEvent.click(screen.getByRole('button', { name: /^Dongon Swiftblade/ }));
+  expect(status.textContent).toContain('deselect one in the same faction');
+  expect((screen.getByRole('button', { name: /^Continue/ }) as HTMLButtonElement).disabled).toBe(false);
+ });
+
  it('shows each Overlord’s three numbers for the table that was chosen, and the chosen one’s rule under his name', () => {
   render(<CampaignSetup onStart={() => {}} onCancel={() => {}}/>);
   fireEvent.click(screen.getByRole('button', { name: /^4 characters/ })); next(); next();

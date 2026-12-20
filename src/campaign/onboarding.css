@@ -137,9 +137,10 @@
 .draft-stat::before{content:'';width:13px;height:13px;background:center/contain no-repeat}
 .draft-stat.health::before{background-image:url('/assets/ui-icons/health.webp')}
 .draft-stat.energy::before{background-image:url('/assets/ui-icons/energy.webp')}
-.campaign-app .setup-flow .draft-factions button em{margin-top:3px;color:#e0a48f}
+.campaign-app .setup-flow .draft-factions button em{margin-top:3px;color:#ffc6ab}
 .campaign-app .setup-flow .draft-factions button>svg{position:absolute;top:-6px;right:-6px;width:19px;height:19px;margin:0;padding:3px;border-radius:50%;background:#f0cd82;color:#2a2112;box-shadow:0 2px 4px #000a}
-.campaign-app .setup-flow .draft-factions button:disabled{opacity:.5;filter:saturate(.55)}
+.campaign-app .setup-flow .draft-factions button:disabled{opacity:.78;filter:saturate(.55);border-style:dashed}
+.campaign-app .setup-flow .draft-factions button:disabled>.portrait{opacity:.62}
 /* The lists are as tall as their characters, and the choice of the player's own hero follows right under them. */
 .campaign-app .setup-flow .setup-stage-1 .draft-factions{flex:0 1 auto}
 /* The hero the player keeps for himself. */
@@ -245,7 +246,7 @@
  .campaign-app .setup-table-grid{grid-template-columns:1fr}
  .table-size-party{gap:9px}
  .table-size-party>span+span{padding-left:9px}
- .table-size-party img{width:30px;height:30px;margin-right:-8px}
+ .table-size-party img{width:clamp(20px,6.3vw,30px);height:auto;aspect-ratio:1;margin-right:-8px}
  .campaign-app .setup-flow .setup-ending{grid-template-columns:1fr}
  .campaign-app .setup-flow .draft-factions{grid-template-columns:1fr}
  .campaign-app .setup-flow .draft-factions>section>div{grid-template-columns:1fr}

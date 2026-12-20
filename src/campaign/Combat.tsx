@@ -89,13 +89,16 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const availableDiceKey = a?.dice.filter(d => !d.removed).map(d => d.id).join(',') ?? '';
  const selectedIds = selected.filter(id => a?.dice.some(d => d.id === id && !d.removed));
  useEffect(() => { setSelected([]); setOmit({ red: 0, blue: 0, green: 0 });setPoolOpen(false); }, [b?.stage, a?.heroId, b?.round]);
+ const showClash = !busy && !!presentation?.cue && !lightCue(presentation.cue);
  // A phone shows only part of the table above the docked sheet: bring the part this step is about into view.
  useEffect(() => {
   if (!b || typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width:800px)').matches) return;
-  const target = DICE_STEPS.includes(b.stage) ? tray.current : BOARD_STEPS.includes(b.stage) ? board.current : undefined;
-  if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  else arena.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
- }, [b?.stage, a?.heroId, b?.round, open, selected.length > 0]);
+  const target = showClash ? arena.current?.querySelector('.battle-scene')
+   : DICE_STEPS.includes(b.stage) ? tray.current : BOARD_STEPS.includes(b.stage) ? board.current : undefined;
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+  if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest', behavior });
+  else arena.current?.scrollTo?.({ top: 0, behavior });
+ }, [b?.stage, a?.heroId, b?.round, open, selected.length > 0, showClash]);
  useEffect(() => {
   const available = new Set(availableDiceKey ? availableDiceKey.split(',').map(Number) : []);
   setSelected(ids => ids.every(id => available.has(id)) ? ids : ids.filter(id => available.has(id)));
@@ -201,7 +204,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
     <header className="combat-encounter"><EnemyInfo state={state}>{boss || event?.boss ? <BossPortrait id={b.boss!} /> : creature ? <CreatureGlyph type={creature.rule} name={creature.name} /> : <Icon name="swords" size={38} />}<div><span className="sheet-eyebrow">{b.kind === 'pve' ? b.boss ? 'BOSS ENCOUNTER' : `${b.enemies.length} ENEMIES REMAIN` : 'FACTION BATTLE'}</span><h3>{title}</h3><p>{b.stage === 'over' ? b.winner === 'draw' ? 'The battle ends in a draw.' : `${factionLabel(b.winner ?? '')} wins the battle.` : 'Prepare your hand. Let the dice decide.'}</p></div></EnemyInfo>{b.kind === 'pve' && <dl><div><dt>ATTACK</dt><dd><AnimatedValue value={attack} /></dd></div><div><dt>HEALTH</dt><dd><AnimatedValue value={health} /></dd></div></dl>}</header>
     <ol className="combat-timeline" aria-label="Combat sequence">{combatSteps.map((label, i) => <li key={label} className={`${i === step ? 'current' : ''} ${i < step ? 'complete' : ''}`} aria-current={i === step ? 'step' : undefined}><span>{i < step ? <Icon name="check" size={13} /> : `0${i + 1}`}</span><b>{b.kind !== 'pve' && i === 2 ? 'Armor & ranged' : label}</b></li>)}</ol>
     <div className="combat-phase-note"><div key={`${b.round}:${b.stage}`} className="phase-copy"><span className="sheet-eyebrow">{b.stage === 'over' ? 'BATTLE COMPLETE' : actingBot ? 'BOT TURN' : 'CURRENT STEP'}</span><h4>{b.stage==='over'?(b.winner==='draw'?'Draw':b.kind==='pve'?(b.winner===b.first?'Victory':'Defeat'):`${factionLabel(b.winner??'')} victory`):busy?'Rolling':fallen.length?`${fallenNames.join(' and ')} ${fallen.length>1?'have':'has'} fallen`:b.stage==='after-reroll'&&(b.kind!=='pve'||!effect)?'After rerolls':phaseLabel[b.stage]}</h4><p>{phaseGuidance}</p></div><span className={`combat-live-status ${automationPending || locked ? 'running' : ''}`} role="status"><i />{stateText}</span></div>
-    <CombatScene state={state} busy={busy} presentation={presentation} />
+    <CombatScene state={state} busy={busy} presentation={presentation} live={live} />
     <section className="combat-dice-table" aria-label="Dice tray" aria-busy={locked} ref={tray}>
      <div className="combat-tray-heading"><span>{shown ? <><HeroPortrait id={shown.heroId} small /><strong>{character(p, shown.heroId).name.split(' ')[0]}</strong><small>{a ? bots.includes(a.heroId) ? 'BOT ROLL' : 'PLAYER ROLL' : 'LAST ROLL'}</small></> : <><Icon name="spark" /><strong>Ready for the next attacker</strong></>}</span><span className="combat-tray-meta">{threat !== undefined && <ThreatLevel value={threat} compact greenEightOnly={!!greenEightOnly} />}<em>{a&&pool&&b.stage==='pool'?`${pool.total} SELECTED · ${Object.values(pool.available).reduce((sum,n)=>sum+n,0)} AVAILABLE`:shown ? `${shown.dice.filter(d => !d.removed).length} D8 ${a ? 'IN PLAY' : 'ROLLED'}` : 'D8 DICE'}</em></span></div>
      {channels.map(channel => {

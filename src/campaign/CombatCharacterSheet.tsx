@@ -1,3 +1,4 @@
+import { lastEscapedHero } from '../multiplayer/ownership';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, ResourceBar } from '../components';
 import { BASE_PACK as p } from '../data/base';
@@ -31,10 +32,12 @@ const BRIEF = 3;
 export default function CombatCharacterSheet({ state, skills, dice, send, busy, bots, takeBack, children }: Props) {
  const b = state.battle!, activeId = b.active?.heroId;
  const heroIds = [...new Set([...b.participants, ...skills.map(command => command.hero)])];
- const preferredId = activeId && !bots.includes(activeId) ? activeId : skills[0]?.hero ?? activeId ?? heroIds.find(id => !bots.includes(id)) ?? heroIds[0];
+ const preferredId = activeId && !bots.includes(activeId) ? activeId : skills[0]?.hero ?? activeId ?? heroIds.find(id => !bots.includes(id)) ?? heroIds[0] ?? lastEscapedHero(b);
  const [viewedId, setViewedId] = useState<string>();
  useEffect(() => { setViewedId(undefined); }, [activeId]);
- const h = state.heroes.find(hero => hero.id === (viewedId && heroIds.includes(viewedId) ? viewedId : preferredId))!;
+ const [open, setOpen] = useState(false);
+ const h = state.heroes.find(hero => hero.id === (viewedId && heroIds.includes(viewedId) ? viewedId : preferredId));
+ if (!h) return <div className="combat-character-sheet">{children}</div>;
  const d = character(p, h.id), cap = capacity(p, h);
  const slots = heroSlots(p, h);
  const entries = slots.flatMap((slot, index) => {
@@ -60,7 +63,6 @@ export default function CombatCharacterSheet({ state, skills, dice, send, busy, 
  });
  const soon = b.stage === 'attacker' ? b.participants.filter(id => !bots.includes(id)).flatMap(id => (attackPreview(p, state, id)?.powers ?? []).map(cardId => `${card(p, cardId).name} once ${first(id)} attacks`)) : [];
  const note = energyNote(p, state, h.id, cap.energy), gained = healthNote(p, state, h.id, cap.health), many = heroIds.length > 1;
- const [open, setOpen] = useState(false);
  return <article className={`combat-character-sheet ${d.faction} ${open ? 'sheet-open' : ''}`} aria-label={`${d.name} character sheet`}>
   {/* A phone shows this one line and keeps the rest of the sheet folded until asked for. */}
   <button type="button" className="combat-sheet-summary" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the cards on ${first(h.id)}’s sheet`} onClick={() => setOpen(!open)}><HeroPortrait id={h.id} small /><strong>{first(h.id)}</strong><span><Icon name="heart" size={12} />{h.health}/{cap.health}</span><span><Icon name="bolt" size={12} />{h.energy}/{cap.energy}</span>{h.stun > 0 && <i>Stun {h.stun}</i>}{h.curse > 0 && <i>Curse {h.curse}</i>}<em>{open ? 'Hide sheet' : 'Sheet'}<Icon name={open ? 'x' : 'down'} size={12} /></em></button>

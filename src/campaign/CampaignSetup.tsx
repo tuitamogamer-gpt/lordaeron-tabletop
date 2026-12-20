@@ -77,18 +77,24 @@ export default function CampaignSetup({ onStart, onCancel, existing = false }: {
   setReviewTab(next);
   reviewButtons.current[next]?.focus({ preventScroll: true });
  };
- const titles = ['A campaign begins with a party.', 'Gather your characters.', 'One Overlord. Two rival factions.', 'Everything in its place.'];
- const introductions = [
-  'Choose your table size and who controls the heroes. Both factions begin with distinct classes.',
-  `Choose ${count / 2} per faction. A selected class is reserved for the whole game. Shaman belongs to Horde; Paladin belongs to Alliance.`,
-  `The first faction to defeat this Overlord wins${variants.overlordOnly ? '' : '; if he outlasts turn 30, the final battle decides'}. The ${count}-character profile is applied automatically.`,
-  `${control === 'faction' && side === 'alliance' ? 'The first turn belongs to Horde, played by the AI; yours follows' : 'Your first turn belongs to Horde'}. Review your table, then begin when you’re ready.`,
- ];
  const overlord = p.overlords.find(o => o.id === boss)!, you = humanId ? character(p, humanId) : undefined, of = (side: string) => roster.filter(id => character(p, id).faction === side);
  // Whose the characters are. With a whole faction the table opens on its first character; the AI plays the other faction.
  const other = side === 'horde' ? 'alliance' : 'horde', bots = control === 'hero';
  const owned = (c: Control) => c === 'all' ? roster : c === 'faction' ? of(side) : humanId ? [humanId] : [];
  const mine = owned(control), lead = control === 'faction' ? of(side)[0] ?? humanId : humanId, ai = roster.filter(id => !mine.includes(id));
+ const playerStarts = mine.some(id => character(p, id).faction === 'horde');
+ const titles = ['A campaign begins with a party.', 'Gather your characters.', 'One Overlord. Two rival factions.', 'Everything in its place.'];
+ const introductions = [
+  'Choose your table size and who controls the heroes. Both factions begin with distinct classes.',
+  `Choose ${count / 2} per faction. Each class can appear only once. Only the Horde has a Shaman and only the Alliance has a Paladin.`,
+  `The first faction to defeat this Overlord wins${variants.overlordOnly ? '' : '; if he outlasts turn 30, the final battle decides'}. The ${count}-character profile is applied automatically.`,
+  `${playerStarts ? 'Your first turn belongs to Horde' : 'The first turn belongs to Horde, played by the AI; yours follows'}. Review your table, then begin when you’re ready.`,
+ ];
+ const vacancies = SIDES.flatMap(faction => {
+  const open = count / 2 - of(faction).length;
+  return open > 0 ? [`${open} more ${factionLabel(faction)} ${open === 1 ? 'hero' : 'heroes'}`] : [];
+ });
+ const draftHint = vacancies.length ? `Choose ${vacancies.join(' and ')}.` : 'To swap a hero, deselect one in the same faction first.';
  const controlNote = control === 'hero' ? `You control one hero. AI plays your ${count / 2 - 1 === 1 ? 'companion' : `${count / 2 - 1} companions`} and the opposing faction.`
   : control === 'faction' ? `You control all ${count / 2} heroes of the ${factionLabel(side)}. AI plays the ${factionLabel(other)}.`
   : `You play all ${count} heroes of both factions on this device. No AI.`;
@@ -121,15 +127,16 @@ export default function CampaignSetup({ onStart, onCancel, existing = false }: {
      </section>
     </div>}
     {step === 1 && <>
-     <div className="draft-factions">{(['horde', 'alliance'] as const).map(side => <section key={side} aria-label={`${factionLabel(side)} characters`}><header><FactionCrest faction={side}/><h4>{factionLabel(side)}</h4><b>{roster.filter(id => character(p, id).faction === side).length} / {count / 2}</b></header><div>{p.characters.filter(c => c.faction === side).map(c => {
-      const chosen = roster.includes(c.id), reservedBy = roster.find(id => id !== c.id && character(p, id).classId === c.classId), full = roster.filter(id => character(p, id).faction === side).length >= count / 2;
-      const reason = reservedBy ? `${c.classId} is already selected: ${character(p, reservedBy).name}.` : full ? `Deselect a ${factionLabel(side)} character to choose ${c.name}.` : undefined;
+     <div className="draft-factions">{SIDES.map(side => <section key={side} aria-label={`${factionLabel(side)} characters`} aria-describedby={`${reviewId}-draft-hint`}><header><FactionCrest faction={side}/><h4>{factionLabel(side)}</h4><b>{of(side).length} / {count / 2}</b></header><div>{p.characters.filter(c => c.faction === side).map(c => {
+       const chosen = roster.includes(c.id), reservedBy = roster.find(id => id !== c.id && character(p, id).classId === c.classId), full = of(side).length >= count / 2;
+       const owner = reservedBy && character(p, reservedBy).name;
+       const reason = owner ? `${owner} already has this class.` : full ? `Deselect a ${factionLabel(side)} character to choose ${c.name}.` : undefined;
       const yours = control !== 'all' && chosen && mine.includes(c.id);
-      return <button key={c.id} className={yours ? 'yours' : ''} aria-pressed={chosen} disabled={!chosen && (!!reservedBy || full)} title={!chosen ? reason : undefined} onClick={() => setRoster(v => chosen ? v.filter(id => id !== c.id) : [...v, c.id])}><HeroPortrait id={c.id} small/><span><strong>{c.name}</strong><small><b>{c.classId}</b><i className="draft-stat health">{c.capacities[0].health}<span className="setup-sr"> health</span></i><i className="draft-stat energy">{c.capacities[0].energy}<span className="setup-sr"> energy</span></i></small>{reservedBy && <em>Class already selected</em>}</span>{yours && <i className="draft-you">You</i>}{chosen && <Icon name="check" size={16}/>}</button>;
+       return <button key={c.id} className={yours ? 'yours' : ''} aria-pressed={chosen} disabled={!chosen && (!!reservedBy || full)} title={!chosen ? reason : undefined} onClick={() => setRoster(v => chosen ? v.filter(id => id !== c.id) : [...v, c.id])}><HeroPortrait id={c.id} small/><span><strong>{c.name}</strong><small><b>{c.classId}</b><i className="draft-stat health">{c.capacities[0].health}<span className="setup-sr"> health</span></i><i className="draft-stat energy">{c.capacities[0].energy}<span className="setup-sr"> energy</span></i></small>{owner && <em>Class held by {owner.split(' ')[0]}</em>}</span>{yours && <i className="draft-you">You</i>}{chosen && <Icon name="check" size={16}/>}</button>;
      })}</div></section>)}</div>
      <div className="setup-draft-footer">{bots ? <>{humanId && <img className="setup-you-face" src={counterOf(humanId)} alt="" draggable={false}/>}<label className="setting-row">Your character<select value={humanId ?? ''} onChange={e => setHuman(e.target.value)}>{roster.map(id => <option value={id} key={id}>{character(p, id).name}</option>)}</select></label></>
       : control === 'faction' ? <><span className="setup-you-crest"><FactionCrest faction={side}/></span><label className="setting-row">Your faction<select value={side} onChange={e => setSide(e.target.value as typeof side)}>{SIDES.map(v => <option value={v} key={v}>{factionLabel(v)}</option>)}</select></label></>
-      : <p>You control every selected hero on this device.</p>}<p className={rosterErrors.length ? 'setup-validation' : 'setup-draft-note'} role="status">{rosterErrors.length ? rosterErrors.join(' ') : 'For a tabletop draft, randomly decide the picking order first.'}</p></div>
+       : <p>You control every selected hero on this device.</p>}<p id={`${reviewId}-draft-hint`} className={rosterErrors.length ? 'setup-validation' : 'setup-draft-note'} role="status" aria-atomic="true">{draftHint}</p></div>
     </>}
     {step === 2 && <>
      <div className="boss-selection">{p.overlords.map(o => <button key={o.id} aria-pressed={boss === o.id} className={boss === o.id ? 'selected' : ''} onClick={() => setBoss(o.id)}><BossPortrait id={o.id}/><strong>{o.name}</strong><small className="boss-stats"><span><b>{o.stats[count].threat}+</b> threat</span><span><b>{o.stats[count].attack}</b> attack</span><span><b>{o.stats[count].health}</b> health</span></small>{boss === o.id && <span className="setup-boss-selected"><Icon name="check" size={14}/>Selected</span>}</button>)}</div>
@@ -167,6 +174,6 @@ export default function CampaignSetup({ onStart, onCancel, existing = false }: {
     </>}
    </div>
   </div>
-  <footer className="setup-footer"><a href="https://images-cdn.fantasyflightgames.com/ffg_content/WoWBG/wowrules.pdf#page=6" target="_blank" rel="noreferrer">Official setup · pp. 6–8, 35–36 ↗</a><button className="quiet-button" onClick={() => step ? setStep(step - 1) : onCancel()}>{step ? 'Back' : 'Cancel'}</button>{step < 3 ? <button className="gold-button" disabled={step === 1 && rosterErrors.length > 0} onClick={() => setStep(step + 1)}>Continue <Icon name="arrow" size={15}/></button> : <button className="gold-button" disabled={errors.length > 0} onClick={() => onStart(setup, lead, ai)}>Begin campaign <Icon name="arrow" size={15}/></button>}</footer>
+  <footer className="setup-footer"><a className="combat-practice-link" target="_blank" rel="noopener" href="?preview=combat">Combat practice ↗</a><a href="https://images-cdn.fantasyflightgames.com/ffg_content/WoWBG/wowrules.pdf#page=6" target="_blank" rel="noreferrer">Official setup · pp. 6–8, 35–36 ↗</a><button className="quiet-button" onClick={() => step ? setStep(step - 1) : onCancel()}>{step ? 'Back' : 'Cancel'}</button>{step < 3 ? <button className="gold-button" disabled={step === 1 && rosterErrors.length > 0} onClick={() => setStep(step + 1)}>Continue <Icon name="arrow" size={15}/></button> : <button className="gold-button" disabled={errors.length > 0} onClick={() => onStart(setup, lead, ai)}>Begin campaign <Icon name="arrow" size={15}/></button>}</footer>
  </div>;
 }

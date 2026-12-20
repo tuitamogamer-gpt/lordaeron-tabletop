@@ -35,6 +35,9 @@ export type CombatCue = {
  before: GameView;
 };
 export const lightCue = (cue?: Pick<CombatCue, 'kind' | 'light'>) => cue?.kind === 'power' || cue?.kind === 'prepare' || !!cue?.light;
+export const beatTiming = (cue: CombatCue | undefined, live: number) =>
+ lightCue(cue) ? live ? LIVE_LIGHT_BEATS : LIGHT_BEATS
+ : live ? cue?.kind === 'bank' ? LIVE_BANK_BEATS : LIVE_BEATS : COMBAT_BEATS;
 export type CombatPresentation = {
  cue?: CombatCue;
  phase: 'idle' | 'anticipation' | 'action' | 'impact' | 'recovery';
@@ -126,7 +129,7 @@ export function useCombatPresentation(state: GameView, live = 0): CombatPresenta
    return () => clearTimeout(timer);
   }
   setPhase('anticipation');
-  const beats = lightCue(cue) ? live ? LIVE_LIGHT_BEATS : LIGHT_BEATS : live ? cue.kind === 'bank' ? LIVE_BANK_BEATS : LIVE_BEATS : COMBAT_BEATS, pace = live || 1;
+  const beats = beatTiming(cue, live), pace = live || 1;
   const timers = [setTimeout(() => setPhase('action'), beats.action * pace), setTimeout(() => setPhase('impact'), beats.impact * pace), setTimeout(() => setPhase('recovery'), beats.recovery * pace), setTimeout(finish, beats.complete * pace)];
   return () => timers.forEach(clearTimeout);
  }, [cue, reducedMotion]);
