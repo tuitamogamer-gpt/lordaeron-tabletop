@@ -1,4 +1,5 @@
 import { capacity, card, character, faction } from '../rules/common';
+import { canLeaveBlue } from '../rules/movement';
 import type { Card, Command, ContentPack, Faction } from '../rules/model';
 import type { GameView } from '../rules/view';
 
@@ -7,6 +8,7 @@ export type StageView = Pick<GameView, 'pack' | 'revision' | 'phase' | 'faction'
 import { eventVoice, taunt, warWinner, type Cue, type Voice } from './audio';
 import { eventText, regionName, rewardText } from './event-text';
 import { foeName } from './hints';
+import { questReceipt } from './quest-activity';
 import { thinkMs, walkMs } from './table-time';
 import { questOf, takenQuest, theSide } from './taken-quest';
 
@@ -24,6 +26,8 @@ export interface Beat {
  size: 'card' | 'banner';
  eyebrow: string; title: string; lines: string[];
  art?: BeatArt;
+ /** A scene describes the actual result. Trade and battle loot share a kind but only loot reveals spoils. */
+ scene?: 'study' | 'camp' | 'town' | 'spoils' | 'quest' | 'level' | 'horde' | 'alliance';
  /** Where on the map it happened, and for a journey the way there. */
  region?: string; from?: string; path?: string[];
  /** The quest whose figures this beat lays on the board (setupBeats): until it is reached they are not shown there. */
@@ -38,7 +42,7 @@ export const PACES: { id: Pace; label: string; note: string; factor: number }[] 
  // Nothing moves on by itself: each step stays until a click, Space or Enter, and the bots' own fights wait to be closed.
  { id: 'step', label: 'Step by step', note: 'Each step waits for your click', factor: 1 },
  { id: 'relaxed', label: 'Relaxed', note: 'Every step stays longer', factor: 1.5 },
- { id: 'normal', label: 'Normal', note: 'Each step is shown in turn', factor: 1 },
+ { id: 'normal', label: 'Normal', note: 'Quick setup and short pauses between moves', factor: 1 },
  { id: 'brisk', label: 'Brisk', note: 'Short notices', factor: 0.55 },
  { id: 'off', label: 'Off', note: 'Nothing is announced', factor: 0 },
 ];
@@ -69,7 +73,10 @@ export function actionCue(p: ContentPack, prev: StageView, next: StageView, c: C
  const before = prev.heroes.find(h => h.id === c.hero), after = next.heroes.find(h => h.id === c.hero);
  if (!before || !after) return;
  switch (c.type) {
-  case 'travel': return c.path.length ? flew(p, before.location, c.path) ? { stinger: 'wings' } : { sfx: 'steps' } : undefined;
+  case 'travel':
+   if (!c.path.length) return;
+   if (c.power && card(p, c.power).actionPower === 'teleport') return { stinger: 'portal' };
+   return flew(p, before.location, c.path) ? { stinger: 'wings' } : { sfx: 'steps' };
   case 'rest': return { sfx: 'camp' };
   case 'train': return { stinger: 'page', voice: 'train' };
   case 'town': return c.operations.length ? { sfx: ['bell', 'coins'], voice: 'town' } : { sfx: 'bell' };
@@ -84,44 +91,55 @@ export function actionCue(p: ContentPack, prev: StageView, next: StageView, c: C
 
 /** A step that is about one card stands in the middle with that card's printed face; without a card it is a banner with the character. */
 const shown = (id: string | undefined, fallback: BeatArt): Pick<Beat, 'size' | 'art'> => id ? { size: 'card', art: { kind: 'card', id } } : { size: 'banner', art: fallback };
-/** What a bot's own action looks like to the people watching. A player's own action needs no announcement: he just did it. */
-function action(p: ContentPack, prev: StageView, next: StageView, c: Command): Omit<Beat, 'id'> | undefined {
+/** Both immediate feedback and staged announcements use the outcome of the same committed command. */
+export function actionBeat(p: ContentPack, prev: StageView, next: StageView, c: Command): Omit<Beat, 'id'> | undefined {
  if (!('hero' in c)) return;
  const name = first(p, c.hero), before = prev.heroes.find(h => h.id === c.hero), after = next.heroes.find(h => h.id === c.hero);
  if (!before || !after) return;
  const art: BeatArt = { kind: 'hero', id: c.hero }, eyebrow = `${side(faction(p, c.hero))} · ${name}’s action`, cue = actionCue(p, prev, next, c) ?? {};
  switch (c.type) {
   case 'travel': {
-   if (!c.path.length) return { kind: 'pass', size: 'banner', eyebrow, title: `${name} passes`, lines: ['No action is taken.'], art, region: before.location, cue: {}, hold: 1600 };
+   if (!c.path.length) return { kind: 'pass', size: 'banner', eyebrow, title: `${name} passes`, lines: [`${plural(after.actions, 'action')} remaining.`], art, region: before.location, cue: {}, hold: 1600 };
    const to = c.path.at(-1)!, flown = flew(p, before.location, c.path);
-   const blue = next.enemies.some(e => e.region === to && e.color === 'blue');
+   const blue = next.enemies.some(e => e.region === to && e.color === 'blue') && !canLeaveBlue(p, after);
    return { kind: 'travel', size: 'banner', eyebrow, title: `${name} travels to ${regionName(to)}`, art, region: to, from: before.location, path: c.path, cue, hold: 1400 + walkMs(c.path.length),
     lines: [c.power ? `With ${card(p, c.power).name}.` : flown ? 'By flight path.' : c.path.length > 1 ? `Through ${regionName(c.path[0])}.` : `From ${regionName(before.location)}.`, ...(blue ? ['Blue creatures stop the journey: the next action must be a Challenge.'] : [])] };
   }
   case 'rest': {
-   const health = after.health - before.health, energy = after.energy - before.energy;
-   return { kind: 'rest', size: 'banner', eyebrow, title: `${name} rests`, art, region: after.location, cue, hold: 2600,
-    lines: [[health > 0 ? `+${health} health` : '', energy > 0 ? `+${energy} energy` : '', c.food ? `eats ${card(p, c.food).name}` : ''].filter(Boolean).join(' · ') || 'Nothing to recover.'] };
+   const health = after.health - before.health, energy = after.energy - before.energy, cleared = before.curse - after.curse;
+   return { kind: 'rest', scene: 'camp', size: 'banner', eyebrow, title: `${name} rests`, art, region: after.location, cue, hold: 2600,
+    lines: [[health > 0 ? `+${health} health` : '', energy > 0 ? `+${energy} energy` : '', cleared > 0 ? `−${cleared} Curse` : '', c.food ? `eats ${card(p, c.food).name}` : ''].filter(Boolean).join(' · ') || 'Nothing to recover.'] };
   }
   // What a bot learns or buys is shown as the card itself, so that the people watching can read it.
-  case 'train': return { kind: 'train', ...shown(c.cards[0], art), eyebrow, title: `${name} trains`, region: after.location, cue, hold: c.cards.length ? 4400 : 2600,
+  case 'train': return { kind: 'train', scene: 'study', ...shown(c.cards[0], art), eyebrow, title: `${name} trains`, region: after.location, cue, hold: c.cards.length ? 4400 : 2600,
    lines: [`Learns ${listed(c.cards.map(id => card(p, id).name))}${before.gold > after.gold ? ` for ${before.gold - after.gold} gold` : ''}.`] };
   case 'town': {
    const done = c.operations.map(o => `${o.op === 'buy' ? 'buys' : o.op === 'sell' ? 'sells' : 'learns'} ${card(p, o.card).name}`), health = after.health - before.health, energy = after.energy - before.energy;
-   const got = c.operations.find(o => o.op !== 'sell')?.card;
-   return { kind: 'town', ...shown(got, art), eyebrow, title: `${name} visits the town`, region: after.location, cue, hold: got ? 4400 : 2800,
-    lines: [[...done, health > 0 ? `recovers ${health} health` : '', energy > 0 ? `recovers ${energy} energy` : ''].filter(Boolean).join(' · ') || 'Looks around and leaves.'] };
+   const got = c.operations.find(o => o.op !== 'sell')?.card, gold = after.gold - before.gold;
+   return { kind: 'town', scene: 'town', ...shown(got, art), eyebrow, title: `${name} visits the town`, region: after.location, cue, hold: got ? 4400 : 2800,
+    lines: [[...done, gold ? `${gold > 0 ? '+' : '−'}${Math.abs(gold)} gold` : '', health > 0 ? `recovers ${health} health` : '', energy > 0 ? `recovers ${energy} energy` : ''].filter(Boolean).join(' · ') || 'Looks around and leaves.'] };
   }
-  case 'challenge': return { kind: 'challenge', size: 'banner', eyebrow: `${side(faction(p, c.hero))} · Challenge`, art, region: before.location, cue: {}, hold: 3000,
-   title: `${listed([c.hero, ...c.allies].map(id => first(p, id)))} ${c.allies.length ? 'challenge' : 'challenges'} ${foeName(p, prev, c)}`, lines: [`In ${regionName(before.location)}.`] };
+  case 'challenge': {
+   // An Intercept moves the challenger first. A discarded false clue spends the action without starting combat.
+   const region = after.location, party = listed([c.hero, ...c.allies].map(id => first(p, id)));
+   const title = next.phase !== 'combat' && c.target === 'kazzak'
+    ? `${party} ${c.allies.length ? 'uncover' : 'uncovers'} a false clue`
+    : `${party} ${c.allies.length ? 'challenge' : 'challenges'} ${foeName(p, prev, c)}`;
+   return { kind: 'challenge', size: 'banner', eyebrow: `${side(faction(p, c.hero))} · Challenge`, art, region, cue: {}, hold: 3000, title, lines: [`In ${regionName(region)}.`] };
+  }
   case 'power-action': return { kind: 'power', size: 'banner', eyebrow, title: `${name} uses ${card(p, c.card).name}`, lines: [], art, region: after.location, cue, hold: 2400 };
-  case 'portal': return { kind: 'power', size: 'banner', eyebrow, title: `${name} opens a Portal`, lines: [`To ${regionName(after.location)}${c.allies.length ? `, with ${listed(c.allies.map(id => first(p, id)))}` : ''}.`], art, region: after.location, from: before.location, cue, hold: 2600 };
+  case 'portal': {
+   const travellers = c.self === false ? c.allies : [c.hero, ...c.allies];
+   const region = next.heroes.find(h => h.id === travellers[0])!.location;
+   const who = listed(travellers.map(id => first(p, id)));
+   return { kind: 'power', size: 'banner', eyebrow, title: `${name} opens a Portal`, lines: [`${who} ${travellers.length > 1 ? 'return' : 'returns'} to ${regionName(region)}.`], art, region, from: before.location, cue, hold: 2600 };
+  }
   case 'summon': return { kind: 'power', size: 'banner', eyebrow, title: `${name} summons ${first(p, c.target)}`, lines: [`To ${regionName(after.location)}.`], art, region: after.location, cue, hold: 2600 };
-  case 'talent': return { kind: 'talent', size: 'card', eyebrow: `${side(faction(p, c.hero))} · New talent`, title: `${name} learns ${card(p, c.card).name}`, lines: [`${cardKind(card(p, c.card))}, kept for the rest of the campaign.`], art: { kind: 'card', id: c.card }, cue, hold: 4600 };
+  case 'talent': return { kind: 'talent', scene: 'study', size: 'card', eyebrow: `${side(faction(p, c.hero))} · New talent`, title: `${name} learns ${card(p, c.card).name}`, lines: [`${cardKind(card(p, c.card))}, kept for the rest of the campaign.`], art: { kind: 'card', id: c.card }, cue, hold: 4600 };
   case 'reward': {
    // The cards the party could choose from lay face up until this choice: say which were left.
    const others = (prev.reward?.offered ?? []).filter(id => id !== c.card).map(id => card(p, id).name);
-   return { kind: 'loot', size: 'card', eyebrow: `${side(faction(p, c.hero))} · Quest reward`, title: `${name} takes ${card(p, c.card).name}`, art: { kind: 'card', id: c.card }, cue, hold: 5000,
+   return { kind: 'loot', scene: 'spoils', size: 'card', eyebrow: `${side(faction(p, c.hero))} · Quest reward`, title: `${name} takes ${card(p, c.card).name}`, art: { kind: 'card', id: c.card }, cue, hold: 5000,
     lines: [`${cardKind(card(p, c.card))}.`, ...(others.length ? [`Also offered: ${listed(others)}, returned to ${others.length > 1 ? 'their' : 'its'} deck.`] : []), ...(c.discard ? [`${card(p, c.discard).name} is discarded to make room in the bag.`] : [])] };
   }
   case 'event-choice': {
@@ -145,7 +163,7 @@ function action(p: ContentPack, prev: StageView, next: StageView, c: Command): O
    return { kind: 'loot', ...shown(c.items[0] ?? c.receiveItems[0], art), eyebrow: `${side(faction(p, c.hero))} · Trade`, title: `${name} trades with ${first(p, c.to)}`, region: after.location, cue, hold: 3800,
     lines: [given.length ? `Gives ${listed(given)}.` : '', taken.length ? `Receives ${listed(taken)}.` : ''].filter(Boolean) };
   }
-  case 'loot': return { kind: 'loot', size: 'card', eyebrow: `${side(faction(p, c.hero))} · Spoils of the battle`, title: `${name} takes ${card(p, c.card).name} from ${first(p, c.from)}`, art: { kind: 'card', id: c.card }, cue: { stinger: 'equip' }, hold: 4600,
+  case 'loot': return { kind: 'loot', scene: 'spoils', size: 'card', eyebrow: `${side(faction(p, c.hero))} · Spoils of the battle`, title: `${name} takes ${card(p, c.card).name} from ${first(p, c.from)}`, art: { kind: 'card', id: c.card }, cue: { stinger: 'equip' }, hold: 4600,
    lines: [`${cardKind(card(p, c.card))}.`, ...(c.discard ? [`${card(p, c.discard).name} is discarded to make room in the bag.`] : [])] };
  }
 }
@@ -176,11 +194,13 @@ export function beats(p: ContentPack, prev: StageView | undefined, next: StageVi
  const out: Omit<Beat, 'id'>[] = [], was = (id: string) => prev.heroes.find(h => h.id === id);
  // Inside a combat only the spoils a bot takes from a defeated character are announced here; the rest is the combat window's.
  if (prev.phase === 'combat' && next.phase === 'combat') {
-  const spoils = command?.type === 'loot' && watching ? action(p, prev, next, command) : undefined;
+  const spoils = command?.type === 'loot' && watching ? actionBeat(p, prev, next, command) : undefined;
   return spoils ? [{ ...spoils, id: `${next.revision}:0` }] : [];
  }
  // An ally says why: the planner's reason for the move stands under it, as a partner at the table would explain his.
- if (command && watching && prev.phase !== 'combat') { const done = action(p, prev, next, command); if (done) out.push(note && SPOKEN.includes(done.kind) ? { ...done, lines: [...done.lines, `— ${note}`], hold: done.hold + 900 } : done); }
+ // A false clue is public once discarded. The challenger also needs the result because no combat window opens.
+ const decoy = command?.type === 'challenge' && command.target === 'kazzak' && next.phase === 'actions';
+ if (command && (watching || decoy) && prev.phase !== 'combat') { const done = actionBeat(p, prev, next, command); if (done) out.push(note && SPOKEN.includes(done.kind) ? { ...done, lines: [...done.lines, `— ${note}`], hold: done.hold + 900 } : done); }
 
  // What the chronicle recorded since: a defeat on the way, a War won.
  const since = prev.log.at(-1)?.id ?? 0, notes = next.log.filter(entry => entry.id > since).map(entry => entry.text);
@@ -192,15 +212,9 @@ export function beats(p: ContentPack, prev: StageView | undefined, next: StageVi
   const q = p.quests.find(q => q.id === id); if (!q) continue;
   // Under Subterfuge a faction may complete its enemy's quest: it takes the reward with 1 XP less, and the owners draw the next.
   const taken = next.reward?.quest === id ? takenQuest(next) : undefined;
-  if (taken) out.push({ kind: 'quest-done', size: 'card', eyebrow: `Subterfuge · ${side(taken.by)} completes ${questOf(taken.owner)}`, title: q.name, lines: [`Reward for ${theSide(taken.by)}: ${rewardText({ ...q.reward, xp: Math.max(0, q.reward.xp - 1) })}.`, `The ${side(taken.owner)} draws the replacement from a deck of its choice.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 5200 });
-  else out.push({ kind: 'quest-done', size: 'card', eyebrow: `${side(q.faction)} quest complete`, title: q.name, lines: [`Reward: ${rewardText(q.reward)}.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 4200 });
+  if (taken) out.push({ kind: 'quest-done', scene: 'quest', size: 'card', eyebrow: `Subterfuge · ${side(taken.by)} completes ${questOf(taken.owner)}`, title: q.name, lines: [`Reward for ${theSide(taken.by)}: ${rewardText({ ...q.reward, xp: Math.max(0, q.reward.xp - 1) })}.`, `The ${side(taken.owner)} draws the replacement from a deck of its choice.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 5200 });
+  else out.push({ kind: 'quest-done', scene: 'quest', size: 'card', eyebrow: `${side(q.faction)} quest complete`, title: q.name, lines: [`Reward: ${rewardText(q.reward)}.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 4200 });
  }
- for (const h of next.heroes) {
-  const old = was(h.id); if (!old || h.level <= old.level) continue;
-  const cap = capacity(p, h);
-  out.push({ kind: 'level', size: 'banner', eyebrow: `${side(faction(p, h.id))} · Level up`, title: `${first(p, h.id)} reaches level ${h.level}`, lines: [`Capacity ${cap.health} health and ${cap.energy} energy, restored in full. A talent follows.`], art: { kind: 'hero', id: h.id }, region: h.location, cue: { sfx: 'levelup', voice: h.level === 5 ? 'level-5' : 'level' }, hold: 3600 });
- }
-
  // Event cards turned over in this step, each with what it set in motion.
  const drawn = next.eventDiscard.slice(prev.eventDiscard.length), moved = next.overlord.region !== prev.overlord.region, boss = p.overlords.find(o => o.id === next.overlord.id);
  drawn.forEach((id, i) => {
@@ -212,22 +226,34 @@ export function beats(p: ContentPack, prev: StageView | undefined, next: StageVi
    lines: [eventText(e), ...(e.bonus && !last ? ['Bonus card: another Event follows.'] : []), ...(last && moved && boss ? [`${boss.name} moves to ${regionName(next.overlord.region)}.`] : []), ...(waiting ? ['A decision follows.'] : [])] });
  });
  if (moved && boss && !drawn.length) out.push({ kind: 'overlord', size: 'banner', eyebrow: 'The Overlord', title: `${boss.name} moves to ${regionName(next.overlord.region)}`, lines: [], art: { kind: 'overlord', id: boss.id }, region: next.overlord.region, cue: { sfx: 'omen', voice: taunt(p, boss.id) }, hold: 3400 });
- for (const text of notes.filter(text => / wins (The|the) .*War/.test(text) || text.includes('wins the War'))) {
-  const f = warWinner(text) ?? (text.startsWith('The Horde') ? 'horde' : 'alliance'), war = prev.wars.find(w => !next.wars.some(v => v.id === w.id));
-  out.push({ kind: 'war', size: 'card', eyebrow: `${side(f)} wins a War`, title: p.events.find(e => e.id === war?.id)?.name ?? 'The War', lines: [text.replace(/^.*?, holding /, 'Holding ')], art: war ? { kind: 'event', id: war.id } : { kind: 'faction', id: f }, region: war?.regions[0], cue: { sfx: ['fanfare', 'coins'], voice: `war-won-${f}` }, hold: 5400 });
+ for (const text of notes) {
+  const f = warWinner(text); if (!f) continue;
+  // A turn can settle more than one War, including a War drawn and won in this very step.
+  const war = p.events.find(e => e.script === 'war' && text.includes(` wins ${e.name},`));
+  const region = war?.effects.find(effect => effect.op === 'war')?.regions[0];
+  out.push({ kind: 'war', scene: f, size: 'card', eyebrow: `${side(f)} wins a War`, title: war?.name ?? 'The War', lines: [text.replace(/^.*?, holding /, 'Holding ')], art: war ? { kind: 'event', id: war.id } : { kind: 'faction', id: f }, region, cue: { sfx: ['fanfare', 'coins'], voice: `war-won-${f}` }, hold: 5400 });
+ }
+
+ // Show the quest or War that awarded the XP before the level it earned.
+ for (const h of next.heroes) {
+  const old = was(h.id); if (!old || h.level <= old.level) continue;
+  const cap = capacity(p, h);
+  out.push({ kind: 'level', scene: 'level', size: 'banner', eyebrow: `${side(faction(p, h.id))} · Level up`, title: `${first(p, h.id)} reaches level ${h.level}`, lines: [`Capacity ${cap.health} health and ${cap.energy} energy, restored in full. A talent follows.`], art: { kind: 'hero', id: h.id }, region: h.location, cue: { sfx: 'levelup', voice: h.level === 5 ? 'level-5' : 'level' }, hold: 3600 });
  }
 
  // The auction's end: the bids were sealed, so who won, and for how much, is news to everyone.
  const sold = notes.map(text => /^(.+) wins the auction for .+ with (\d+) gold\.$/.exec(text)).find(Boolean), lot = prev.auction?.item, winner = sold && next.heroes.find(h => character(p, h.id).name === sold[1]);
- if (sold && lot && winner) out.push({ kind: 'loot', size: 'card', eyebrow: 'Auction house', title: `${first(p, winner.id)} wins ${card(p, lot).name}`, lines: [`For ${sold[2]} gold. The other bidders pay nothing.`], art: { kind: 'card', id: lot }, region: winner.location, cue: { sfx: 'coins' }, hold: 5000 });
+ if (sold && lot && winner) out.push({ kind: 'loot', scene: 'spoils', size: 'card', eyebrow: 'Auction house', title: `${first(p, winner.id)} wins ${card(p, lot).name}`, lines: [`For ${sold[2]} gold. The other bidders pay nothing.`], art: { kind: 'card', id: lot }, region: winner.location, cue: { sfx: 'coins' }, hold: 5000 });
 
  const fresh = next.merchant.filter(id => !prev.merchant.includes(id));
- if (fresh.length && next.turn !== prev.turn) out.push({ kind: 'merchant', size: 'banner', eyebrow: 'The merchant', title: `${plural(fresh.length, 'new item')} at the merchant`, lines: [listed(fresh.slice(0, 4).map(id => card(p, id).name)) + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : '') + '.'], art: { kind: 'card', id: fresh[0] }, cue: { sfx: 'coins', voice: 'merchant' }, hold: 3200 });
+ if (fresh.length && next.turn !== prev.turn) out.push({ kind: 'merchant', scene: 'town', size: 'banner', eyebrow: 'The merchant', title: `${plural(fresh.length, 'new item')} at the merchant`, lines: [listed(fresh.slice(0, 4).map(id => card(p, id).name)) + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : '') + '.'], art: { kind: 'card', id: fresh[0] }, cue: { sfx: 'coins', voice: 'merchant' }, hold: 3200 });
  for (const id of next.quests.filter(id => !prev.quests.includes(id))) {
   const q = p.quests.find(q => q.id === id); if (!q) continue;
-  const where = [...new Set(q.spawns.map(s => regionName(s.region)))];
-  out.push({ kind: 'new-quest', size: 'card', eyebrow: `New ${side(q.faction)} quest · ${q.tier}`, title: q.name, art: { kind: 'quest', id }, region: q.spawns.find(s => s.color !== 'blue')?.region ?? q.spawns[0]?.region, cue: { sfx: 'card', voice: 'new-quest' }, hold: 5200,
-   lines: [q.spawns.map(s => `${s.count} × ${p.creatures.find(c => c.id === s.creature)?.name ?? s.creature} (${s.color})`).join(' · '), `Creatures appear in ${listed(where)}.`, `Reward: ${rewardText(q.reward)}.`] });
+  const rows = questReceipt(next, 'draw', [id], prev).placements[id], placed = rows.filter(r => r.placed);
+  const where = [...new Set(placed.map(s => regionName(s.region)))];
+  const figures = rows.map(s => `${s.placed} × ${p.creatures.find(c => c.id === s.creature)?.name ?? s.creature} (${s.color})${s.placed < s.requested ? ` · ${s.requested - s.placed} unavailable` : ''}`);
+  out.push({ kind: 'new-quest', size: 'card', eyebrow: `New ${side(q.faction)} quest · ${q.tier}`, title: q.name, art: { kind: 'quest', id }, region: placed.find(s => s.color !== 'blue')?.region ?? placed[0]?.region, cue: { sfx: 'card', voice: 'new-quest' }, hold: 5200,
+   lines: [figures.join(' · '), where.length ? `Creatures appear in ${listed(where)}.` : 'Creatures appear in the listed regions only when figures are available.', `Reward: ${rewardText(q.reward)}.`] });
  }
 
  // Turn 30 has ended with the Overlord standing (standard rules): the campaign is decided by one last battle between the factions.
@@ -235,7 +261,7 @@ export function beats(p: ContentPack, prev: StageView | undefined, next: StageVi
   lines: ['The Overlord still stands. Every character is restored to full health and energy.', `${side(next.faction)} prepares first, then attacks.`] });
  if (next.phase === 'actions' && !next.winner && (next.faction !== prev.faction || next.turn !== prev.turn)) {
   const lap = (next.lap ?? 1) > (prev.lap ?? 1);
-  out.push({ kind: 'turn', size: 'banner', eyebrow: lap ? `Campaign lap ${next.lap}` : 'Faction turn', title: `${side(next.faction)} · turn ${next.turn}${next.variants?.overlordOnly ? '' : ' of 30'}`, lines: ['Each character takes two actions.'], art: { kind: 'faction', id: next.faction }, cue: { voice: lap ? 'lap' : `turn-${next.faction}` as Voice, stinger: 'horn' }, hold: 3200 });
+  out.push({ kind: 'turn', scene: next.faction, size: 'banner', eyebrow: lap ? `Campaign lap ${next.lap}` : 'Faction turn', title: `${side(next.faction)} · turn ${next.turn}${next.variants?.overlordOnly ? '' : ' of 30'}`, lines: ['Each character takes two actions.'], art: { kind: 'faction', id: next.faction }, cue: { voice: lap ? 'lap' : `turn-${next.faction}` as Voice, stinger: 'horn' }, hold: 3200 });
  }
  return out.map((beat, i) => ({ ...beat, id: `${next.revision}:${i}` }));
 }
@@ -245,9 +271,12 @@ export function beats(p: ContentPack, prev: StageView | undefined, next: StageVi
  * Horde's, then the Alliance's, and for each its creatures are set down in their regions. While a quest waits its turn its
  * figures are not on the board (Map.tsx > veiled), so that the players see each of them arrive and know where it stands.
  */
-export function setupBeats(p: ContentPack, s: Pick<StageView, 'quests' | 'enemies' | 'faction' | 'turn' | 'variants'>): Beat[] {
+export function setupBeats(p: ContentPack, s: Pick<StageView, 'quests' | 'enemies' | 'faction' | 'turn' | 'variants'>, pace: Pace = 'step'): Beat[] {
+ if (pace === 'off') return [];
+ // The journal lets players inspect every starting quest at their own pace.
+ const quick = pace === 'normal' || pace === 'brisk';
  const out: Omit<Beat, 'id'>[] = [];
- for (const f of ['horde', 'alliance'] as const) {
+ if (!quick) for (const f of ['horde', 'alliance'] as const) {
   const quests = s.quests.map(id => p.quests.find(q => q.id === id)).filter((q): q is NonNullable<typeof q> => !!q && q.faction === f);
   if (!quests.length) continue;
   out.push({ kind: 'deploy', size: 'banner', eyebrow: 'Setup · starting quests', title: `The ${side(f)}’s quests are laid out`, lines: [`${plural(quests.length, 'quest')}: their creatures take their places on the map, one quest after another.`], art: { kind: 'faction', id: f }, cue: out.length ? { stinger: 'horn' } : { stinger: 'horn', voice: 'setup' }, hold: 2600 });
@@ -260,8 +289,8 @@ export function setupBeats(p: ContentPack, s: Pick<StageView, 'quests' | 'enemie
     lines: [rows.map(r => `${r.n} × ${p.creatures.find(c => c.id === r.creature)?.name ?? r.creature} (${r.color}) in ${regionName(r.region)}`).join(' · ') || 'No figure could be placed.', `Reward: ${rewardText(q.reward)}.`] });
   }
  }
- if (!out.length) return [];
- out.push({ kind: 'turn', size: 'banner', eyebrow: 'Faction turn', title: `${side(s.faction)} · turn ${s.turn}${s.variants?.overlordOnly ? '' : ' of 30'}`, lines: ['Each character takes two actions.'], art: { kind: 'faction', id: s.faction }, cue: { voice: `turn-${s.faction}` as Voice, stinger: 'horn' }, hold: 3200 });
+ if (!out.length && (!quick || !s.quests.length)) return [];
+ out.push({ kind: 'turn', scene: s.faction, size: 'banner', eyebrow: 'Faction turn', title: `${side(s.faction)} · turn ${s.turn}${s.variants?.overlordOnly ? '' : ' of 30'}`, lines: ['Each character takes two actions.'], art: { kind: 'faction', id: s.faction }, cue: { voice: `turn-${s.faction}` as Voice, stinger: 'horn' }, hold: quick ? 1700 : 3200 });
  return out.map((beat, i) => ({ ...beat, id: `setup:${i}` }));
 }
 

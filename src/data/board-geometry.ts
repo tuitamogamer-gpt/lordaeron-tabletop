@@ -165,13 +165,14 @@ function interiorPath(start:MapPoint,end:MapPoint,polygon:MapPoint[]):MapPoint[]
  }
  const result:MapPoint[]=[];for(let at=1;at>=0;at=prev[at])result.unshift(points[at]);return result;
 }
-export function walkingLine(from:string,to:string,on:Board=BOARD):MapPoint[]{
+/** Previews join region centres. A played move joins the counter's actual places through the same pass. */
+export function walkingLine(from:string,to:string,on:Board=BOARD,start?:MapPoint,end?:MapPoint):MapPoint[]{
  const a=on.byId[from],b=on.byId[to];
  const border=on.borders.filter(edge=>edge.regions.includes(from)&&edge.regions.includes(to))
   .sort((a,b)=>Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])-Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]))[0];
  if(!border)return [];
  const crossing:MapPoint=[(border.a[0]+border.b[0])/2,(border.a[1]+border.b[1])/2];
- return [...interiorPath(a.center,crossing,a.points),...interiorPath(crossing,b.center,b.points).slice(1)];
+ return [...interiorPath(start??a.center,crossing,a.points),...interiorPath(crossing,end??b.center,b.points).slice(1)];
 }
 export const ZONE_COLORS: Record<string, { fill: string; border: string }> = {
  Tirisfal: { fill: '#756e3c', border: '#d57963' },

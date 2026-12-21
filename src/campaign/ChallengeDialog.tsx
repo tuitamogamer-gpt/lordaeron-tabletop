@@ -9,6 +9,7 @@ import type { Command } from '../rules/model';
 import type { GameView } from '../rules/view';
 import { CreatureGlyph } from './design-system';
 import { regionName } from './event-text';
+import { landscapeFor } from './landscape';
 import { challengeProfile, challengeTarget, ThreatLevel } from './feedback';
 import { HeroPortrait } from './parts';
 
@@ -47,7 +48,7 @@ export default function ChallengeDialog({ state, hero, legal, bots = [], send, a
  }, [signature, state.revision]);
  if (!targets.length) return <div className="dialog-content"><p>Nothing here can be challenged now.</p></div>;
  return <div className="dialog-content challenge-dialog">
-  <p>Choose whom to fight and who fights beside {first(hero)}. An ally standing in the same region with an action left can be invited; each invited ally spends one action. Blue creatures take priority.</p>
+  <p>Choose a target for {first(hero)}. Each hero who joins spends one action. Blue creatures take priority.</p>
   <div className="challenge-list">{targets.map(key => {
    const solo = options(key).find(c => !c.allies.length) ?? options(key)[0], profile = challengeProfile(state, solo), name = challengeName(state, solo);
    const enemy = state.enemies.find(e => e.id === solo.target), creature = p.creatures.find(a => a.id === enemy?.creature);
@@ -58,9 +59,10 @@ export default function ChallengeDialog({ state, hero, legal, bots = [], send, a
    const toggle = (id: string) => setInvited(v => ({ ...v, [key]: party.includes(id) ? party.filter(a => a !== id) : [...party, id] }));
    const title = `${profile && profile.count > 1 ? `${profile.count} × ` : ''}${name}`;
    return <section className="challenge-card" key={key} aria-label={`Challenge ${title}`}>
-    <header>{creature ? <CreatureGlyph type={creature.rule} /> : <Icon name="swords" size={30} />}<div><strong>{title}</strong>
+    <header style={{backgroundImage:`linear-gradient(90deg, #091519ef, #0b181ccb 48%, #11192024),url(${landscapeFor(where)})`}}>
+     {creature ? <CreatureGlyph type={creature.rule} /> : <Icon name="swords" size={30} />}<div><strong>{title}</strong>
      {profile && <span className="challenge-stats"><ThreatLevel value={profile.threat} compact /><span><Icon name="swords" size={13} />{profile.attack} attack</span><span><Icon name="heart" size={13} />{profile.health} health</span></span>}
-     {solo.region && <small>{regionName(solo.region)} · Intercept</small>}</div></header>
+     <small>{regionName(where)}{solo.region && ' · Intercept'}</small></div></header>
     <div className="challenge-party" role="group" aria-label={`Party against ${title}`}>
      <span className="challenge-member leader"><HeroPortrait id={hero} small /><span><b>{first(hero)}</b><small>leads the challenge</small></span></span>
      {present.map(a => {

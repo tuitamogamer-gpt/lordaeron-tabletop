@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { Icon } from '../components';
+import { BASE_PACK as p } from '../data/base';
+import { card, character } from '../rules/common';
+import type { Command, Hero, Region } from '../rules/model';
+import { canLeaveBlue } from '../rules/movement';
+import type { GameView } from '../rules/view';
+import { activeEvent, plagued } from '../rules/world';
+import { creatureStacks } from './MapTokens';
+
+type Travel = Extract<Command, { type: 'travel' }>;
+export type TravelPlan = {
+ open: boolean;
+ target: string;
+ choose: (region?: string) => void;
+ cancel: () => void;
+};
+
+/** The small board keeps the zoomable dialog. On a wide board a draft belongs only to the current hero and command. */
+export function useTableTravel(enabled: boolean, hero: string, revision: number): TravelPlan | undefined {
+ const [media] = useState(() => typeof window === 'undefined' ? undefined : window.matchMedia?.('(min-width: 1000px)'));
+ const [wide, setWide] = useState(!!media?.matches);
+ const [draft, setDraft] = useState<{ hero: string; revision: number; target: string }>();
+ useEffect(() => {
+  if (!media) return;
+  const update = () => setWide(media.matches);
+  media.addEventListener?.('change', update);
+  return () => media.removeEventListener?.('change', update);
+ }, [media]);
+ const active = enabled && wide && draft?.hero === hero && draft.revision === revision;
+ useEffect(() => {
+  if (!active) { setDraft(undefined); return; }
+  const escape = (e: KeyboardEvent) => {
+   if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    setDraft(undefined);
+    document.querySelector<HTMLButtonElement>('[data-action="travel"]')?.focus({ preventScroll: true });
+   }
+  };
+  window.addEventListener('keydown', escape);
+  return () => window.removeEventListener('keydown', escape);
+ }, [active]);
+ if (!enabled || !wide) return;
+ return {
+  open: active,
+  target: active ? draft.target : '',
+  choose: (target = '') => setDraft({ hero, revision, target }),
+  cancel: () => setDraft(undefined),
+ };
+}
+
+/** Select a legal destination or a different power without ever constructing a command from the UI. */
+export function TravelPicker({ plan, state, hero, regions, reachable, routes, move, chooseRoute, inspect, confirm }: {
+ plan: TravelPlan; state: GameView; hero: Hero; regions: Record<string, Region>; reachable: Map<string, number>;
+ routes: Travel[]; move?: Travel; chooseRoute: (index: number) => void; inspect: () => void; confirm: (move: Travel) => void;
+}) {
+ const name = character(p, hero.id).name.split(' ')[0];
+ const stops = [hero.location, ...(move?.path ?? [])];
+ const byAir = stops.some((id, i) => i > 0 && !regions[stops[i - 1]].neighbors.includes(id));
+ const route = stops.map(id => regions[id].name).join(' → ');
+ const power = move?.power ? card(p, move.power) : undefined;
+ const energy = (power?.actionPower === 'teleport' ? stops.length - 1 : 0)
+  + (activeEvent(p, state, 'winds') && plagued(p, hero.location) ? 1 : 0);
+ const stacks = creatureStacks(state.enemies.filter(e => e.region === plan.target));
+ const forced = stacks.some(s => s.color === 'blue') && !canLeaveBlue(p, hero);
+ const threats = stacks.map(s => `${s.count} × ${p.creatures.find(c => c.id === s.creature)!.name} · ${s.color}`);
+ if (state.overlord.region === plan.target) threats.push(p.overlords.find(o => o.id === state.overlord.id)!.name);
+ for (const active of state.world ?? []) {
+  if (active.cleared) continue;
+  const event = p.events.find(e => e.id === active.id);
+  if (event?.boss?.region === plan.target || (event?.script === 'plague' && active.tokens.includes(plan.target))) threats.push(event.name);
+ }
+ const names = [...reachable.keys()].sort((a, b) => regions[a].name.localeCompare(regions[b].name));
+ const via = stops.slice(1, -1).map(id => regions[id].name).join(' → ');
+ return <header className="travel-picker" role="group" aria-label="Plan travel">
+  <button className="quiet-button travel-cancel" title="Cancel travel (Esc)" aria-label="Cancel travel" onClick={plan.cancel}>
+   <Icon name="x" size={16}/><span>Cancel</span>
+  </button>
+  <label className="travel-place">
+   <select aria-label="Travel destination" autoFocus={!move} value={plan.target} onChange={e => plan.choose(e.target.value)}>
+    <option value="">Choose a destination</option>
+    {names.map(id => <option key={id} value={id}>{regions[id].name} · {reachable.get(id)} {reachable.get(id) === 1 ? 'step' : 'steps'}</option>)}
+   </select>
+   <small title={route}>{name} · {power && routes.length === 1 && `${power.name} · `}{byAir ? 'Flight from' : 'From'} {regions[hero.location].name}{via && ` via ${via}`}</small>
+  </label>
+  {routes.length > 1 && <select className="travel-options" aria-label="Travel route" value={move ? routes.indexOf(move) : 0} onChange={e => chooseRoute(Number(e.target.value))}>
+   {routes.map((r, i) => <option key={i} value={i}>{r.power ? card(p, r.power).name : 'Travel'} · {r.path.map(id => regions[id].name).join(' → ')}</option>)}
+  </select>}
+  <output className={`travel-arrival ${forced ? 'forced' : ''}`} aria-live="polite" title={threats.join(' · ')}>
+   <Icon name={forced ? 'swords' : threats.length ? 'shield' : move ? 'pin' : 'compass'} size={18}/>
+   <span>{!move ? 'Pick a highlighted region' : threats.length ? threats.join(' · ') : 'No creatures'}
+    {forced && <strong>Challenge next</strong>}
+   </span>
+  </output>
+  <button className="icon-button" title="Region details in fullscreen (F)" aria-label="Open fullscreen map" onClick={inspect}><Icon name="expand" size={16}/></button>
+  <button className="gold-button travel-confirm" disabled={!move} onClick={() => move && confirm(move)}>
+   <Icon name={byAir ? 'wind' : 'walk'} size={17}/><span>Travel here<small>1 action{energy > 0 && ` · ${energy} energy`}</small></span>
+  </button>
+ </header>;
+}

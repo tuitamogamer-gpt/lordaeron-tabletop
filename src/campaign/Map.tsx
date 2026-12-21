@@ -5,6 +5,7 @@ import { BASE_PACK as p } from '../data/base';
 import { BOARD, BOARD_VIEW as board, LEGACY_BOARD, ZONE_COLORS, walkingLine } from '../data/board-geometry';
 import { capacity, card, character, contentFor, revised } from '../rules/common';
 import type { Command, Color, Region } from '../rules/model';
+import { canLeaveBlue } from '../rules/movement';
 import { kazzakByElimination, type GameView } from '../rules/view';
 import { bossToken, bountyMarks } from './event-tokens';
 import { clampCamera, OVERVIEW_CAMERA, panCamera, pinchCamera, questMarkers, zoomCamera, questLabel, type Pinch, type QuestMarker } from './map-state';
@@ -20,11 +21,14 @@ import { bossRuleText, eventText } from './event-text';
 import { FLAT_RELIEF, lie, LYING_BOX, LYING_RELIEF, outline, sizeAt } from './lying-board';
 import type { MapDecision } from './map-decision';
 import { MapDecisionBar } from './MapDecision';
+import { flightPath, MapJourney, type Journey } from './MapJourney';
+import { useReducedMotion } from './useReducedMotion';
+import { TravelPicker, type TravelPlan } from './MapTravel';
 
 /** Where the step being announced happened (campaign/stage.ts): the region, and for a journey where it began and the regions it passed. */
 export type Spotlight = { region?: string; from?: string; path?: string[] };
 /** `standing` shows a character in another region than the game has him in: a figure on its way is walked there one region at a time. */
-type Props = { spotlight?: Spotlight; standing?: Record<string,string>; focused: boolean; onToggleFocus: () => void; state: GameView; selected: string; heroId: string; legal: Command[]; onSelect: (id: string) => void; onMove: (c: Command) => void; selectedQuest?: string; onQuest?: (id: string, region: string) => void; onInspectQuest?: (id: string) => void; onHero?: (id: string) => void; controlled?: string[]; /** A decision that is made on the board (map-decision.ts): the map lights the choices and sends the one confirmed. */ decision?: MapDecision; onDecide?: (c: Command) => void; /** Quests whose figures are not laid on the board yet, and the quest whose figures are being laid now: the starting quests are put out one after another (stage.ts > setupBeats). */ veiled?: string[]; arriving?: string; };
+type Props = { travelPlan?: TravelPlan; spotlight?: Spotlight; journey?: Journey; standing?: Record<string,string>; focused: boolean; onToggleFocus: () => void; state: GameView; selected: string; heroId: string; legal: Command[]; onSelect: (id: string) => void; onMove: (c: Command) => void; selectedQuest?: string; onQuest?: (id: string, region: string) => void; onInspectQuest?: (id: string) => void; onHero?: (id: string) => void; controlled?: string[]; /** A decision that is made on the board (map-decision.ts): the map lights the choices and sends the one confirmed. */ decision?: MapDecision; onDecide?: (c: Command) => void; /** Quests whose figures are not laid on the board yet, and the quest whose figures are being laid now: the starting quests are put out one after another (stage.ts > setupBeats). */ veiled?: string[]; arriving?: string; };
 const ratio = board.width / board.height;
 const colorLabel: Record<Color,string> = { green: "green", red: "red", blue: "blue" };
 /** Whether a quest put this figure on the board. Its blue creatures carry no quest (they are nobody's objective), but their id begins with the quest's. */
@@ -33,7 +37,14 @@ const placedBy=(e:{id:string;quest?:string},quest:string)=>e.quest===quest||e.id
 const RAISED_KEY='lordaeron-board-raised';
 /** The live board is shown lying on the table, seen a little from the front (lying-board.ts); a player may prefer it flat. */
 function loadRaised(){try{return localStorage.getItem(RAISED_KEY)!=='flat';}catch{return true;}}
-export default function CampaignMap({ state: game, selected, heroId, legal, onSelect, onMove, focused, onToggleFocus, selectedQuest, onQuest, onInspectQuest, onHero, controlled, spotlight, standing, decision: asked, onDecide, veiled, arriving }: Props) {
+export default function CampaignMap({ state: game, selected: picked, travelPlan: plan, heroId, legal, onSelect, onMove, focused, onToggleFocus, selectedQuest, onQuest, onInspectQuest, onHero, controlled, spotlight, standing: shownAt, journey: travel, decision: asked, onDecide, veiled, arriving }: Props) {
+ const traveller = useRef<SVGGElement>(null), reducedMotion = useReducedMotion();
+ const me=game.heroes.find(h=>h.id===heroId)!, leaveBlue=canLeaveBlue(p,me);
+ const selected=plan?.open?plan.target||me.location:picked;
+ // Only show a live move while it still agrees with the game. The interactive map always shows the current legal positions.
+ const journey = travel && !reducedMotion && !focused && !plan?.open && travel.steps.length > 1 &&
+  game.heroes.some(h => h.id === travel.hero && h.location === travel.steps.at(-1)) ? travel : undefined;
+ const standing = travel && !journey ? undefined : shownAt;
  // The board shows a figure where the hand has it; everything else (routes, legal moves, details) reads the game.
  // While the starting quests are laid out, the figures of a quest not yet reached are not on the board.
  const state=useMemo(()=>{
@@ -66,13 +77,27 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
   const here=decision.sources?.filter(s=>s.region===id)??[],next=here.find(s=>s.creature===creature)??here[0];
   if(next)setPick({key:decision.key,source:next.key});
  };
- const select=(id:string,creature?:string)=>decision?choose(id,creature):onSelect(id);
+ const select=(id:string,creature?:string)=>{
+  if(decision){choose(id,creature);return;}
+  if(plan&&reachable.has(id)){setTokenHelp(null);setShowRules(false);plan.choose(id);return;}
+  if(!plan?.open)onSelect(id);
+ };
  // In the overview the board lies on the table, unless the player prefers it flat: every point is then drawn where it is seen
  // from the front, and whatever stands on the board at the size it has there (lying-board.ts). The fullscreen map is always
  // flat, and there every helper below hands back exactly what the flat board always had.
  const lying=raised&&!focused;
+ // Opening the fullscreen map swaps the projected terrain for the full-size flat map.
+ // Decode it while the table is visible so the route never floats on a blank board.
+ useEffect(() => {
+  if (!raised || typeof Image === 'undefined') return;
+  const terrain = new Image();
+  terrain.fetchPriority = 'low';
+  terrain.src = FLAT_RELIEF;
+  void terrain.decode?.().catch(() => { /* The SVG can still request the terrain on entry. */ });
+ }, [raised]);
  const at=(v:readonly number[])=>lying?lie(v):v;
- const points=(id:string)=>geo.byId[id].points.map(v=>at(v).join(',')).join(' ');
+ const outlines=useMemo(()=>Object.fromEntries(geo.shapes.map(s=>[s.id,s.points.map(v=>lying?lie(v):v).join(' ')])),[geo,lying]);
+ const points=(id:string)=>outlines[id];
  /** The transform of something standing at a point of the board, shifted from that point by a few of its own units. */
  const stand=(x:number,y:number,dx=0,dy=0)=>{if(!lying)return `translate(${x+dx},${y+dy})`;const[X,Y]=lie([x,y]);return `translate(${X},${Y}) scale(${sizeAt(y)})${dx||dy?` translate(${dx},${dy})`:''}`;};
  /** A name keeps its x and y on the flat board; on the lying one it is moved and sized as one piece. */
@@ -83,7 +108,7 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
  const sheet=(inset:number,props:{className?:string;fill?:string;pointerEvents?:'none'})=>lying?<polygon points={outline(inset).map(v=>v.join(',')).join(' ')} {...props}/>:<rect x={board.x+inset} y={board.y+inset} width={board.width-inset*2} height={board.height-inset*2} {...props}/>;
  const fold=(a:number[],b:number[],key?:number)=>{const[x1,y1]=at(a),[x2,y2]=at(b);return <line key={key} x1={x1} y1={y1} x2={x2} y2={y2}/>;};
  /** A flight is drawn as an arc over the board, a walk as the line through the shared border. */
- const arc=(a:readonly number[],b:readonly number[])=>`M${at(a).join(',')} Q${at([(a[0]+b[0])/2,Math.min(a[1],b[1])-100]).join(',')} ${at(b).join(',')}`;
+ const arc=(a:readonly [number, number],b:readonly [number, number])=>flightPath(a,b,lying);
  const walk=(from:string,to:string)=>`M${walkingLine(from,to,geo).map(v=>at(v).join(',')).join(' L')}`;
  const canvas=useRef<HTMLDivElement>(null),entryButton=useRef<HTMLButtonElement>(null),tooltip=useRef<HTMLDivElement>(null);
  const fullscreen=useRef<HTMLDialogElement>(null);
@@ -103,9 +128,10 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
  const markers=useMemo(()=>questMarkers(p,state),[state.quests,state.enemies]);
  // Every token stands inside its own region's border (token-layout.ts).
  const tokenAt=useMemo(()=>boardTokenPositions(p,state,markers,geo),[state.heroes,state.enemies,state.overlord.region,state.world,state.wars,markers,geo]);
- const me=game.heroes.find(h=>h.id===heroId)!;
- const moves=legal.filter((c):c is Extract<Command,{type:'travel'}>=>c.type==='travel'&&c.hero===heroId);
- const reachable=new Map(moves.map(c=>[c.path.at(-1)!,c.path.length]));
+
+ const moves=legal.filter((c):c is Extract<Command,{type:'travel'}>=>c.type==='travel'&&c.hero===heroId&&c.path.length>0);
+ const reachable=new Map<string,number>();
+ for(const c of moves){const target=c.path.at(-1)!;reachable.set(target,Math.min(reachable.get(target)??Infinity,c.path.length));}
  const destinations=moves.filter(c=>c.path.at(-1)===selected),move=destinations[routeIndex]??destinations[0];
  const destination=regionById[selected],here=state.enemies.filter(e=>e.region===selected),localMarkers=markers.filter(m=>m.region===selected);
  const clamp=(next:typeof camera)=>{const el=canvas.current;return el?clampCamera(next,el.clientWidth,el.clientHeight,ratio):next;};
@@ -113,6 +139,7 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
  const reset=()=>setCamera(OVERVIEW_CAMERA);
  const showTokenHelp:ShowTokenHelp=(help,target)=>{
   const el=canvas.current;if(!help||!target||!el){setTokenHelp(null);return;}
+  if(plan?.open&&help.brief&&help.region&&reachable.has(help.region)){setTokenHelp(null);return;}
   // A quest's tag is measured by its own outline: the box of its artwork is wider than what is drawn.
   const outline=target.querySelector?.('.token-hit-area')?.getBoundingClientRect(),bounds=el.getBoundingClientRect(),own=outline&&outline.width>0?outline:target.getBoundingClientRect();
   // The help keeps clear of the whole region it lights, not only of the counter: the region is what must be seen.
@@ -121,7 +148,7 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
   const x=Math.max(144,Math.min(bounds.width-144,token.left+token.width/2-bounds.left));
   const centerY=token.top+token.height/2-bounds.top,below=centerY<bounds.height/2;
   // What a region says of itself is short, and is not followed by advice: it is read in passing, with the pointer on the move.
-  setTokenHelp({...help,hint:focused||help.brief?help.hint:[help.hint,'Open fullscreen to select regions and act on the map.'].filter(Boolean).join(' '),x,y:Math.max(8,Math.min(bounds.height-8,below?token.bottom-bounds.top+12:token.top-bounds.top-12)),below,box:{left:token.left-bounds.left,right:token.right-bounds.left,top:token.top-bounds.top,bottom:token.bottom-bounds.top}});
+  setTokenHelp({...help,hint:focused||plan||help.brief?help.hint:[help.hint,'Open fullscreen to select regions and act on the map.'].filter(Boolean).join(' '),x,y:Math.max(8,Math.min(bounds.height-8,below?token.bottom-bounds.top+12:token.top-bounds.top-12)),below,box:{left:token.left-bounds.left,right:token.right-bounds.left,top:token.top-bounds.top,bottom:token.bottom-bounds.top}});
  };
  useLayoutEffect(()=>{
   const el=canvas.current,tip=tooltip.current;if(!el||!tip||!tokenHelp)return;
@@ -186,14 +213,14 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
  useEffect(()=>setTokenHelp(null),[state.revision,selected]);
  const allRoute=move?[me.location,...move.path]:[];
  const flight=(a:string,b:string)=>!regionById[a].neighbors.includes(b);
- const blockedReason=selected===me.location?"Your hero is here.":controlled&&!controlled.includes(heroId)?`The AI controls ${character(p,heroId).name.split(' ')[0]}. Select one of your own characters, or take control in Characters.`:destination.home&&destination.home!==character(p,heroId).faction?"The opposing faction’s starting region.":state.enemies.some(e=>e.region===me.location&&e.color==='blue')?"Blue creatures: resolve the mandatory Challenge first.":me.actions<1?"This hero has used both actions.":character(p,heroId).faction!==state.faction?"It is not this hero’s faction’s turn.":state.phase!=='actions'?"Travel is available during the party’s action phase.":!moves.length?"Travel is currently unavailable.":"Outside this action’s range or blocked by blue creatures.";
+ const blockedReason=selected===me.location?"Your hero is here.":controlled&&!controlled.includes(heroId)?`The AI controls ${character(p,heroId).name.split(' ')[0]}. Select one of your own characters, or take control in Characters.`:destination.home&&destination.home!==character(p,heroId).faction?"The opposing faction’s starting region.":!leaveBlue&&state.enemies.some(e=>e.region===me.location&&e.color==='blue')?"Blue creatures: resolve the mandatory Challenge first.":me.actions<1?"This hero has used both actions.":character(p,heroId).faction!==state.faction?"It is not this hero’s faction’s turn.":state.phase!=='actions'?"Travel is available during the party’s action phase.":!moves.length?"Travel is currently unavailable.":"Outside this action’s range or blocked by blue creatures.";
  const mine=character(p,heroId).name.split(' ')[0];
  /** How the character in hand stands to a region: there already, within this Travel action, or farther. Nothing when he cannot travel now. */
  const reach=(region:string)=>region===me.location?`${mine} stands here.`:reachable.has(region)?`${mine} reaches it with this Travel action (${reachable.get(region)} ${reachable.get(region)===1?'region':'regions'}).`:moves.length?`Farther than ${mine} travels with one action.`:'';
  /** The creatures of a region as a line each: "1 × Ghoul · green · quest H08 Legacy of Evil". */
  const stands=(region:string)=>creatureStacks(state.enemies.filter(e=>e.region===region)).map(stack=>{
   const quests=[...new Set(state.enemies.filter(e=>e.region===region&&e.creature===stack.creature&&e.color===stack.color).map(e=>e.quest).filter((id):id is string=>!!id&&state.quests.includes(id)))];
-  return `${stack.count} × ${p.creatures.find(c=>c.id===stack.creature)!.name} · ${stack.color}${stack.color==='blue'?' · stops movement':quests.length?` · quest ${quests.map(id=>`${questLabel(p,id)} ${p.quests.find(q=>q.id===id)!.name}`).join(', ')}`:''}`;
+  return `${stack.count} × ${p.creatures.find(c=>c.id===stack.creature)!.name} · ${stack.color}${stack.color==='blue'?(leaveBlue?'':' · stops movement'):quests.length?` · quest ${quests.map(id=>`${questLabel(p,id)} ${p.quests.find(q=>q.id===id)!.name}`).join(', ')}`:''}`;
  });
  /** What stands where the journey in hand would end: said beside the button that makes it. */
  const arrival=stands(selected);
@@ -206,7 +233,7 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
  const creatureHelp=(stack:ReturnType<typeof creatureStacks>[number],region:string):TokenHelp=>{
   const enemies=state.enemies.filter(e=>e.region===region&&e.creature===stack.creature&&e.color===stack.color),creature=p.creatures.find(c=>c.id===stack.creature)!,stats=encounterProfile(state,enemies[0].id)!;
   const quests=[...new Set(enemies.map(e=>e.quest).filter((id):id is string=>!!id&&state.quests.includes(id)))].map(id=>`${questLabel(p,id)} · ${p.quests.find(q=>q.id===id)!.name}`);
-  return {region,where:`Stands in ${regionById[region].name}`,title:`${stack.count} × ${creature.name}`,category:`${stack.color} ${stack.count===1?'creature':'creatures'}`,summary:stack.color==='blue'?'Entering this region ends Travel. Your next action must be Challenge.':'Quest creatures. Defeat the matching group with a Challenge action.',details:[`Each: threat ${stats.threat}+ · ${stats.attack} attack · ${stats.health} health`,...(quests.length?quests.map(q=>`${stack.color==='blue'?'Placed by':'Objective for'} ${q}`):['No active quest association.']),creature.description],hint:[reach(region),stack.color==='blue'?'Blue creatures do not count toward quest completion.':''].filter(Boolean).join(' ')||'Select the region to inspect its creatures and quests.'};
+  return {region,where:`Stands in ${regionById[region].name}`,title:`${stack.count} × ${creature.name}`,category:`${stack.color} ${stack.count===1?'creature':'creatures'}`,summary:stack.color==='blue'?(leaveBlue?`${mine} can travel past these creatures.`:'Entering this region ends Travel. Your next action must be Challenge.'): 'Quest creatures. Defeat the matching group with a Challenge action.',details:[`Each: threat ${stats.threat}+ · ${stats.attack} attack · ${stats.health} health`,...(quests.length?quests.map(q=>`${stack.color==='blue'?'Placed by':'Objective for'} ${q}`):['No active quest association.']),creature.description],hint:[reach(region),stack.color==='blue'?'Blue creatures do not count toward quest completion.':''].filter(Boolean).join(' ')||'Select the region to inspect its creatures and quests.'};
  };
  /** What a town, flight path or graveyard mark says when it is pointed at: whose it is, what it is for, and whether the character in hand may use it. */
  const serviceHelp=(service:Service,r:Region):TokenHelp=>{
@@ -216,28 +243,16 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
  const boss=p.overlords.find(o=>o.id===state.overlord.id)!,bossStats=encounterProfile(state,boss.id)!;
  // What is lit: the region of the thing whose help is shown, else the region under the pointer.
  const lit=tokenHelp?.region??pointed;
- const map=<section className={`campaign-map territorial-map ${focused?'interacting':'overview'} ${strongBorders?'strong-borders':''} ${lying?'raised':''} ${decision?'deciding':''}`} aria-label="Map of Lordaeron">
-  <div className="map-toolbar"><span><Icon name="compass"/>LORDAERON <small>67 REGIONS · 7 ZONES</small></span><div>
-   {focused&&<><select className="map-jump" aria-label="Find a region" value={selected} onChange={e=>{onSelect(e.target.value);focusRegion(e.target.value);}}>{regions.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select><button className="icon-button" aria-label="Find your hero" onClick={()=>{onSelect(me.location);focusRegion(me.location);}}><Icon name="target"/></button><button className="icon-button" aria-label="Zoom out" onClick={()=>changeZoom(-.25)} disabled={camera.zoom===1}><Icon name="minus"/></button><output className="map-zoom" aria-label="Map zoom">{Math.round(camera.zoom*100)}%</output><button className="icon-button" aria-label="Zoom in" onClick={()=>changeZoom(.25)} disabled={camera.zoom===4}><Icon name="plus"/></button><button className="icon-button" title="Entire map (0)" aria-label="Entire map" onClick={reset}><Icon name="reset"/></button><button className={`icon-button ${showLabels?'selected':''}`} aria-label="Region labels" aria-pressed={showLabels} onClick={()=>setShowLabels(v=>!v)}><Icon name="pin"/></button></>}
-   {!focused&&<button className="map-border-toggle" aria-pressed={raised} title={raised?'The board lies on the table, seen slightly from the front. Press for a flat view.':'The board is shown flat. Press to lay it on the table.'} onClick={()=>setRaised(v=>{try{localStorage.setItem(RAISED_KEY,v?'flat':'raised');}catch{/* the choice lasts until the tab closes */}return !v;})}><Icon name="layers" size={14}/>3D</button>}
-   <button className="map-border-toggle" aria-pressed={strongBorders} onClick={()=>setStrongBorders(v=>!v)}><Icon name="map" size={14}/>Borders</button>
-   <button className="icon-button" aria-label="Map rules" aria-expanded={showRules} onClick={()=>setShowRules(v=>!v)}><Icon name="help"/></button>
-   <button ref={entryButton} className="map-interact" aria-pressed={focused} onClick={onToggleFocus}><Icon name={focused?'x':'expand'} size={15}/>{decision?'Look at the table':focused?"Done interacting":'Interact with map'}<kbd>{focused?'ESC':'F'}</kbd></button>
-  </div></div>
-  {showRules&&<div className="map-rules"><strong>One Travel action = up to 2 regions</strong><span>Colored shared border: passable. Black edge: impassable terrain. Regions touching only at a corner are not connected.</span><span>A friendly flight costs 1 step. Entering a region with blue creatures ends movement; your next action must be Challenge. You cannot enter the opposing starting region.</span><span>Towns and flight paths carry their faction’s colour: red for the Horde, blue for the Alliance, both colours where both factions use them. Only your own faction’s serve you: the Town action and the better rest in a town, one step between any two flight paths.</span><a href="https://images-cdn.fantasyflightgames.com/ffg_content/WoWBG/wowrules.pdf#page=9" target="_blank" rel="noreferrer">Rulebook · pp. 9–10</a></div>}
-  <div ref={canvas} className={`campaign-map-scroll ${dragging?'dragging':''}`} tabIndex={0} role="region" aria-label={focused?"Interactive map: scroll or drag to pan, Control and wheel or plus and minus to zoom, 0 for overview, Escape to exit":"Entire board overview"}
-   onKeyDownCapture={e=>{if(!focused&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();}}}
-   onKeyDown={e=>{if(!focused)return;if(['+','=','-','0','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();if(e.key==='Escape')onToggleFocus();else if(e.key==='0')reset();else if(e.key==='+'||e.key==='=')changeZoom(.25);else if(e.key==='-')changeZoom(-.25);else setCamera(c=>clamp({...c,x:c.x+(e.key==='ArrowLeft'?70:e.key==='ArrowRight'?-70:0),y:c.y+(e.key==='ArrowUp'?70:e.key==='ArrowDown'?-70:0)}));}}}
-   onPointerDown={e=>{if(!focused||e.button!==0){didDrag.current=false;return;}setTokenHelp(null);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(pointers.current.size===2){drag.current=null;didDrag.current=true;setDragging(true);for(const id of pointers.current.keys())try{e.currentTarget.setPointerCapture(id);}catch{/* the pointer already lifted */}pinch.current={camera:cameraNow.current,...gesture()};}
-    else if(pointers.current.size===1){didDrag.current=false;drag.current={x:e.clientX,y:e.clientY,panX:camera.x,panY:camera.y};}}}
-   onPointerMove={e=>{if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    const el=canvas.current;if(pinch.current&&pointers.current.size>=2&&el){const g=gesture();setCamera(pinchCamera(pinch.current,g.mid,g.distance,el.clientWidth,el.clientHeight,ratio));return;}
-    const start=drag.current;if(!start)return;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5){didDrag.current=true;setDragging(true);e.currentTarget.setPointerCapture(e.pointerId);setCamera(c=>clamp({...c,x:start.panX+e.clientX-start.x,y:start.panY+e.clientY-start.y}));}}}
-   onPointerUp={release}
-   onPointerCancel={e=>{release(e);if(!pointers.current.size)didDrag.current=false;}}
-   onClickCapture={e=>{if(!focused||didDrag.current){e.preventDefault();e.stopPropagation();didDrag.current=false;}}}>
-   <svg viewBox={`${board.x} ${board.y} ${board.width} ${board.height}`} style={lying?undefined:{transform:`translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})`}} role="group" aria-label="2D board with 67 bordered regions">
+ // Hover only previews a route. A click pins it until the player confirms a move or cancels.
+ const hoverMove=plan&&!plan.target&&lit?moves.find(c=>c.path.at(-1)===lit):undefined;
+ const preview=hoverMove??move;
+ const tracked=!focused&&!journey&&!plan?.open&&selectedQuest?localMarkers.find(m=>m.quest.id===selectedQuest):undefined;
+ const trackedRoute=tracked&&!hoverMove;
+ // Draw the counter in hand over companions at either end, without changing their layout order.
+ const counters=journey?[...state.heroes].sort((a,b)=>Number(a.id===journey.hero)-Number(b.id===journey.hero)):state.heroes;
+ const step=journey&&Math.max(journey.at,1);
+ // The printed board has thousands of SVG elements. A hover, camera change or move affects only the layers above it.
+ const surface=useMemo(()=><>
     <defs>
      <clipPath id="map-portrait"><circle r="12"/></clipPath>
      <filter id="token-shadow"><feDropShadow dx="0" dy="2" stdDeviation="2" floodOpacity=".8"/></filter>
@@ -261,6 +276,34 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
     <g className="board-folds" pointerEvents="none">{[1,2].map(i=>fold([board.x+board.width*i/3,board.y],[board.x+board.width*i/3,board.y+board.height],i))}{fold([board.x,board.y+board.height/2],[board.x+board.width,board.y+board.height/2])}</g>
     {sheet(4,{className:'board-frame',pointerEvents:'none'})}
     {lying&&sheet(0,{className:'board-light',fill:'url(#board-light)',pointerEvents:'none'})}
+ </>,[geo,regions,lying,strongBorders]);
+ const map=<section className={`campaign-map territorial-map ${focused?'interacting':'overview'} ${strongBorders?'strong-borders':''} ${lying?'raised':''} ${decision?'deciding':''} ${plan?'can-plan':''} ${plan?.open?'planning':''}`} aria-label="Map of Lordaeron">
+  <div className="map-toolbar">
+  {plan?.open&&<TravelPicker plan={plan} state={game} hero={me} regions={regionById} reachable={reachable} routes={destinations} move={move} chooseRoute={setRouteIndex}
+   inspect={()=>{onSelect(selected);setShowDetails(!!move);plan.cancel();onToggleFocus();}}
+   confirm={command=>{plan.cancel();onSelect(selected);onMove(command);}}/>}
+  <span><Icon name="compass"/>LORDAERON <small>67 REGIONS · 7 ZONES</small></span><div inert={plan?.open}>
+   {focused&&<><select className="map-jump" aria-label="Find a region" value={selected} onChange={e=>{onSelect(e.target.value);focusRegion(e.target.value);}}>{regions.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select><button className="icon-button" aria-label="Find your hero" onClick={()=>{onSelect(me.location);focusRegion(me.location);}}><Icon name="target"/></button><button className="icon-button" aria-label="Zoom out" onClick={()=>changeZoom(-.25)} disabled={camera.zoom===1}><Icon name="minus"/></button><output className="map-zoom" aria-label="Map zoom">{Math.round(camera.zoom*100)}%</output><button className="icon-button" aria-label="Zoom in" onClick={()=>changeZoom(.25)} disabled={camera.zoom===4}><Icon name="plus"/></button><button className="icon-button" title="Entire map (0)" aria-label="Entire map" onClick={reset}><Icon name="reset"/></button><button className={`icon-button ${showLabels?'selected':''}`} aria-label="Region labels" aria-pressed={showLabels} onClick={()=>setShowLabels(v=>!v)}><Icon name="pin"/></button></>}
+   {!focused&&<button className="map-border-toggle" aria-pressed={raised} title={raised?'The board lies on the table, seen slightly from the front. Press for a flat view.':'The board is shown flat. Press to lay it on the table.'} onClick={()=>setRaised(v=>{try{localStorage.setItem(RAISED_KEY,v?'flat':'raised');}catch{/* the choice lasts until the tab closes */}return !v;})}><Icon name="layers" size={14}/>3D</button>}
+   <button className="map-border-toggle" aria-pressed={strongBorders} onClick={()=>setStrongBorders(v=>!v)}><Icon name="map" size={14}/>Borders</button>
+   <button className="icon-button" aria-label="Map rules" aria-expanded={showRules} onClick={()=>setShowRules(v=>!v)}><Icon name="help"/></button>
+   <button ref={entryButton} className="map-interact" aria-pressed={focused} onClick={onToggleFocus}><Icon name={focused?'x':'expand'} size={15}/>{decision?'Look at the table':focused?"Done interacting":'Interact with map'}<kbd>{focused?'ESC':'F'}</kbd></button>
+  </div></div>
+  {showRules&&!plan?.open&&<div className="map-rules"><strong>One Travel action = up to 2 regions</strong><span>Colored shared border: passable. Black edge: impassable terrain. Regions touching only at a corner are not connected.</span><span>A friendly flight costs 1 step. Entering a region with blue creatures ends movement; your next action must be Challenge. You cannot enter the opposing starting region.</span><span>Towns and flight paths carry their faction’s colour: red for the Horde, blue for the Alliance, both colours where both factions use them. Only your own faction’s serve you: the Town action and the better rest in a town, one step between any two flight paths.</span><a href="https://images-cdn.fantasyflightgames.com/ffg_content/WoWBG/wowrules.pdf#page=9" target="_blank" rel="noreferrer">Rulebook · pp. 9–10</a></div>}
+  <div ref={canvas} className={`campaign-map-scroll ${dragging?'dragging':''}`} tabIndex={0} role="region" aria-label={focused?"Interactive map: scroll or drag to pan, Control and wheel or plus and minus to zoom, 0 for overview, Escape to exit":"Entire board overview"}
+   onKeyDownCapture={e=>{if(!focused&&!plan&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();}}}
+   onKeyDown={e=>{if(!focused)return;if(['+','=','-','0','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();if(e.key==='Escape')onToggleFocus();else if(e.key==='0')reset();else if(e.key==='+'||e.key==='=')changeZoom(.25);else if(e.key==='-')changeZoom(-.25);else setCamera(c=>clamp({...c,x:c.x+(e.key==='ArrowLeft'?70:e.key==='ArrowRight'?-70:0),y:c.y+(e.key==='ArrowUp'?70:e.key==='ArrowDown'?-70:0)}));}}}
+   onPointerDown={e=>{if(!focused||e.button!==0){didDrag.current=false;return;}setTokenHelp(null);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.current.size===2){drag.current=null;didDrag.current=true;setDragging(true);for(const id of pointers.current.keys())try{e.currentTarget.setPointerCapture(id);}catch{/* the pointer already lifted */}pinch.current={camera:cameraNow.current,...gesture()};}
+    else if(pointers.current.size===1){didDrag.current=false;drag.current={x:e.clientX,y:e.clientY,panX:camera.x,panY:camera.y};}}}
+   onPointerMove={e=>{if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const el=canvas.current;if(pinch.current&&pointers.current.size>=2&&el){const g=gesture();setCamera(pinchCamera(pinch.current,g.mid,g.distance,el.clientWidth,el.clientHeight,ratio));return;}
+    const start=drag.current;if(!start)return;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5){didDrag.current=true;setDragging(true);e.currentTarget.setPointerCapture(e.pointerId);setCamera(c=>clamp({...c,x:start.panX+e.clientX-start.x,y:start.panY+e.clientY-start.y}));}}}
+   onPointerUp={release}
+   onPointerCancel={e=>{release(e);if(!pointers.current.size)didDrag.current=false;}}
+   onClickCapture={e=>{if((!focused&&!plan)||didDrag.current){e.preventDefault();e.stopPropagation();didDrag.current=false;}}}>
+   <svg viewBox={`${board.x} ${board.y} ${board.width} ${board.height}`} style={lying?undefined:{transform:`translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})`}} role="group" aria-label="2D board with 67 bordered regions">
+    {surface}
     <g className="map-field-layer">{regions.map(r=>{
      const active=!decision&&r.id===selected,can=reachable.has(r.id),target=markers.some(m=>m.region===r.id&&m.quest.id===selectedQuest),[x,y]=centers[r.id],places=placeNames(r),lines=labelLines(r.name);
      return <g key={r.id}>
@@ -293,7 +336,7 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
     <g className="map-wars" pointerEvents="none">{state.wars.map(w=>centers[w.regions[0]]&&centers[w.regions[1]]?<g key={w.id} className={warShown===w.id?'shown':''} data-war={w.id}>{w.regions.map(id=><polygon key={id} points={points(id)}/>)}<path d={`M${at(centers[w.regions[0]]).join(',')} L${at(centers[w.regions[1]]).join(',')}`}/></g>:null)}</g>
     {/* The regions where the figures of the quest being laid out take their places. */}
     {arriving&&<g className={`map-arrival ${p.quests.find(q=>q.id===arriving)?.faction??''}`} key={arriving} pointerEvents="none">{[...new Set(state.enemies.filter(e=>placedBy(e,arriving)).map(e=>e.region))].filter(id=>centers[id]).map(id=><polygon key={id} points={points(id)}/>)}</g>}
-    {spotlight?.region&&centers[spotlight.region]&&<g className="map-spotlight" key={`${spotlight.from}:${spotlight.path?.join()}:${spotlight.region}`} pointerEvents="none">
+    {!journey&&spotlight?.region&&centers[spotlight.region]&&<g className="map-spotlight" key={`${spotlight.from}:${spotlight.path?.join()}:${spotlight.region}`} pointerEvents="none">
      {spotlight.from&&spotlight.path?.map((id,i,all)=>{const from=i?all[i-1]:spotlight.from!;if(!centers[from]||!centers[id])return null;return <path key={i} className="spotlight-route" d={flight(from,id)?arc(centers[from],centers[id]):walk(from,id)}/>;})}
      <polygon className="spotlight-field" points={points(spotlight.region)}/>
      {(()=>{const[cx,cy]=at(centers[spotlight.region]);return <circle className="spotlight-ring" cx={cx} cy={cy} r={lying?30*sizeAt(centers[spotlight.region][1]):30}/>;})()}
@@ -302,9 +345,10 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
     {lit&&centers[lit]&&<g className="map-pointed" key={lit} pointerEvents="none"><polygon className="pointed-field" points={points(lit)}/></g>}
     {/* Where the selected region's flight path leads, in its faction's colour: every other flight path of that faction. */}
     {focused&&destination.flight&&centers[selected]&&<g className="map-flight-network" pointerEvents="none">{(['horde','alliance'] as const).flatMap(f=>flightsFrom(regions,destination,f).map(to=><path key={`${f}:${to.id}`} className={f} data-flight={`${f}:${to.id}`} d={arc(centers[selected],centers[to.id])}/>))}</g>}
-    {move&&<g className="map-route" pointerEvents="none">{move.path.map((id,i)=>{
-     const from=allRoute[i],[bx,by]=centers[id],air=flight(from,id),line=air?arc(centers[from],centers[id]):walk(from,id);
-     return <g key={i}><path d={line} className={air?`flight-route ${character(p,heroId).faction}`:'walking-route'}/>{lying?<g transform={stand(bx,by)}><circle cy="-25" r="12"/><text y="-21" textAnchor="middle">{i+1}</text></g>:<><circle cx={bx} cy={by-25} r="12"/><text x={bx} y={by-21} textAnchor="middle">{i+1}</text></>}</g>;
+    {journey&&<MapJourney key={`journey:${lying}:${journey.hero}:${journey.steps.join()}`} journey={journey} game={game} geo={geo} lying={lying} token={traveller}/>}
+    {!journey&&preview&&<g className={`map-route ${hoverMove?'preview':trackedRoute?'tracked':''}`} pointerEvents="none">{preview.path.map((id,i)=>{
+     const from=i?preview.path[i-1]:me.location,[bx,by]=centers[id],air=flight(from,id),line=air?arc(centers[from],centers[id]):walk(from,id);
+     return <g key={i}>{(plan?.open||trackedRoute)&&<path className="route-bed" d={line}/>}<path d={line} className={air?`flight-route ${character(p,heroId).faction}`:'walking-route'}/>{lying?<g transform={stand(bx,by)}><circle cy="-25" r="12"/><text y="-21" textAnchor="middle">{i+1}</text></g>:<><circle cx={bx} cy={by-25} r="12"/><text x={bx} y={by-21} textAnchor="middle">{i+1}</text></>}</g>;
     })}</g>}
     {regions.map(r=>{
      const [x,y]=centers[r.id],enemies=state.enemies.filter(e=>e.region===r.id);
@@ -314,13 +358,13 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
      // or lifting it draws them anew, so that they do not glide between the two views the way they glide between regions.
      return <g key={`${r.id}${lying?':lying':''}`} className="map-tokens">
       {stacks.map(stack=>{const[sx,sy]=tokenAt[`c:${r.id}:${stack.creature}:${stack.color}`]??[x,y+38];const fresh=!!arriving&&state.enemies.some(e=>e.region===r.id&&e.creature===stack.creature&&e.color===stack.color&&placedBy(e,arriving)),order=arriving?[...new Set(state.enemies.filter(e=>placedBy(e,arriving)).map(e=>e.region))].indexOf(r.id):0;const token=<MapPortraitToken key={stack.creature+stack.color} kind="creature" {...piece(sx,sy)} color={stack.color} count={stack.count} name={p.creatures.find(c=>c.id===stack.creature)!.name} label={`${stack.count} × ${p.creatures.find(c=>c.id===stack.creature)!.name} · ${colorLabel[stack.color]} · ${r.name}`} src={`/assets/tokens/plastic/${stack.creature}-${stack.color}.webp`} onClick={()=>select(r.id,stack.color==='blue'?stack.creature:undefined)} help={creatureHelp(stack,r.id)} onHelp={showTokenHelp}/>;/* A figure being laid out is set down from above, one region after another. */return fresh?<g key={`arriving:${stack.creature}${stack.color}`} className="token-arrival" style={{'--i':Math.max(0,order)} as CSSProperties}>{token}</g>:token;})}
-      {tokens.map((m,i)=>{const help=questHelp(m);return <g key={m.quest.id} role="button" tabIndex={0} aria-label={`${m.label} · ${m.quest.name} · ${m.remaining} objectives · ${r.name}`} aria-describedby={`quest-help-${m.quest.id}-${r.id}`} className={`quest-map-token ${m.quest.faction} ${selectedQuest===m.quest.id?'active':''} ${arriving===m.quest.id?'arriving':''}`} transform={stand(...(tokenAt[`q:${r.id}:${m.quest.id}`]??[x+36,y-22+i*23]) as [number,number])} onPointerEnter={e=>showTokenHelp(help,e.currentTarget)} onPointerLeave={()=>showTokenHelp(null)} onFocus={e=>showTokenHelp(help,e.currentTarget)} onBlur={()=>showTokenHelp(null)} onClick={()=>{select(r.id);if(!decision)onQuest?.(m.quest.id,r.id);}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(r.id);if(!decision)onQuest?.(m.quest.id,r.id);}}}><title>{`${m.quest.name} · ${m.remaining} objectives`}</title><desc id={`quest-help-${m.quest.id}-${r.id}`}>{[help.category,help.summary,...help.details??[],help.hint].join('. ')}</desc><rect className="token-hit-area" x={-TAG.w/2-3} y={-TAG.h/2-3} width={TAG.w+6} height={TAG.h+6} rx="5"/><BoardTokenArt index={m.quest.faction==='horde'?0:1} x={-TAG.w/2} y={-TAG.h/2} width={TAG.w} height={TAG.h}/><text textAnchor="middle" y="3.5">{m.label}</text></g>;})}
+      {tokens.map((m,i)=>{const help=questHelp(m);return <g key={m.quest.id} role="button" tabIndex={0} aria-label={`${m.label} · ${m.quest.name} · ${m.remaining} objectives · ${r.name}`} aria-describedby={`quest-help-${m.quest.id}-${r.id}`} className={`quest-map-token ${m.quest.faction} ${selectedQuest===m.quest.id?'active':''} ${arriving===m.quest.id?'arriving':''}`} transform={stand(...(tokenAt[`q:${r.id}:${m.quest.id}`]??[x+36,y-22+i*23]) as [number,number])} onPointerEnter={e=>showTokenHelp(help,e.currentTarget)} onPointerLeave={()=>showTokenHelp(null)} onFocus={e=>showTokenHelp(help,e.currentTarget)} onBlur={()=>showTokenHelp(null)} onClick={()=>{if(!plan||plan.open||!onQuest)select(r.id);if(!decision&&!plan?.open)onQuest?.(m.quest.id,r.id);}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!plan||plan.open||!onQuest)select(r.id);if(!decision&&!plan?.open)onQuest?.(m.quest.id,r.id);}}}><title>{`${m.quest.name} · ${m.remaining} objectives`}</title><desc id={`quest-help-${m.quest.id}-${r.id}`}>{[help.category,help.summary,...help.details??[],help.hint].join('. ')}</desc><rect className="token-hit-area" x={-TAG.w/2-3} y={-TAG.h/2-3} width={TAG.w+6} height={TAG.h+6} rx="5"/><BoardTokenArt index={m.quest.faction==='horde'?0:1} x={-TAG.w/2} y={-TAG.h/2} width={TAG.w} height={TAG.h}/><text textAnchor="middle" y="3.5">{m.label}</text></g>;})}
      </g>;
     })}
     {/* The characters' counters stand in a layer of their own, so that a counter stays the same element when its character
-        changes region: only then can it be seen walking there (stage.css). Inside its region's group it was drawn anew in
+        changes region: only then can it be seen walking there (MapJourney.tsx). Inside its region's group it was drawn anew in
         each region, and never moved. */}
-    <g key={lying?'heroes:lying':'heroes'} className="map-tokens map-heroes">{state.heroes.map(h=>{const r=regionById[h.location];if(!r||!centers[r.id])return null;const [x,y]=centers[r.id],people=state.heroes.filter(v=>v.location===r.id),i=people.findIndex(v=>v.id===h.id),d=character(p,h.id),cap=capacity(p,h),marked=bountyMarks(state.world).includes(h.id),[hx,hy]=tokenAt[`h:${h.id}`]??[x+(i-(people.length-1)/2)*49,y-43];return <MapPortraitToken key={h.id} kind="hero" {...piece(hx,Math.max(board.y+40,hy))} src={SCANS.counters[h.id]??`/assets/portraits/${h.id}.webp`} bare={!!SCANS.counters[h.id]} name={d.name} label={`${d.name} · level ${h.level} · ${r.name}${marked?' · Bounty':''}`} color={d.faction} active={h.id===heroId} level={h.level} onClick={()=>{select(r.id);if(!decision)onHero?.(h.id);}} help={{region:r.id,where:`Stands in ${r.name}`,title:d.name,category:`${d.faction==='horde'?'Horde':'Alliance'} ${d.classId} · level ${h.level}`,summary:r.name,details:[`${h.health} / ${cap.health} health · ${h.energy} / ${cap.energy} energy`,`${h.gold} gold · ${h.actions} / 2 actions remaining`,...(marked?[`Bounty: the first marked character defeated in PvP pays every character of the other faction 3 XP.`]:[])],hint:'Select to control or inspect this character.'}} onHelp={showTokenHelp} bounty={marked}/>;})}</g>
+    <g key={lying?'heroes:lying':'heroes'} className="map-tokens map-heroes">{counters.map(h=>{const r=regionById[h.location];if(!r||!centers[r.id])return null;const [x,y]=centers[r.id],people=state.heroes.filter(v=>v.location===r.id),i=people.findIndex(v=>v.id===h.id),d=character(p,h.id),cap=capacity(p,h),marked=bountyMarks(state.world).includes(h.id),[hx,hy]=tokenAt[`h:${h.id}`]??[x+(i-(people.length-1)/2)*49,y-43];return <MapPortraitToken key={h.id} tokenRef={journey?.hero===h.id?traveller:undefined} kind="hero" {...piece(hx,Math.max(board.y+40,hy))} src={SCANS.counters[h.id]??`/assets/portraits/${h.id}.webp`} bare={!!SCANS.counters[h.id]} name={d.name} label={`${d.name} · level ${h.level} · ${r.name}${marked?' · Bounty':''}`} color={d.faction} active={h.id===heroId} level={h.level} onClick={()=>{if(!plan||plan.open||!onHero)select(r.id);if(!decision&&!plan?.open)onHero?.(h.id);}} help={{region:r.id,where:`Stands in ${r.name}`,title:d.name,category:`${d.faction==='horde'?'Horde':'Alliance'} ${d.classId} · level ${h.level}`,summary:r.name,details:[`${h.health} / ${cap.health} health · ${h.energy} / ${cap.energy} energy`,`${h.gold} gold · ${h.actions} / 2 actions remaining`,...(marked?[`Bounty: the first marked character defeated in PvP pays every character of the other faction 3 XP.`]:[])],hint:'Select to control or inspect this character.'}} onHelp={showTokenHelp} bounty={marked}/>;})}</g>
     {state.overlord.region&&centers[state.overlord.region]&&<MapPortraitToken key={lying?'lying':'flat'} kind="overlord" {...piece((tokenAt.overlord??centers[state.overlord.region])[0],Math.max(board.y+44,(tokenAt.overlord??[0,centers[state.overlord.region][1]-40])[1]))} src={SCANS.tokens[state.overlord.id]??`/assets/portraits/${state.overlord.id}.webp`} bare={!!SCANS.tokens[state.overlord.id]} name={boss.name} label={`Overlord · ${boss.name} · ${regionById[state.overlord.region].name}`} onClick={()=>select(state.overlord.region)} help={{region:state.overlord.region,where:`Stands in ${regionById[state.overlord.region].name}`,title:boss.name,category:'Overlord · campaign objective',summary:`Defeat the Overlord in ${regionById[state.overlord.region].name}.`,details:[`Threat ${bossStats.threat}+ · ${bossStats.attack} attack · ${bossStats.health} health`,bossRuleText(boss.combat)],hint:'Select this region to plan your party’s final challenge.'}} onHelp={showTokenHelp}/>}
     {(state.world??[]).filter(w=>!w.cleared).flatMap(w=>{const e=p.events.find(e=>e.id===w.id)!;return(e.boss?[e.boss.region]:e.script==='plague'?w.tokens:[]).map(id=>{const [x,y]=centers[id],help:TokenHelp={region:id,where:`In ${regionById[id].name}`,title:e.name,category:e.boss?'World encounter':'Plague token',summary:eventText(e),...(e.boss?{details:[`${bossToken(e.id).name}: threat ${e.boss.stats.threat}+ · ${e.boss.stats.attack} attack · ${e.boss.stats.health} health`]}:{}),hint:'Select to inspect this region.'};return <g className="world-map-marker" key={`${w.id}-${id}`} transform={stand(...(tokenAt[`w:${id}:${w.id}`]??[x-31,y+19]) as [number,number])} role="button" tabIndex={0} aria-label={`${e.name} · ${regionById[id].name}`} aria-describedby={`event-help-${w.id}-${id}`} onPointerEnter={ev=>showTokenHelp(help,ev.currentTarget)} onPointerLeave={()=>showTokenHelp(null)} onFocus={ev=>showTokenHelp(help,ev.currentTarget)} onBlur={()=>showTokenHelp(null)} onClick={()=>select(id)} onKeyDown={ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();select(id);}}}><title>{e.name}</title><desc id={`event-help-${w.id}-${id}`}>{[help.summary,...help.details??[]].join(' ')}</desc>{e.boss?(()=>{const token=bossToken(e.id),clip=`boss-clip-${w.id}`;return <g className="boss-token-body" data-boss-token={e.id}>
       <defs><clipPath id={clip}><circle r="21.5"/></clipPath></defs>
@@ -345,6 +389,15 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
      {decision.piece&&tokenAt[decision.piece.token]&&<circle className="held" transform={stand(tokenAt[decision.piece.token][0],tokenAt[decision.piece.token][1])} r={decision.piece.token==='overlord'?34:29}/>}
      {chosen&&centers[chosen.region]&&<g className="decision-landing" transform={stand(centers[chosen.region][0],centers[chosen.region][1],0,24)}><circle r="14"/><path d="M-6 0 L-1.5 4.5 L6.5 -5"/></g>}
     </g>}
+    {tracked&&!lit&&(()=>{
+     // A journal reference stays readable at overview scale. Place it outside the region, clear of its own counters.
+     const shape=geo.byId[selected],edge=Math.max(...shape.points.map(point=>point[1])),above=edge>board.y+board.height-75;
+     const y=above?Math.min(...shape.points.map(point=>point[1]))-31:edge+31;
+     return <g className="tracked-quest" key={tracked.quest.id} transform={stand(shape.center[0],y)} pointerEvents="none" aria-hidden="true">
+      <path d="M-42 -18 H-10 L0 -31 L10 -18 H42 L47 0 L42 18 H-42 L-47 0 Z" transform={above?'rotate(180)':undefined}/>
+      <text textAnchor="middle" y="8">{tracked.label}</text>
+     </g>;
+    })()}
     {lit&&centers[lit]&&<g className="map-pointed-pieces" pointerEvents="none">
      {Object.entries(tokenAt).filter(([key])=>key.startsWith(`c:${lit}:`)).map(([key,[x,y]])=><circle key={key} transform={stand(x,y)} r="22"/>)}
      {/* The region's name on a plate over its upper edge, where no counter covers it. */}
@@ -353,7 +406,13 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
     <g className="map-cartouche" transform={stand(1080,965)} pointerEvents="none"><text textAnchor="middle">LORDAERON</text><text textAnchor="middle" y="21" className="cartouche-small">THE WAR TABLE · 2005</text></g>
    </svg>
    {!focused&&<ExperienceTrack state={state}/>}
-   {!focused&&<span className="world-view-label">LIVE BOARD <span>Fullscreen to interact</span></span>}
+   {!focused&&(journey&&step?<span className="world-view-label journey-label">
+    {character(p,journey.hero).name.split(' ')[0]} · {flight(journey.steps[step-1],journey.steps[step])?'Flight':journey.power?card(p,journey.power).name:'Travel'} {step}/{journey.steps.length-1}
+    <span>{regionById[journey.steps[step-1]].name} → {regionById[journey.steps[step]].name}</span>
+   </span>:tracked?<span role="status" className="world-view-label quest-label">
+    {tracked.label} · {destination.name}
+    <span>{move?`${move.path.length} ${move.path.length===1?'step':'steps'} · 1 action`:selected===me.location?'Your hero is here':'No route this action'}</span>
+   </span>:!plan?.open&&<span className="world-view-label">LIVE BOARD <span>{plan&&moves.length?'Select a region to travel':'Fullscreen to interact'}</span></span>)}
    {focused&&<span className="map-gesture-hint"><span className="pointer-hint">SCROLL / DRAG · PAN &nbsp; SHIFT · HORIZONTAL &nbsp; CTRL + SCROLL · ZOOM</span><span className="touch-hint">DRAG · PAN &nbsp; PINCH · ZOOM &nbsp; TAP · SELECT</span></span>}
    {tokenHelp&&!dragging&&<div ref={tooltip} className={`map-token-tooltip ${tokenHelp.below?'below':'above'} ${tokenHelp.brief?'brief':''}`} role="tooltip" style={{left:tokenHelp.x,top:tokenHelp.y}}><small>{tokenHelp.category}</small><strong>{tokenHelp.title}</strong>{tokenHelp.where&&<b className="token-where"><Icon name="pin" size={13}/>{tokenHelp.where}</b>}<p>{tokenHelp.summary}</p>{!!tokenHelp.details?.length&&<ul>{tokenHelp.details.filter(Boolean).map((detail,i)=><li key={i}>{detail}</li>)}</ul>}{tokenHelp.hint&&<em>{tokenHelp.hint}</em>}</div>}
   </div>
@@ -374,7 +433,7 @@ export default function CampaignMap({ state: game, selected, heroId, legal, onSe
    {destinations.length>1&&<select aria-label="Travel route" value={Math.min(routeIndex,destinations.length-1)} onChange={e=>setRouteIndex(Number(e.target.value))}>{destinations.map((m,i)=><option value={i} key={i}>{m.power?card(p,m.power).name:'Travel'}: {m.path.map(id=>regionById[id].name).join(' → ')}</option>)}</select>}
    <button className="gold-button" disabled={!move} onClick={()=>move&&onMove(move)}>Travel here <small>{move?`${move.path.length} ${move.path.length===1?"region":"regions"} · 1 action`:"Unavailable"}</small><Icon name="walk"/></button>
   </div></div>
-  <div className="map-travel-detail" aria-live="polite">{move?<><span className="route-origin">{regionById[me.location].name}</span>{move.path.map((id,i)=><span key={i}><Icon name={flight(allRoute[i],id)?'wind':'right'} size={12}/><b>{i+1}</b>{regionById[id].name}</span>)}{move.power&&<em>{card(p,move.power).name}</em>}{here.some(e=>e.color==='blue')&&<em>Blue creatures end movement.</em>}<strong className={`route-arrival ${arrival.length?'':'nothing'}`}>{arrival.length?`In ${destination.name}: ${arrival.map(line=>line.split(' · ').slice(0,2).join(' · ')).join(', ')}`:`Nothing to fight in ${destination.name}`}</strong></>:<span>{blockedReason}</span>}</div>
+  <div className="map-travel-detail" aria-live="polite">{move?<><span className="route-origin">{regionById[me.location].name}</span>{move.path.map((id,i)=><span key={i}><Icon name={flight(allRoute[i],id)?'wind':'right'} size={12}/><b>{i+1}</b>{regionById[id].name}</span>)}{move.power&&<em>{card(p,move.power).name}</em>}{!leaveBlue&&here.some(e=>e.color==='blue')&&<em>Blue creatures end movement.</em>}<strong className={`route-arrival ${arrival.length?'':'nothing'}`}>{arrival.length?`In ${destination.name}: ${arrival.map(line=>line.split(' · ').slice(0,2).join(' · ')).join(', ')}`:`Nothing to fight in ${destination.name}`}</strong></>:<span>{blockedReason}</span>}</div>
   {showDetails&&<aside id="map-region-details" className="map-region-details" aria-label={`Region details: ${destination.name}`}><header><strong>{destination.name}</strong><button className="icon-button" aria-label="Close region details" onClick={()=>setShowDetails(false)}><Icon name="x" size={14}/></button></header>{(destination.home||servicesOf(destination).length>0)&&<ul className="region-services" aria-label="What this region offers">{destination.home&&<li className={destination.home}><b>{factionName(destination.home)} starting region</b><span>The {factionName(destination.home==='horde'?'alliance':'horde')} cannot enter it.</span></li>}{servicesOf(destination).map(m=>{const help=serviceHelp(m,destination);return <li key={m.kind} className={m.kind==='graveyard'?'neutral':m.side}><ServiceIcon kind={m.kind} side={m.side} height={m.kind==='flight'?14:18}/><b>{help.title}</b><span>{help.summary}</span>{help.details?.map(d=><em key={d}>{d}</em>)}</li>;})}</ul>}<div className="destination-units" aria-label="Units in selected region">{creatureStacks(here).map(stack=>{const c=p.creatures.find(c=>c.id===stack.creature)!,stats=encounterProfile(state,here.find(e=>e.creature===stack.creature&&e.color===stack.color)!.id)!;return <span className={stack.color} key={stack.creature+stack.color}><img src={`/assets/tokens/${stack.creature}.webp`} alt=""/><b>{stack.count} × {c.name}</b><small><ThreatLevel value={stats.threat} compact/> · {stats.attack} attack · {stats.health} health</small></span>;})}{state.heroes.filter(h=>h.location===selected).map(h=><span key={h.id}><img src={`/assets/portraits/${h.id}.webp`} alt=""/><b>{character(p,h.id).name}</b><small>Level {h.level} · {h.health} health</small></span>)}{state.overlord.region===selected&&<span className="overlord"><img src={`/assets/portraits/${state.overlord.id}.webp`} alt=""/><b>{p.overlords.find(o=>o.id===state.overlord.id)!.name}</b><small><ThreatLevel value={encounterProfile(state,state.overlord.id)!.threat} compact/> · Overlord</small></span>}</div>
   {localMarkers.length>0&&<div className="destination-quests">{localMarkers.map(m=><button key={m.quest.id} className={selectedQuest===m.quest.id?'selected':''} onClick={()=>onInspectQuest?.(m.quest.id)}><span className={`quest-reference ${m.quest.faction}`}>{m.label}</span>{m.quest.name}<small>{m.remaining} objectives</small><Icon name="book" size={12}/></button>)}</div>}
   {!here.length&&!localMarkers.length&&<p className="region-empty">No creatures or quest objectives in this region.</p>}</aside>}

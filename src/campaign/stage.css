@@ -83,16 +83,64 @@
  .stage-skip{display:none}
 }
 
-/* On the board: the region the step is about glows, a journey draws its way, and a character's counter glides to where it went. */
-.map-spotlight .spotlight-field{fill:#f3d68a;fill-opacity:.16;stroke:#f7e2a4;stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round;animation:spotlight-field 1.4s ease-in-out infinite alternate}
-.map-spotlight .spotlight-ring{fill:none;stroke:#f7e2a4;stroke-width:2.5;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;animation:spotlight-ring 1.4s ease-out infinite}
-.map-spotlight .spotlight-route{fill:none;stroke:#f7e2a4;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3 12;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #000c);animation:spotlight-march 1s linear infinite}
-.portrait-map-token.hero,.portrait-map-token.overlord{transition:transform var(--walk-step,.9s) cubic-bezier(.3,.05,.2,1)}
-@keyframes spotlight-field{from{fill-opacity:.08}to{fill-opacity:.26}}
+/* An announcement marks a region once. Only an actual Travel command moves the hero (MapJourney.tsx). */
+.map-spotlight .spotlight-field{fill:#f3d68a;fill-opacity:.16;stroke:#f7e2a4;stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.map-spotlight .spotlight-ring{fill:none;stroke:#f7e2a4;stroke-width:2.5;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;animation:spotlight-ring .9s ease-out both}
+.map-spotlight .spotlight-route{fill:none;stroke:#f7e2a4;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3 10;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #000c)}
+.map-spotlight .spotlight-route~.spotlight-ring{display:none}
+.portrait-map-token.overlord{transition:transform var(--walk-step,0s) cubic-bezier(.3,.05,.2,1)}
 @keyframes spotlight-ring{from{transform:scale(.5);opacity:1}to{transform:scale(2.1);opacity:0}}
-@keyframes spotlight-march{to{stroke-dashoffset:-15}}
-@media(prefers-reduced-motion:reduce){.map-spotlight .spotlight-field,.map-spotlight .spotlight-ring,.map-spotlight .spotlight-route{animation:none}.portrait-map-token.hero,.portrait-map-token.overlord{transition:none}}
+@media(prefers-reduced-motion:reduce){.map-spotlight .spotlight-ring{display:none}.portrait-map-token.overlord{transition:none}}
 
 /* The Event card lies beside the decision it asks for. */
 .world-decision>.decision-event-card{float:right;width:auto;height:168px;margin:0 0 12px 20px;border-radius:8px;box-shadow:0 8px 20px #000c}
 @media(max-width:700px){.world-decision>.decision-event-card{height:112px;margin-left:12px}}
+
+/* The printed card and the result stay legible when media is late or motion is off. */
+.campaign-scene{position:relative;overflow:hidden;pointer-events:none;background:#111915}
+.campaign-scene>img,.campaign-scene>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage-body>.campaign-scene{
+ flex:none;height:clamp(90px,19dvh,168px);border-radius:5px;
+ box-shadow:0 0 0 1px #c8a15d66,0 4px 14px #0007;
+}
+.stage-card:has(.campaign-scene){overflow-y:auto;background:linear-gradient(145deg,#2c3024,#111a18 74%);scrollbar-width:thin}
+.stage-body>.campaign-scene::after{
+ content:"";position:absolute;inset:0;border-radius:inherit;
+ box-shadow:inset 0 0 18px #080c0aa6,inset 0 0 0 3px #17181266,inset 0 0 0 4px #dfc38238;
+}
+.stage-banner:has(.campaign-scene){
+ --edge:#dcb779;--shade:#323022;
+ width:min(680px,100%);padding:0 16px 0 0;gap:18px;min-height:108px;
+ border-color:var(--edge);background:linear-gradient(112deg,var(--shade),#101715 88%);
+ box-shadow:0 12px 32px #000c,inset 0 0 0 3px #0003,inset 0 0 0 4px #f4da951a;
+}
+.stage-banner:has([data-scene=horde]){--edge:#eda871;--shade:#58271b}
+.stage-banner:has([data-scene=alliance]){--edge:#b4d9ed;--shade:#153956}
+.stage-banner:has([data-scene=study]){--edge:#94d5cd;--shade:#163438}
+.stage-banner:has(.campaign-scene) .stage-eyebrow{color:var(--edge);font-size:10px}
+.stage-banner:has(.campaign-scene) .stage-title{line-height:1.18;text-shadow:0 2px 5px #0008}
+.stage-banner:has(.campaign-scene) .stage-text{gap:4px;padding-block:13px 16px}
+.stage-banner:has(.campaign-scene) .stage-text p{font-size:13px;color:#e1ddcb}
+.stage-banner:has(.campaign-scene) .stage-art{position:relative;align-self:stretch;width:196px;align-items:center;justify-content:end}
+.stage-banner .campaign-scene{position:absolute;inset:0;mask-image:linear-gradient(90deg,black 72%,transparent)}
+.stage-banner .campaign-scene~*{position:relative;right:-4px;filter:drop-shadow(0 3px 5px #000c)}
+.stage-banner .campaign-scene~.portrait{width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px #272016,0 0 0 3px var(--edge)}
+.stage-banner:has(.campaign-scene)>.stage-timer{background:linear-gradient(90deg,var(--edge),#ffe29c)}
+.stage-banner .stage-skip{white-space:normal;max-width:116px}
+.action-notice .stage-banner{grid-template-columns:auto minmax(0,1fr);pointer-events:none}
+.action-notice .stage-text p{animation-delay:0s}
+@media(max-width:700px){
+ .stage-banner:has(.campaign-scene){min-height:94px;grid-template-columns:auto minmax(0,1fr);gap:11px;padding-right:10px}
+ .stage-banner:has(.campaign-scene) .stage-art{width:clamp(84px,28vw,150px)}
+ .stage-banner:has(.campaign-scene) .stage-text p{font-size:12px}
+ .stage-banner .campaign-scene~:is(.portrait,.stage-crest){width:32px;height:32px;align-self:flex-end;margin-bottom:10px}
+ .stage-body>.campaign-scene{height:min(15dvh,130px)}
+}
+@media(max-height:570px){
+ .stage-body>.campaign-scene{height:74px}
+ .stage-card:has(.campaign-scene){align-items:start}
+}
+@media(prefers-reduced-motion:reduce){
+ .campaign-scene video{display:none}
+ .stage-timer{animation:none}
+}

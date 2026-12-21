@@ -2,15 +2,26 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { Icon } from '../components';
 import { audio } from './audio';
 import { FactionCrest } from './Art';
+import CampaignScene, { type Scene } from './CampaignScene';
 import { BossPortrait } from './design-system';
 import { HeroPortrait } from './parts';
 import { rasterFace } from './RasterCard';
 import RulesText from './RulesText';
 import { paceFactor, type Beat, type BeatArt, type Pace } from './stage';
+import { walkMs } from './table-time';
 
-/** The shortest time a step stays up, whatever the pace: long enough to see that something happened. */
+/** Minimum readable hold for a result. Thinking is only an anticipation cue. */
 export const MIN_HOLD = 700;
-export const holdOf = (beat: Beat, pace: Pace) => Math.max(MIN_HOLD, Math.round(beat.hold * paceFactor(pace)));
+export function holdOf(beat: Beat, pace: Pace) {
+ // Timed play keeps the turn, route and result. A bot's preparation shouldn't
+ // take as long as its move, and the player can inspect detailed cards at leisure.
+ const quick = pace === 'normal' || pace === 'brisk';
+ if (quick && beat.kind === 'think') return pace === 'normal' ? 850 : MIN_HOLD;
+ const routine = ['pass', 'rest', 'town', 'train', 'travel', 'power', 'challenge', 'merchant'].includes(beat.kind);
+ const hold = quick && beat.size === 'banner' && routine ? beat.hold * .63 : beat.hold;
+ const pathTime = beat.path?.length ? walkMs(beat.path.length) * Math.max(.6,paceFactor(pace)) + 160 : 0;
+ return Math.max(MIN_HOLD, Math.round(hold * paceFactor(pace)), pathTime);
+}
 
 function Art({ art, title }: { art: BeatArt; title: string }) {
  if (art.kind === 'hero') return <HeroPortrait id={art.id} />;
@@ -18,6 +29,41 @@ function Art({ art, title }: { art: BeatArt; title: string }) {
  if (art.kind === 'overlord') return <BossPortrait id={art.id} />;
  try { const face = rasterFace(art.id); return <img className="stage-face" src={face.src} width={face.width} height={face.height} alt={`${title} card`} draggable={false} />; }
  catch { return null; }
+}
+
+function BannerArt({ beat, hold, manual }: { beat: Beat; hold: number; manual: boolean }) {
+ const { art, scene } = beat;
+ // During setup show the standard of the side being deployed. It unfurls
+ // only at the actual handover, after the last quest is placed.
+ const side = beat.kind === 'deploy' && art?.kind === 'faction' && (art.id === 'horde' || art.id === 'alliance') ? art.id : undefined;
+ const backdrop: Scene | undefined = scene ?? side;
+ return <div className="stage-art">
+  {backdrop && <CampaignScene scene={backdrop} hold={manual ? undefined : hold} still={!!side} />}
+  {art && <Art art={art} title={beat.title} />}
+ </div>;
+}
+
+function BeatText({ beat }: { beat: Beat }) {
+ return <div className="stage-text">
+  <span className="stage-eyebrow">{beat.eyebrow}</span>
+  <strong className="stage-title">{beat.title}</strong>
+  {beat.lines.map((line, i) => <p key={i} style={{ '--stage-line': i } as CSSProperties}><RulesText>{line}</RulesText></p>)}
+ </div>;
+}
+
+/** A receipt for the player's own action. No second sound, keyboard handler or bot delay. */
+export function ActionNotice({ beat, pace, dismiss }: { beat: Beat; pace: Pace; dismiss: (value: undefined) => void }) {
+ const hold = Math.min(4400, Math.max(1800, holdOf(beat, pace)));
+ useEffect(() => {
+  const timer = setTimeout(() => dismiss(undefined), hold);
+  return () => clearTimeout(timer);
+ }, [beat.id, hold, dismiss]);
+ return <div className="table-stage banner action-notice" role="status" aria-label="Your action">
+  <article className="stage-banner passing" style={{ '--stage-hold': hold + 'ms' } as CSSProperties}>
+   <BannerArt beat={beat} hold={hold} manual={false} />
+   <BeatText beat={beat} />
+  </article>
+ </div>;
 }
 
 /**
@@ -61,11 +107,7 @@ export default function Stage({ queue, pace, next, clear }: { queue: Beat[]; pac
  }, [beat?.id]);
  if (!beat) return null;
  const more = queue.length - 1, timing = { '--stage-hold': `${hold}ms` } as CSSProperties;
- const text = <div className="stage-text">
-  <span className="stage-eyebrow">{beat.eyebrow}</span>
-  <strong className="stage-title">{beat.title}</strong>
-  {beat.lines.map((line, i) => <p key={i} style={{ '--stage-line': i } as CSSProperties}><RulesText>{line}</RulesText></p>)}
- </div>;
+ const text = <BeatText beat={beat} />;
  const foot = <div className="stage-foot">
   {!manual && <i className={`stage-timer ${held ? 'held' : ''}`} key={beat.id} style={timing} aria-hidden="true" />}
   <span>{manual ? <><span className="stage-pointer">Click or press Space for the next step</span><span className="stage-touch">Tap for the next step</span></> : held ? <><span className="stage-pointer">Held while you read · click or press Space to continue</span><span className="stage-touch">Held while you read · tap to continue</span></> : <><span className="stage-pointer">Moves on by itself · click or press Space to continue now</span><span className="stage-touch">Moves on by itself · tap to continue now</span></>}{more > 0 ? ` · ${more} more` : ''}</span>
@@ -78,10 +120,13 @@ export default function Stage({ queue, pace, next, clear }: { queue: Beat[]; pac
   {beat.size === 'card'
    ? <article key={beat.id} className="stage-card">
     {beat.art && <div className="stage-art"><Art art={beat.art} title={beat.title} /></div>}
-    <div className="stage-body">{text}{foot}</div>
+    <div className="stage-body">
+     {beat.scene && <CampaignScene scene={beat.scene} hold={manual ? undefined : hold} held={held} />}
+     {text}{foot}
+    </div>
    </article>
    : <article key={beat.id} className={`stage-banner ${manual || held ? '' : 'passing'}`} style={timing}>
-    {beat.art && <div className="stage-art"><Art art={beat.art} title={beat.title} /></div>}
+    {beat.art && <BannerArt beat={beat} hold={hold} manual={manual} />}
     {text}
     {!manual && beat.kind !== 'think' && <i className="stage-timer" style={timing} aria-hidden="true" />}
     {beat.kind === 'think' ? <span className="stage-thought" aria-hidden="true"><i /><i /><i /></span> : <span className="stage-skip"><Icon name="right" size={14} />{manual ? `Click for the next step${more > 0 ? ` · ${more} more` : ''}` : more > 0 ? `${more} more` : 'Space'}</span>}

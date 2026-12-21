@@ -62,6 +62,9 @@ import './campaign/onboarding.css';
 import './campaign/party-switch.css';
 import './campaign/online.css';
 import './campaign/battle-motion.css';
+import './campaign/combat-room.css';
+import './campaign/play-table.css';
+import './campaign/action-dialogs.css';
 import './campaign/clean-layout.css';
 
 const practice = new URLSearchParams(window.location.search).get('preview') === 'combat';

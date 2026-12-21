@@ -16,6 +16,64 @@
 .map-field.reachable{fill:#d2d9a427}.map-field.quest-target{fill:#ffd37632;stroke:#ffd789;stroke-width:3;stroke-dasharray:6 3}
 .map-field:hover,.map-field:focus-visible{fill:#fff0b63a;stroke:#fff0b6;outline:none}
 .map-field.selected{fill:#ffd96b40;stroke:#ffe2a2;stroke-width:3.5}
+
+/* The desktop map keeps its scale while a route is being planned. The picker takes the toolbar's place. */
+.campaign-app .territorial-map.planning .map-toolbar{position:relative}
+.at-table .command-table > .campaign-map.planning .map-toolbar{border:0}
+.campaign-app .territorial-map.planning .map-toolbar>:not(.travel-picker){visibility:hidden}
+.campaign-app .territorial-map .travel-picker{
+ position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-start;gap:clamp(5px,.8vw,14px);padding-inline:9px;
+ min-width:0;background:linear-gradient(105deg,#1b2c2f,#132024 58%);box-shadow:inset 0 -1px var(--table-rule,#98723c);
+}
+.travel-picker .travel-place,.travel-picker .travel-arrival,.travel-picker .travel-arrival span{min-width:0}
+.travel-picker .travel-place{flex:1.35 1 235px;display:flex;flex-direction:column;gap:2px}
+.campaign-app .travel-picker select{max-width:100%;min-width:0;line-height:1.2;white-space:nowrap;text-overflow:ellipsis}
+.campaign-app .travel-picker .travel-place select{
+ width:100%;padding:0 2px!important;min-height:19px!important;height:19px;background:transparent;
+ color:#ffe2a4;font:600 13px var(--sans);cursor:pointer;border:none;box-shadow:none;
+}
+.campaign-app .travel-picker .travel-place select:focus-visible{outline:1px solid #f5cd88;outline-offset:0}
+.campaign-app .travel-picker select option{background:#18292d;color:#f4deb5}
+.campaign-app .travel-picker .travel-place small,.travel-picker .travel-arrival span{
+ display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 11px/14px var(--sans);color:#c7d4d0;
+}
+.travel-picker .travel-place small{padding-left:5px}
+.campaign-app .travel-picker .travel-options{flex:0 1 160px;width:16%;font:500 11px var(--sans);padding:4px!important;min-height:30px!important}
+.travel-picker .travel-arrival{display:flex;align-items:center;gap:6px;flex:1 2 175px;padding-left:10px;border-left:1px solid #c39c5240}
+.travel-picker .travel-arrival svg{color:#deb673;flex:none}
+.travel-picker .travel-arrival.forced svg,.travel-picker .travel-arrival strong{color:#8ed4ff}
+.travel-picker .travel-arrival strong,.campaign-app .travel-picker .travel-confirm small{display:block;font:600 11px/13px var(--sans)}
+.campaign-app .travel-picker .travel-cancel,.campaign-app .travel-picker .travel-confirm{flex:none;white-space:nowrap;padding:3px 10px;min-height:32px;gap:6px;font:600 12px/14px var(--sans)}
+.campaign-app .travel-picker .travel-cancel{background:transparent;box-shadow:none;color:#d4ded9;border:1px solid #e8bf7642}
+.campaign-app .travel-picker .travel-cancel:hover{background:#deb06020;color:#ffe2a4}
+.campaign-app .travel-picker .travel-confirm{min-width:118px;min-height:35px;justify-content:center}
+.campaign-app .travel-picker .travel-confirm small{color:inherit;opacity:.85;text-transform:none;letter-spacing:0}
+.command-table .action-dock [data-action=travel][aria-pressed=true]{border-color:#f9ce7b;box-shadow:inset 0 0 16px #e4b55733}
+.territorial-map.can-plan .map-field.reachable:hover,.territorial-map.planning .map-field.reachable{fill:#f0cd682b;stroke:#ffd88787;stroke-width:1.8}
+.territorial-map.planning .map-field:not(.reachable){fill:#07100968;cursor:default}
+.territorial-map.planning .map-field.selected{fill:#ffd96b55;stroke:#fff1af;stroke-width:5}
+.territorial-map.planning .step-counter circle{fill:#453017;stroke:#ffdf92;stroke-width:2}
+.territorial-map.planning .map-route path,.territorial-map .map-route.tracked path{stroke-width:5;stroke:#ffe19a;filter:drop-shadow(0 1px 1px #241601) drop-shadow(0 -1px 1px #241601)}
+.territorial-map.overview .map-route .route-bed{stroke-width:10;stroke:#261a08c9;stroke-dasharray:none;filter:none}
+.territorial-map.overview .map-route .flight-route{stroke:#c2e6ff}
+.territorial-map.can-plan .map-route.preview{opacity:.7}
+.territorial-map.overview .map-field.quest-target.selected{fill:#ffca484d;stroke:#ffe386;stroke-width:5;stroke-dasharray:none;filter:drop-shadow(0 0 3px #332100)}
+.tracked-quest{filter:drop-shadow(0px 3px 3px #000c)}
+.tracked-quest path{fill:#ffdd88;stroke:#3e290d;stroke-width:4;stroke-linejoin:round}
+.tracked-quest text{fill:#2a1909;font:700 24px var(--sans);letter-spacing:1px}
+.territorial-map .world-view-label.quest-label{background:#152124ed;color:#ffde92;font-weight:600;letter-spacing:.35px;border-color:#ac8751}
+.territorial-map .world-view-label.quest-label>span{color:#d8dfd2;font-weight:500}
+@media(min-width:1000px) and (max-width:1220px){
+ .campaign-app .travel-picker .travel-cancel{padding:5px}
+ .travel-picker .travel-cancel span{display:none}
+ .travel-picker .travel-arrival{padding-left:4px;gap:4px}
+ .travel-picker .travel-arrival svg{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .tracked-quest{animation:map-help-appear .19s ease-out}
+ .travel-picker>*{animation:map-help-appear .16s ease-out}
+ .territorial-map.can-plan .map-route:not(.preview){animation:map-help-appear .16s ease-out}
+}
 .field-name{font:600 12px var(--serif);fill:#fff2ce;paint-order:stroke;stroke:#25291ff0;stroke-width:2.4;stroke-linejoin:round;letter-spacing:.1px}
 .field-name.active{fill:#fff8da}.map-zone-titles text{font:600 13px var(--serif);letter-spacing:1.8px;fill:#ffe8b8;paint-order:stroke;stroke:#3c2d1e;stroke-width:3px;stroke-linejoin:round}
 /* Towns, flight paths and graveyards: the marks of the printed board's key (map-services.ts, MapServices.tsx). Red is the Horde
@@ -42,6 +100,33 @@
 .step-counter circle{fill:#334b39;stroke:#d3ddad;stroke-width:1.4}.step-counter text{font:bold 10px var(--sans);fill:#f0f8ca}
 .map-route path{fill:none;stroke:#ffdd89;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:7 6;filter:drop-shadow(0 1px 2px #171608)}
 .map-route .flight-route{stroke:#a9deff;stroke-dasharray:3 7}.map-route .flight-route.horde{stroke:#ffb3a4}.map-route circle{fill:#ffdb8d;stroke:#3c321e;stroke-width:2}.map-route text{fill:#2c291b;font:700 13px var(--sans)}
+
+/* A played move leaves a solid line behind the counter. Untravelled legs stay dotted. */
+.map-journey{--trail:#ffdf8f;--step:var(--walk-step,510ms)}
+.map-journey .by-flight{--trail:#b9ebff}
+.map-journey .by-teleport{--trail:#dfb5ff}
+.map-heroes .hero[data-travelling] .portrait-token-shadow{stroke:#ffe398;stroke-width:5;filter:drop-shadow(0 4px 4px #120c03) drop-shadow(0 0 6px #efab47)}
+.map-heroes .hero[data-travelling] .portrait-token-name{font-size:13px}
+.territorial-map .world-view-label.journey-label{background:#171810ef;color:#ffe2a0;font-weight:600;letter-spacing:.5px;border-color:#bb9657}
+.territorial-map .journey-label>span{color:#ede7d1}
+.journey-goal{fill:var(--trail);fill-opacity:.15;stroke:var(--trail);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.journey-goal.blocked{--trail:#7ccfff}
+.map-journey path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.journey-bed{stroke:#171004;stroke-width:9;opacity:.65}
+.journey-guide{stroke:var(--trail);stroke-width:4;stroke-dasharray:2 10}
+.journey-ink{stroke:var(--trail);stroke-width:6}
+.journey-stop{fill:#2a2112;stroke:var(--trail);stroke-width:3}
+.journey-land,.journey-vanish{fill:none;stroke:var(--trail);stroke-width:4;transform-box:fill-box;transform-origin:center}
+.by-teleport .journey-land,.journey-vanish{fill:#b263ff33;filter:drop-shadow(0 0 5px #8b48ed)}
+.map-journey [data-leg=past]{opacity:.8}
+@media(prefers-reduced-motion:no-preference){
+ .map-journey [data-leg=current] .journey-ink{stroke-dasharray:1;animation:trace-step var(--step) cubic-bezier(.3,.05,.2,1) both}
+ .journey-land{animation:trace-landing var(--step) ease-out both}
+ .journey-vanish{animation:trace-landing var(--step) ease-out both reverse}
+ .map-journey .by-teleport[data-leg=current] .journey-ink{animation-timing-function:ease-in-out}
+ @keyframes trace-step{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+ @keyframes trace-landing{0%,60%{opacity:0;transform:scale(.8)}85%{opacity:1}100%{opacity:.75;transform:scale(1.22)}}
+}
 .creature-counter circle{stroke:#dfd2ac;stroke-width:1.3}.creature-counter.green circle{fill:#3e7b4d}.creature-counter.red circle{fill:#b14739}.creature-counter.blue circle{fill:#367ebc}.creature-counter text{font:700 12px var(--sans);fill:white;paint-order:stroke;stroke:#0005;stroke-width:1px}
 .quest-map-token{cursor:pointer;filter:drop-shadow(0 2px 2px #000a)}.quest-map-token path{stroke:#e4c07c;stroke-width:1.5;fill:#963f34}.quest-map-token.alliance path{fill:#315a8a}.quest-map-token text{fill:#fff3d1;font:700 11px var(--sans);pointer-events:none}.quest-map-token:hover path,.quest-map-token:focus-visible path,.quest-map-token.active path{stroke:#fff4bb;stroke-width:3;filter:brightness(1.2)}.quest-map-token:focus{outline:none}
 .map-overlord path{fill:#ecd08e;stroke:#322213;stroke-width:2}.map-cartouche text{font:600 29px var(--serif);letter-spacing:7px;fill:#b7a278}.map-cartouche .cartouche-small{font:9px var(--sans);letter-spacing:4px;fill:#8e886a}

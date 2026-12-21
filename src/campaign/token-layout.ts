@@ -172,6 +172,11 @@ const TAG_CORNERS: MapPoint[] = [[-19, -17], [19, -17], [-19, 17]], TAG_CLOSE: M
 /** Radii used for spacing, a little larger than the drawn tokens so that names and count badges stay clear. */
 export const TOKEN_RADIUS = { hero: 23, overlord: 27, creature: 20, quest: 21, /** The plague's round token. */ world: 16, /** A War's token: a painted counter, larger than a plague mark. */ encounter: 19, /** An Event's boss: its face in a ring, with a crown over it and its name under it (event-tokens.ts). */ boss: 27 } as const;
 
+/** Heroes are placed first, so a journey can find the counter's exact spot at each stop without laying out the other pieces. */
+export function heroSpecs(people: GameView['heroes']): TokenSpec[] {
+ return people.map((h, i) => ({ key: `h:${h.id}`, r: TOKEN_RADIUS.hero, prefer: [(i - (people.length - 1) / 2) * 49, -38], hold: HOLD.figure, margin: FIGURE_MARGIN }));
+}
+
 /**
  * The place of every token on the board, by key: `h:<hero>`, `overlord`, `c:<region>:<creature>:<color>`, `q:<region>:<quest>` and
  * `w:<region>:<event>` (a Boss, a plague mark, and each of the two regions of a War). Heroes are placed first, then the Overlord,
@@ -187,7 +192,7 @@ export function boardTokenPositions(p: ContentPack, state: Pick<GameView, 'heroe
   /** The creatures of this region that a quest's marker is about: the counter that carries it. */
   const carrier = (m: QuestMarker) => stacks.find(stack => stack.color !== 'blue' && state.enemies.some(e => e.region === r.id && e.quest === m.quest.id && e.creature === stack.creature && e.color === stack.color));
   const specs: TokenSpec[] = [
-   ...people.map((h, i) => ({ key: `h:${h.id}`, r: TOKEN_RADIUS.hero, prefer: [(i - (people.length - 1) / 2) * 49, -38] as const, hold: HOLD.figure, margin: FIGURE_MARGIN })),
+   ...heroSpecs(people),
    ...(state.overlord.region === r.id ? [{ key: 'overlord', r: TOKEN_RADIUS.overlord, prefer: [people.length ? 52 : 0, -38] as const, hold: HOLD.figure, margin: FIGURE_MARGIN }] : []),
    ...stacks.map((stack, i) => ({ key: `c:${r.id}:${stack.creature}:${stack.color}`, r: TOKEN_RADIUS.creature, prefer: [(i % 4 - (Math.min(stacks.length, 4) - 1) / 2) * 42, 36 + Math.floor(i / 4) * 40] as const, hold: HOLD.figure, margin: FIGURE_MARGIN })),
    // A quest's marker is a tag on the creatures it is about (below); one whose creatures are not in sight is laid out by itself.

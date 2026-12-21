@@ -42,21 +42,21 @@ const NOD_MS = 700;
 export const readMs = (stage: BattleStage, seed: number, nod = false) => natural(nod && stage !== 'after-pool' && stage !== 'over' ? Math.min(NOD_MS, READ[stage]) : READ[stage], seed);
 
 /** Dice do not land together: each comes to rest a little after the one before it (ms between two dice). */
-export const DICE_STAGGER_MS = 130;
+export const DICE_STAGGER_MS = 60;
 /** The tumble of one die, and how long the roll is left alone once the last one lies still (ms). */
-export const DICE_TOSS_MS = 1400, DICE_REST_MS = 450;
+export const DICE_TOSS_MS = 760, DICE_REST_MS = 200;
 /** How long a roll of `count` dice takes to come to rest. */
 export const diceSettleMs = (count: number) => DICE_TOSS_MS + Math.max(0, Math.min(count, 12) - 1) * DICE_STAGGER_MS + DICE_REST_MS;
 
 /** Tokens are counted into the Combat Area one after another (ms between two tokens). */
-export const TOKEN_STEP_MS = 150;
+export const TOKEN_STEP_MS = 55;
 
 /** An exchange of blows: the wind-up, the blow, and its outcome held long enough to be read (ms from its start). */
-export const LIVE_BEATS = { action: 560, impact: 1300, recovery: 2300, complete: 3200 } as const;
+export const LIVE_BEATS = { action: 260, impact: 670, recovery: 1180, complete: 1750 } as const;
 /** Hits laid into the Combat Area: nothing is struck yet, the tokens are counted out. */
-export const LIVE_BANK_BEATS = { action: 320, impact: 760, recovery: 1350, complete: 1900 } as const;
+export const LIVE_BANK_BEATS = { action: 125, impact: 350, recovery: 680, complete: 1020 } as const;
 /** A power played, a new attacker, one wound of several: a short flourish. */
-export const LIVE_LIGHT_BEATS = { action: 160, impact: 380, recovery: 720, complete: 1000 } as const;
+export const LIVE_LIGHT_BEATS = { action: 70, impact: 165, recovery: 340, complete: 510 } as const;
 /** A player's own bookkeeping step, and a wound that can only fall on one character, before they continue by themselves (ms). */
 export const LIVE_CONTINUE_MS = 1400, LIVE_WOUND_MS = 800;
 /**

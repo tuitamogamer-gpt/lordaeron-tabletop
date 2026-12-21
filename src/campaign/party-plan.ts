@@ -17,8 +17,8 @@ export interface PartyPlanChoice {
  /** The objective named for an ally (ai/orders.ts > target), and the faction turn it was named in. */
  targets: Partial<Record<string, { key: string; turn: string }>>;
 }
-// Tests of the rest of the table run without the council unless they ask for it, as they run without announcements.
-const DEFAULT_ASK = import.meta.env?.MODE !== 'test';
+// Party plan stays on the table. Only open it automatically for players who opted in.
+const DEFAULT_ASK = false;
 export function loadPartyPlan(): PartyPlanChoice {
  try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<PartyPlanChoice> | null, modes: PartyPlanChoice['modes'] = {};

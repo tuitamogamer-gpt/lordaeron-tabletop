@@ -1,47 +1,123 @@
-import EnemyInfo from './CombatEnemyInfo';
-import { Icon } from '../components';
+import type { CSSProperties } from 'react';
+import { Crosshair, Flame, Heart, HeartCrack, PawPrint, Shield, Skull, Swords } from 'lucide-react';
 import { BASE_PACK as p } from '../data/base';
-import { capacity, character, faction } from '../rules/common';
+import { capacity, character, faction, other } from '../rules/common';
+import { eventBoss } from '../rules/world';
 import { lastEscapedHero } from '../multiplayer/ownership';
 import type { GameView } from '../rules/view';
+import { CardArt, FactionCrest } from './Art';
 import { BossPortrait, CreatureGlyph } from './design-system';
 import { factionLabel, HeroPortrait } from './parts';
-import { beatTiming, type CombatPresentation } from './combat-flow';
-import DuelStage from './DuelStage';
+import { beatTiming, type CombatCue, type CombatPresentation } from './combat-flow';
 import { roundForecast } from './combat-forecast';
 import { outcomeNext, sceneWords } from './combat-report';
+import { landscapeFor } from './landscape';
+import EnemyInfo from './CombatEnemyInfo';
 
-export default function CombatScene({ state, busy, presentation, live = 0 }: { state: GameView; live?: number; busy: boolean; presentation?: CombatPresentation }) {
- const b = state.battle!, cue = presentation?.cue, phase = presentation?.phase ?? 'idle';
- const heroId = cue?.heroId ?? b.active?.heroId ?? b.participants.find(id => !b.defeated.includes(id)) ?? b.participants[0] ?? lastEscapedHero(b);
- const hero = state.heroes.find(h => h.id === heroId);
- const enemy = state.enemies.find(e => b.enemies.includes(e.id)) ?? cue?.before.enemies.find(e => cue.before.battle?.enemies.includes(e.id)) ?? b.killed?.[0];
- const creature = p.creatures.find(c => c.id === enemy?.creature), boss = p.overlords.find(o => o.id === b.boss) ?? p.events.find(e => e.id === b.boss && e.boss);
- const opponent = b.kind !== 'pve' ? b.participants.find(id => faction(p, id) !== faction(p, heroId)) : undefined;
- const over = b.stage === 'over', won = b.winner === b.first;
- const result = b.winner === 'draw' ? 'Draw' : b.kind === 'pve' ? won ? 'Victory' : 'Defeat' : `${factionLabel(b.winner ?? '')} victory`;
- // While the table waits for the player the scene says where the round stands; a finished fight says what follows it.
+const counters = { damage: Crosshair, defense: Swords, armor: Shield, attrition: Flame } as const;
+const lanes = Object.keys(counters) as (keyof typeof counters)[];
+
+/** A short receipt on the field. Only settled changes belong here. */
+function Impact({ state, cue }: { state: GameView; cue: CombatCue }) {
+ const b = state.battle!, old = cue.before.battle!;
+ const id = cue.heroId, side = id ? faction(p, id) : b.first, box = old.boxes[side];
+ if (cue.kind === 'bank' || cue.kind === 'power') {
+  return lanes.map(key => {
+   const added = b.boxes[side][key] - box[key], Glyph = counters[key];
+   return added > 0 && <span className={key} key={key}><Glyph />+{added}</span>;
+  });
+ }
+ if (cue.kind === 'heal' || cue.kind === 'hurt') {
+  if (cue.pet) return <span className="wound"><PawPrint />−1</span>;
+  if (id && b.defeated.includes(id)) return <span className="wound"><Skull /></span>;
+  const delta = (state.heroes.find(h => h.id === id)?.health ?? 0) - (cue.before.heroes.find(h => h.id === id)?.health ?? 0);
+  return delta !== 0 && <span className={delta < 0 ? 'wound' : 'mend'}><Heart />{delta < 0 ? '−' : '+'}{Math.abs(delta)}</span>;
+ }
+ if (b.kind !== 'pve') return <>{[b.first, other(b.first)].map(f =>
+  b.wounds[f] > 0 && <span key={f} className="wound"><FactionCrest faction={f} /><HeartCrack />{b.wounds[f]}</span>)}</>;
+ const { stopped = 0, wounds = 0 } = cue.incoming ?? {};
+ const attrition = cue.kind === 'melee' && eventBoss(p, cue.before)?.combat !== 'spilskin' ? box.attrition : 0;
+ return <>
+  {cue.kind === 'melee' && box.defense > 0 && <span className="defense"><Swords />{box.defense}</span>}
+  {attrition > 0 && <span className="attrition"><Flame />{attrition}</span>}
+  {!!cue.kills && <span className="slain"><Skull />{cue.kills}</span>}
+  {stopped > 0 && <span className="armor"><Shield />{stopped}</span>}
+  {wounds > 0 && <span className="wound"><HeartCrack />{wounds}</span>}
+ </>;
+}
+
+export default function CombatScene({ state, busy, presentation, live = 0, intro = false }: {
+ state: GameView; live?: number; busy: boolean; presentation?: CombatPresentation; intro?: boolean;
+}) {
+ const b = state.battle!, cue = busy ? undefined : presentation?.cue, phase = cue ? presentation!.phase : 'idle';
+ const kind = busy ? 'rolling' : cue?.kind ?? 'ready', revealed = phase === 'impact' || phase === 'recovery';
+ const beats = beatTiming(cue, live);
+ const duration = (live || 1) * (phase === 'anticipation' ? beats.action : phase === 'action' ? beats.impact - beats.action
+  : phase === 'impact' ? beats.recovery - beats.impact : beats.complete - beats.recovery);
+ const over = b.stage === 'over', won = b.winner === b.first, pve = b.kind === 'pve';
+ const result = b.winner === 'draw' ? 'Draw' : pve ? won ? 'Victory' : 'Defeat' : `${factionLabel(b.winner ?? '')} victory`;
  const idle = over ? { heading: result, detail: outcomeNext(p, state) } : sceneWords(p, state, roundForecast(p, state));
- const revealed = phase === 'impact' || phase === 'recovery';
- const heading = busy ? 'The dice are in motion…' : cue ? phase === 'anticipation' ? cue.anticipation : over && revealed ? result : cue.title : idle.heading;
- // While the dice tumble nothing is read off them (Combat.tsx keeps the summary of before the throw for the same reason).
- const detail = busy ? 'They count once they lie still.' : cue ? revealed ? cue.detail : 'A moment before the clash' : idle.detail;
- const kind = busy ? 'rolling' : cue?.kind ?? 'ready';
- const phaseIndex = ['anticipation', 'action', 'impact', 'recovery'].indexOf(phase);
- const fighterClass = (side: 'hero' | 'enemy') => {
-  if (!cue) return busy && side === 'hero' ? 'channeling' : '';
-  if (side === 'hero') return cue.kind === 'hurt' ? 'receiving' : cue.kind === 'heal' || cue.kind === 'bank' || cue.kind === 'power' ? 'channeling' : cue.kind === 'defend' ? 'guarding' : 'attacking';
-  return cue.kind === 'hurt' || cue.kind === 'defend' ? 'attacking' : cue.kind === 'melee' || cue.kind === 'ranged' ? 'receiving' : '';
+ const heading = busy ? 'The dice are in motion…' : cue ? !revealed ? cue.anticipation : over ? result : cue.title : idle.heading;
+ const detail = busy ? 'They count once they lie still.' : cue ? revealed ? cue.detail : '' : idle.detail;
+
+ // Group strikes and incoming wounds belong to a faction until a recipient is selected.
+ const collective = kind === 'ranged' || kind === 'melee' || kind === 'defend';
+ const actor = collective ? undefined : cue?.heroId ?? b.active?.heroId;
+ const left = actor ? faction(p, actor) : b.first, right = other(left);
+ const standing = (f: typeof left) => b.participants.filter(id => faction(p, id) === f && !b.defeated.includes(id));
+ const friends = standing(left), rivals = standing(right);
+ const heroId = actor ?? (friends.length === 1 ? friends[0] : !b.participants.length ? lastEscapedHero(b) : undefined);
+ const hero = state.heroes.find(h => h.id === heroId);
+ const opponent = !pve && rivals.length === 1 ? rivals[0] : undefined;
+ const enemy = (phase !== 'recovery' && cue?.target) || state.enemies.find(e => b.enemies.includes(e.id)) || b.killed?.at(-1);
+ const creature = p.creatures.find(c => c.id === enemy?.creature), boss = p.overlords.find(o => o.id === b.boss) ?? p.events.find(e => e.id === b.boss && e.boss);
+
+ // Effects travel between the pieces in play, only when their side actually strikes.
+ const old = cue?.before.battle, card = cue?.cardId && p.cards.find(c => c.id === cue.cardId);
+ const strength = (side: typeof left) => {
+  const box = old?.boxes[side];
+  return !box ? 0 : kind === 'ranged' ? box.damage : kind === 'melee' ? box.defense + box.attrition : 0;
  };
- return <section className={`battle-scene cinematic-scene beat-${phase} cue-${kind} ${over && (!cue || revealed) ? `finished ${won ? 'victory' : 'defeat'}` : ''}`} aria-label="Battle animation" aria-busy={presentation?.busy || busy}>
-  <DuelStage kind={kind} phase={phase} pace={live || 1} beats={beatTiming(cue, live)} />
-  <span className="battle-scene-caption">{over && (!cue || revealed) ? 'ENCOUNTER COMPLETE' : 'THE BATTLEFIELD'}</span>
-  <div className={`battle-fighter hero ${fighterClass('hero')}`}><div className="battle-portrait-ring">{hero ? <HeroPortrait id={hero.id} small /> : <Icon name="flag" size={32} />}<i className="battle-shield"><Icon name="shield" size={32} /></i></div><span>{hero ? character(p, hero.id).name.split(' ')[0] : factionLabel(b.first)}</span>{hero && <span className="battle-health"><i style={{ width: `${Math.max(0, hero.health / capacity(p, hero).health * 100)}%` }} /><small>{hero.health} HP</small></span>}</div>
-  <div key={cue?.key ?? 'ready'} className="battle-scene-center">
-   <div className="battle-exchange" aria-hidden="true"><i className="battle-projectile" /><i className="battle-slash" /><i className="battle-shockwave" /><Icon name={over && (!cue || revealed) ? won ? 'trophy' : 'flag' : busy || kind === 'power' ? 'spark' : kind === 'hurt' || kind === 'heal' ? 'heart' : kind === 'bank' || kind === 'defend' ? 'shield' : 'swords'} size={25} /></div>
-   <strong role="status">{heading}</strong><small>{detail}</small>
-   <div className="battle-beats" aria-label={cue ? `Battle animation: ${phase}` : 'Ready for your decision'}>{['Prepare', 'Strike', 'Impact', 'Settle'].map((label, index) => <span key={label} className={index === phaseIndex ? 'active' : index < phaseIndex ? 'complete' : ''}><i />{label}</span>)}</div>
+ const outgoing = strength(left) > 0, incoming = kind === 'defend' || (!pve && strength(right) > 0);
+ const attrition = kind === 'melee' && pve && !old?.boxes[left].defense;
+ const counter = kind === 'ranged' && !!cue?.incoming;
+ const guarding = !!cue?.incoming?.stopped && (!counter || revealed);
+ const leftHit = kind === 'hurt' && !cue?.pet || !!cue?.incoming?.wounds || !pve && b.wounds[left] > 0 && collective;
+ const rightHit = outgoing && (pve || b.wounds[right] > 0);
+ const name = (id: string) => character(p, id).name.split(' ')[0];
+ return <section className={`battle-scene cinematic-scene beat-${phase} cue-${kind} ${over && (!cue || revealed) ? `finished ${b.winner === 'draw' ? 'draw' : won ? 'victory' : 'defeat'}` : ''}`}
+  aria-label="Battle animation" aria-busy={presentation?.busy || busy} style={{ '--beat-time': duration + 'ms' } as CSSProperties}>
+  <div className={`duel-stage ${b.boss ? 'citadel' : ''}`} aria-hidden="true" data-move={kind} data-beat={phase}>
+   {!b.boss && <img key={b.region} className="duel-landscape" alt="" src={landscapeFor(b.region)} onError={e => { e.currentTarget.hidden = true; }} />}
+   {intro && b.boss && <video className="duel-sky" muted autoPlay playsInline poster="/assets/chronicle/citadel.webp" src="/assets/chronicle/citadel.mp4" />}
   </div>
-  <div className={`battle-fighter enemy ${fighterClass('enemy')}`}><EnemyInfo state={state}><div className="battle-portrait-ring">{opponent ? <HeroPortrait id={opponent} small /> : boss ? <BossPortrait id={boss.id} /> : creature ? <CreatureGlyph type={creature.rule} name={creature.name} /> : <Icon name="skull" size={44} />}</div></EnemyInfo><span>{opponent ? character(p, opponent).name.split(' ')[0] : boss?.name ?? creature?.name ?? 'Encounter'}</span></div>
+  <div className={`battle-fighter hero ${guarding ? 'guarding' : ''} ${leftHit && revealed ? 'struck' : ''}`}>
+   <div className="battle-portrait-ring">
+    {hero ? <HeroPortrait id={hero.id} small /> : <FactionCrest faction={left} />}
+    {guarding && <i className="battle-shield" aria-hidden="true"><Shield size={32} /></i>}
+   </div>
+   <span>{hero ? name(hero.id) : factionLabel(left)}</span>
+   {hero && !b.defeated.includes(hero.id) && <span className="battle-health"><i style={{ width: `${Math.max(0, Math.min(100, hero.health / capacity(p, hero).health * 100))}%` }} /><small>{hero.health} HP</small></span>}
+  </div>
+  <div className={`battle-fighter enemy ${rightHit && revealed ? 'struck' : ''}`}>
+   <EnemyInfo state={state}><div className="battle-portrait-ring" data-figure={enemy?.color}>
+    {opponent ? <HeroPortrait id={opponent} small /> : boss ? <BossPortrait id={boss.id} /> : creature ? <CreatureGlyph type={creature.rule} name={creature.name} /> : <FactionCrest faction={right} />}
+   </div></EnemyInfo>
+   <span>{opponent ? name(opponent) : boss?.name ?? creature?.name ?? factionLabel(right)}</span>
+  </div>
+  {cue && <div key={cue.key} className="battle-exchange" aria-hidden="true">
+   {phase === 'action' && outgoing && !attrition && <i className="battle-flight outbound" />}
+   {phase === 'action' && incoming && <i className="battle-flight inbound" />}
+   {phase === 'impact' && counter && <i className="battle-flight inbound counter" />}
+   {phase === 'impact' && (leftHit || guarding || kind === 'heal') && <i className="battle-contact near" />}
+   {phase === 'impact' && rightHit && <i className={`battle-contact far ${attrition ? 'ember' : ''}`} />}
+   <div className="battle-impact">
+    {card && <span className="battle-card"><CardArt card={card} /></span>}
+    {revealed && <Impact state={state} cue={cue} />}
+   </div>
+  </div>}
+  <div className="battle-scene-center" aria-label={cue ? `Battle animation: ${phase}` : 'Ready for your decision'}>
+   <strong role="status">{heading}</strong><small>{detail}</small>
+  </div>
  </section>;
 }

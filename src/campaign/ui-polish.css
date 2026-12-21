@@ -3,7 +3,9 @@
 .campaign-app button:active:not(:disabled){transform:translateY(1px)}
 .campaign-app .modal[open]{animation:panel-arrive 220ms cubic-bezier(.2,.8,.2,1)}
 .campaign-app .modal::backdrop{background:#040b10bb;backdrop-filter:blur(3px)}
-.campaign-app .toast{animation:notice-arrive 260ms ease-out;max-width:min(650px,90vw)}
+.campaign-app .toast{animation:notice-arrive 260ms ease-out;max-width:min(650px,90vw);pointer-events:none}
+.campaign-app .toast button{pointer-events:auto}
+.campaign-page-board .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
 .animated-value{position:relative;display:inline-block;font-variant-numeric:tabular-nums;white-space:nowrap}
 .animated-value.value-changed>span:first-child{display:inline-block;animation:value-pop 350ms ease-out}
 .value-delta::after{content:attr(data-delta);position:absolute;left:50%;bottom:90%;font:600 11px var(--sans);color:#b6e6ba;pointer-events:none;text-shadow:0 1px 5px #000;animation:value-drift 950ms ease-out both;z-index:2}

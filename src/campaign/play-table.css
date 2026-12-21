@@ -1,0 +1,344 @@
+/* Keep the play surface separate from the library, setup and fullscreen map. */
+.campaign-app.at-table {
+ --table-ink:#0b1519;
+ --table-panel:#111e22;
+ --table-rule:#c8ae753b;
+ --table-subtle:#b4c2bd;
+ --table-light:#f2d299;
+ background:radial-gradient(ellipse at 38% 52%, #243337 0%, #0c171b 62%, #081114 100%);
+}
+.campaign-app.at-table::before,.campaign-app.at-table::after {display:none}
+.at-table .topbar {
+ background:linear-gradient(#152327,#10191d);
+ box-shadow:0 3px 12px #0003;
+ border-bottom:1px solid var(--table-rule);
+}
+.at-table .topbar .wordmark em {display:none}
+.at-table .topbar .wordmark {min-width:0;flex:none;gap:8px}
+.at-table .topbar .wordmark strong {font-size:16px;letter-spacing:.02em;color:#efcf91}
+.at-table .topbar .wordmark .brand-crest {width:32px;height:34px;box-shadow:none}
+.at-table .topbar .wordmark .game-icon {max-width:29px;max-height:29px}
+.at-table .topbar .topnav button {
+ font:500 12px/1.2 var(--sans);letter-spacing:0;text-transform:none;
+ color:#c0ccc9;padding:0 12px;background:none;box-shadow:none;
+ border:0;border-bottom:2px solid transparent;border-radius:0;
+ height:100%;white-space:nowrap;text-shadow:none;
+}
+.at-table .topbar .topnav button:is(:hover,:focus-visible,.active) {color:var(--table-light);background:#d9bc7910;border-bottom-color:#e1b875}
+.at-table .topbar .campaign-turn {margin-left:auto;flex-shrink:0;gap:8px}
+.at-table .topbar .campaign-turn .current-phase {font:500 12px var(--sans);color:#c3ceca;margin-right:5px}
+.at-table .topbar .campaign-turn b {font-size:20px;font-variant-numeric:tabular-nums}
+.at-table .topbar .campaign-turn > b small {font:500 12px var(--sans);color:#b5bfb9}
+.at-table .topbar .campaign-turn .quiet-button:enabled {border-color:#c5a15a90;color:#ffde99;background:#dcb0531a}
+.at-table .topbar .campaign-turn .quiet-button:disabled {display:none}
+.at-table .topbar .header-right {margin:0;gap:5px}
+.at-table .topbar .session-badge:not(.save-unavailable) {background:transparent;color:#b9c5c1;border:0;box-shadow:none;font:500 10px var(--sans)}
+.at-table .topbar .session-badge:not(.save-unavailable) i {background:#80c6a6;box-shadow:none}
+.at-table .topbar .header-right .icon-button {color:#c4cfc9}
+.at-table .topbar .header-right .icon-button:hover {color:var(--table-light)}
+.at-table.desktop-tabletop.campaign-app .command-table > .territorial-map.overview {
+ background:var(--table-ink);
+ border:1px solid var(--table-rule);
+ border-radius:8px;
+ box-shadow:0 4px 12px #0003;
+}
+.at-table.desktop-tabletop .command-table > .campaign-map.overview .campaign-map-scroll {
+ background:radial-gradient(ellipse at 50% 52%,#31413d77,#0a1519ec 76%),url('/assets/chronicle/kingdom.webp') center/cover;
+}
+.at-table .command-table > .campaign-map.overview:not(.planning) .map-toolbar {
+ background:linear-gradient(105deg,#1b2c2f,#132024 50%);border:0;
+ box-shadow:inset 0 -1px var(--table-rule);
+}
+.at-table .campaign-map.overview .map-toolbar > span {color:#ecd099}
+.at-table .campaign-map.overview .map-toolbar > span small {color:#98aeae;font:500 10px var(--sans);letter-spacing:.09em}
+.at-table .campaign-map.overview:not(.planning) .map-toolbar button {
+ color:#bfcfc9;background:transparent;border:1px solid transparent;box-shadow:none;
+ border-radius:5px;font:500 12px var(--sans);text-shadow:none;
+}
+.at-table .campaign-map.overview:not(.planning) .map-toolbar button:is(:hover,[aria-pressed="true"],.map-interact) {
+ color:var(--table-light);background:#deb06013;border-color:#e8bf7642;
+}
+.at-table .campaign-map.overview:not(.planning) .map-toolbar button:hover {background:#deb06028}
+.at-table .campaign-map.overview .board-turns {background:#132126;border-color:var(--table-rule)}
+.at-table .campaign-map.overview .map-legend {background:#101c20;border-color:#b69c6626;color:#becac6}
+.at-table .command-table .table-control-rail {background:var(--table-panel);border:1px solid var(--table-rule);box-shadow:none;border-radius:8px}
+.at-table .command-table .map-context .active-character-summary {
+ position:relative;isolation:isolate;overflow:hidden;
+ background:#142024;
+ color:#eee9d6;box-shadow:none;border:0;border-bottom:1px solid var(--table-rule);border-radius:0;
+}
+.at-table .command-table .map-context .active-character-summary.horde {
+ border-left:2px solid #b75a43;
+}
+.at-table .command-table .map-context .active-character-summary.alliance {
+ border-left:2px solid #668bb4;
+}
+.at-table .command-table .map-context .active-character-summary:hover {box-shadow:inset 0 0 0 1px #edc98388}
+.at-table .command-table .table-control-rail .turn-guidance {
+ margin:0;background:#192a2d;border-radius:0;box-shadow:none;
+ border:0;border-bottom:1px solid var(--table-rule);color:#f2d9a3;
+}
+.at-table .command-table .table-control-rail .advisor.idle {display:block;padding:5px 12px}
+.at-table .command-table .table-control-rail .advisor.idle > :is(div,svg) {display:none}
+.at-table .table-control-rail .advisor.idle .advisor-actions {display:flex;gap:8px}
+.at-table .table-control-rail .advisor.idle .quiet-button {flex:1;min-height:32px;background:none;border:1px solid transparent;box-shadow:none;color:#eed09b;font-size:12px}
+.at-table .table-control-rail .advisor.idle .quiet-button + button {color:#c3cecd}
+.at-table .table-control-rail .advisor.idle .quiet-button:hover {background:#ffffff09;border-color:var(--table-rule)}
+.at-table .command-table .active-character-summary .compact-stat {
+ font:500 13px var(--sans);color:#f8f3ea;text-shadow:0 1px 3px #000;
+}
+.at-table .active-character-summary .compact-stat > span:last-child {flex:1;min-width:0}
+.at-table .active-character-summary .compact-stat small {color:#cbd1c9;line-height:1.3;font:500 11px var(--sans);text-transform:none;letter-spacing:.02em}
+.at-table .active-character-summary .compact-stat b {font:600 15px var(--sans);font-variant-numeric:tabular-nums;color:#f4f4ea}
+.at-table .active-character-summary .compact-stat b em {font:500 12px var(--sans);color:#cad0cb}
+.at-table .active-character-summary .compact-stat.gold b {color:#ffd58e}
+.at-table .active-character-summary .stat-track {display:block;height:4px;border-radius:2px;background:#070f13;margin-top:5px;overflow:hidden}
+.at-table .active-character-summary .stat-track i {display:block;height:100%;background:#ec826b;transform-origin:left;border-radius:inherit}
+.at-table .active-character-summary .energy .stat-track i {background:#a893ea}
+@media(prefers-reduced-motion:no-preference) {
+ .at-table .active-character-summary .stat-track i {transition:transform .32s ease-out}
+ .at-table .topbar button,.at-table .table-control-rail button,.at-table .table-action-footer button {transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s,transform .13s ease-out}
+}
+@media(min-width:1000px){
+ .campaign-app.at-table {--table-header:54px;--gutter:clamp(8px,.76vw,16px)}
+ .campaign-app.at-table .topbar {height:var(--table-header);gap:clamp(10px,1.2vw,22px);padding:0 var(--gutter)}
+ .at-table .topbar .topnav {min-width:0;overflow-x:auto;scrollbar-width:none}
+ .campaign-app.at-table.desktop-tabletop .campaign-main {height:calc(100dvh - var(--table-header));padding:var(--gutter);min-height:0}
+ .campaign-app.at-table.desktop-tabletop .command-table {
+  grid-template-columns:minmax(0,1fr) clamp(312px,23vw,394px);gap:var(--gutter)
+ }
+ }
+.campaign-app.at-table.desktop-tabletop .command-table .table-control-rail {
+  display:flex;flex-flow:column nowrap;gap:0;padding:0;min-height:0;
+  overflow:auto;scrollbar-width:thin;scrollbar-color:#b59b665e transparent;
+ }
+ .at-table .command-table .table-control-rail :is(.table-navigation,.map-context) {display:contents}
+ .at-table .command-table .table-control-rail .active-character-summary {
+  flex:none;order:-3;grid-template-columns:54px minmax(0,1fr) auto;
+  grid-template-areas:"portrait name actions" "vitals vitals vitals";
+  padding:15px;gap:12px;min-height:0;width:100%;
+ }
+ .at-table .command-table .active-character-summary .summary-portrait,
+ .at-table.desktop-tabletop .command-table .active-character-summary .summary-portrait .campaign-portrait {width:54px;height:54px;min-width:54px}
+ .at-table .command-table .active-character-summary > svg {display:none}
+ .at-table .command-table .active-character-summary .summary-name {min-width:0}
+ .at-table .command-table .active-character-summary .summary-name strong {font:600 clamp(14px,1vw,17px)/1.25 var(--serif);color:#fff1cf}
+ .at-table .command-table .active-character-summary .summary-name small {font:600 10px var(--sans);letter-spacing:.09em;color:#efc692}
+ .at-table .command-table .active-character-summary .summary-actions small {font:500 11px var(--sans);letter-spacing:0;color:#e1ded3;text-transform:none}
+ .at-table .command-table .active-character-summary .compact-vitals {padding:10px 0 0;gap:14px;grid-template-columns:1fr 1fr .8fr;align-items:start;border-color:#e0cd9a40}
+ .at-table .command-table .active-character-summary .compact-stat {display:flex;gap:7px}
+ .at-table .command-table .active-character-summary .compact-stat > .game-icon {width:22px!important;height:22px!important;display:block}
+ .at-table .command-table .table-control-rail > .turn-guidance {order:-2;flex:none}
+ .campaign-app.at-table.desktop-tabletop .table-control-rail .table-navigation > .workspace-toggles {
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;
+  padding:6px 4px;flex:none;width:100%;border-bottom:1px solid var(--table-rule);
+ }
+ .campaign-app.at-table.desktop-tabletop .table-control-rail .table-navigation > .workspace-toggles > button {
+  grid-column:auto;grid-row:auto;display:flex;flex-direction:column;gap:4px;
+  padding:6px 0;min-width:0;min-height:0;position:relative;
+  border:0;box-shadow:none;background:transparent;border-radius:5px;
+  color:#c1ccc9;text-shadow:none;
+ }
+ .campaign-app.at-table.desktop-tabletop .table-control-rail .table-navigation > .workspace-toggles > button::after {content:attr(data-short);position:static;display:block;background:none;font:500 10px/1.2 var(--sans);text-transform:none;letter-spacing:0}
+ .campaign-app.at-table.desktop-tabletop .table-control-rail .table-navigation > .workspace-toggles > button > .game-icon {display:block;width:26px!important;height:26px!important}
+ .campaign-app.at-table.desktop-tabletop .table-control-rail .table-navigation > .workspace-toggles > button > :is(span:not(.game-icon),b) {
+  position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;
+ }
+ .campaign-app.at-table.desktop-tabletop .table-control-rail .table-navigation > .workspace-toggles > button:is(:hover,:focus-visible,[aria-pressed=true],.live) {color:#fae3ae;background:#dab57619}
+ .at-table .command-table .table-control-rail .quest-activity {order:2;flex:none;border:0;border-top:1px solid var(--table-rule);background:#162529;box-shadow:none;margin:0;border-radius:0;min-height:38px}
+ .at-table .command-table .table-control-rail .quest-activity button {font:500 12px var(--sans);color:#c4cdc6}
+ .at-table .command-table .table-control-rail .quest-activity button:hover {color:#f8d493}
+ .at-table .command-table .table-control-rail .overlord-summary-button {order:3;flex:none;margin:0;min-height:56px;border:0;border-top:1px solid var(--table-rule);background:#211f21;box-shadow:none;border-radius:0}
+ .at-table .command-table .table-control-rail .overlord-summary-button:hover {background:#30282a}
+ .at-table.desktop-tabletop .command-table .table-control-rail .rail-quests {
+  display:flex;flex:1 0 145px;flex-direction:column;order:1;
+  background:none;border:0;margin:0;padding:0;border-radius:0;box-shadow:none;min-height:145px;
+ }
+ .at-table .command-table .rail-quests header {padding:10px 14px 7px;margin:0}
+ .at-table .command-table .rail-quests .sheet-eyebrow {font:600 11px var(--sans);letter-spacing:.1em;color:var(--table-light)}
+ .at-table .command-table .rail-quests header button {min-height:27px;padding:4px 9px;background:transparent;box-shadow:none;color:#c9d3cc;border:1px solid var(--table-rule);font:500 11px var(--sans)}
+ .at-table .command-table .rail-quests header button:hover {color:#f4cd89}
+ .at-table.desktop-tabletop .command-table .rail-quests ul {
+  display:block;gap:0;overflow:auto;flex:1;min-height:0;padding:0 6px 6px;
+  scrollbar-width:thin;scrollbar-color:#c4ad766b transparent;
+ }
+ .at-table .command-table .rail-quests ul li {min-height:50px;border:1px solid transparent;background:transparent;padding:0;margin:0;box-shadow:none}
+ .at-table .command-table .rail-quests ul li:is(:hover,:focus-within,.selected) {background:#fff2c10c;border-color:var(--table-rule);border-radius:5px}
+ .at-table .command-table .rail-quests ul li.selected {background:#e2be7820;border-color:#c7a069a8}
+ .at-table .command-table .rail-quest {padding:8px;gap:10px}
+ .at-table .command-table .rail-quest strong {font:500 13px/1.3 var(--sans);color:#efeadb;text-transform:none;text-shadow:none;white-space:normal}
+ .at-table .command-table .rail-quest small {font:400 11px/1.4 var(--sans);display:block;color:#abbebd;margin-top:2px}
+ .at-table .command-table .rail-quest b {font:500 12px var(--sans);color:#e5cb91}
+ .at-table .command-table .rail-quests li .icon-button {color:#9eaeac;width:32px}
+ .at-table .command-table .rail-quests li .icon-button:hover {color:#f3ce92}
+.at-table .header-right .fast-ai {
+ display:flex;gap:0;align-items:center;background:#19292c;border:1px solid var(--table-rule);border-radius:5px;
+ color:#d6ded7;font:500 11px var(--sans);min-height:32px;padding:5px 9px;white-space:nowrap;
+}
+.at-table .header-right .fast-ai svg+svg {margin-left:-9px;margin-right:4px}
+.at-table .header-right .fast-ai:is(:hover,[aria-pressed=true]) {color:#ffd38a;background:#3c3527;border-color:#cea663}
+@media(max-width:1190px) {
+ .at-table .header-right .fast-ai span {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ .at-table .header-right .fast-ai svg+svg {margin-right:0}
+}
+@media(min-width:1000px) and (max-width:1320px) {
+ .at-table .topbar .campaign-turn .current-phase {display:none}
+ .at-table .topbar .topnav button {padding-inline:8px}
+}
+@media(min-width:1000px) and (max-width:1180px) {
+ .at-table .topbar .wordmark > span:last-child {display:none}
+ .at-table .topbar .wordmark {min-width:32px;width:auto}
+}
+
+.at-table .table-control-rail .active-character-summary .hero-terrain {
+ position:absolute;inset:0;z-index:-1;background-position:center 38%;background-size:cover;
+}
+.hero-terrain::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#10191c40 0%,#0b151b90 40%,#101c20ef 77%),linear-gradient(90deg,#0a12192b,#07101272 38%,#070f1833)}
+.at-table .table-control-rail .active-character-summary .summary-place {display:flex;gap:4px;align-items:center;font:500 11px var(--sans);color:#e0e6de;margin-top:4px}
+.at-table .command-table .table-control-rail .active-character-summary {gap:10px;padding:13px 15px}
+.at-table .command-table .table-control-rail .active-character-summary .summary-name {text-shadow:0 1px 3px #000}
+.at-table .command-table .table-control-rail .summary-name strong {display:block;white-space:normal}
+.at-table .command-table .table-control-rail .rail-quests ul {scrollbar-gutter:stable}
+.at-table .table-control-rail .quest-activity .quest-activity-replay {width:auto;flex-shrink:0;white-space:nowrap}
+.at-table .campaign-map.overview .world-view-label:not(.journey-label,.quest-label) {display:none}
+.at-table .campaign-map.overview .journey-label {background:#0f1a20ee;border:1px solid #deb97788;border-radius:5px}
+.campaign-app.at-table.desktop-tabletop .command-table > .table-action-footer {
+ background:transparent;box-shadow:none;border:0;gap:8px;overflow:visible;min-width:0;
+}
+.campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock {
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;flex:1 1 0;min-width:0;overflow:visible;
+}
+.campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock > button,
+.campaign-app.at-table.desktop-tabletop .table-action-footer > .trade-dock,
+.campaign-app.at-table.desktop-tabletop .table-action-footer .bot-status {
+ display:flex;position:relative;align-items:center;justify-content:flex-start;
+ min-width:0;min-height:58px;gap:10px;padding:8px 12px;background:linear-gradient(155deg,#223335,#152328);
+ border-radius:7px;border:1px solid #80928c55;box-shadow:inset 0 1px #ffffff05;color:#f6e9c9;
+ text-shadow:none;white-space:normal;
+}
+.at-table .command-table .table-action-footer .current-location {min-width:138px;max-width:164px;padding-inline:4px;gap:7px}
+.at-table .command-table .table-action-footer .current-location small {font:400 11px/1.4 var(--sans);color:#a8bcb7}
+.at-table .command-table .table-action-footer .action-dock strong,.at-table .command-table .table-action-footer .trade-dock strong {font:600 14px/1.3 var(--sans);text-transform:none;color:inherit;letter-spacing:0;text-shadow:none}
+.at-table .command-table .table-action-footer .action-dock small,.at-table .command-table .table-action-footer .trade-dock small {font:400 11px/1.25 var(--sans);color:#b7c7c4;text-shadow:none}
+.at-table .command-table .table-action-footer .action-dock :is(.game-icon,img) {width:32px!important;height:32px!important;flex:none}
+.at-table .command-table .table-action-footer :is(.action-dock button,.trade-dock) kbd {
+ position:absolute;inset:5px 7px auto auto;color:#cddecf88;font:500 10px var(--sans);border:0;background:none;box-shadow:none;
+}
+.campaign-app.at-table.desktop-tabletop .table-action-footer > .trade-dock {width:auto;flex:none;max-width:146px}
+.campaign-app.at-table.desktop-tabletop .table-action-footer .bot-status {justify-content:center;font:500 12px var(--sans);gap:7px;padding-inline:10px;background:#172529;color:#c8d2ce}
+.campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock > button[data-action=travel]:enabled {
+ background:linear-gradient(115deg,#594529,#2f2a20);
+ color:#ffe6b2;border-color:#cdab6f94;
+}
+.campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock > button[data-action=travel] small {color:#e5c996}
+.campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock > button[data-action=challenge]:enabled {background:linear-gradient(115deg,#602f2b,#351f20);border-color:#e1826aaa;color:#ffe0c1}
+.campaign-app.at-table.desktop-tabletop .table-action-footer :is(.action-dock > button,.trade-dock,.bot-status):disabled {filter:saturate(.36);opacity:.61;background:#162123;box-shadow:none}
+.campaign-app.at-table.desktop-tabletop .table-action-footer :is(.action-dock > button,.trade-dock,.bot-status):enabled:is(:hover,:focus-visible,[aria-pressed=true]) {
+ box-shadow:inset 0 0 0 1px #fbe5b533,0 2px 9px #0004;
+ border-color:#e2bd7b;color:#ffdf9c;
+}
+@media(prefers-reduced-motion:no-preference) {
+ .at-table .hero-terrain {animation:area-arrival .38s ease-out}
+ @keyframes area-arrival {from {opacity:.35}to {opacity:1}}
+ .at-table .table-action-footer button:enabled:hover {transform:translateY(-2px)}
+ .at-table .table-action-footer button:enabled:active {transform:translateY(0)}
+}
+@media(max-width:1540px) {
+ .campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock > button {padding:6px 9px;gap:8px}
+ .at-table .command-table .table-action-footer .action-dock small {font-size:10.5px}
+ .at-table .command-table .table-action-footer .trade-dock-faces {display:none}
+ .campaign-app.at-table.desktop-tabletop .table-action-footer > .trade-dock {max-width:110px;justify-content:center}
+ .at-table .table-action-footer .trade-dock > kbd {display:none}
+}
+@media(max-width:1440px) {
+ .at-table .command-table .table-action-footer .action-dock small,.at-table .command-table .table-action-footer .trade-dock small {display:none}
+ .at-table .command-table .table-action-footer .action-dock strong {font-size:13px}
+ .campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock > button {justify-content:center;padding:6px 8px;gap:7px}
+ .campaign-app.at-table.desktop-tabletop .table-action-footer > .trade-dock {padding-inline:15px}
+ .campaign-app.at-table.desktop-tabletop .table-action-footer .bot-status {flex-flow:column;gap:6px}
+ .at-table .command-table .table-action-footer .action-dock :is(.game-icon,img) {width:29px!important;height:29px!important}
+}
+@media(max-width:1179px) {
+ .campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock > button {flex-direction:column;gap:3px;padding:4px 0}
+ .at-table .command-table .table-action-footer .action-dock strong {font-size:12px}
+ .campaign-app.at-table.desktop-tabletop .table-action-footer > .trade-dock {padding-inline:10px}
+ .at-table .command-table .table-action-footer .current-location {display:none}
+}
+@media(max-width:999px) {
+ .campaign-app.at-table .topbar {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;height:auto;min-height:0;padding:0 10px;position:relative}
+ .campaign-app.at-table .topbar .wordmark {grid-column:1;grid-row:1;min-height:48px;width:auto}
+ .campaign-app.at-table .topbar .topnav {grid-column:1/-1;grid-row:2;width:100%;height:39px;gap:0;border-top:1px solid #ffffff12}
+ .campaign-app.at-table .topbar .topnav button {flex:1;min-width:max-content;padding:0 5px;font-size:11px}
+ .campaign-app.at-table .topbar .header-right {grid-column:3;grid-row:1;gap:2px}
+ .campaign-app.at-table .topbar .campaign-turn {grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;justify-content:center;gap:3px 6px;margin:4px 0}
+ .campaign-app.at-table .topbar .campaign-turn .current-phase {display:none}
+ .campaign-app.at-table .topbar .campaign-turn > .quiet-button {min-height:30px;padding:4px 9px}
+ .at-table.desktop-tabletop .command-table .table-control-rail .rail-quests {display:none}
+ .campaign-app.at-table.desktop-tabletop .command-table > .table-control-rail {display:flex;align-items:stretch}
+ .campaign-app.at-table.desktop-tabletop .command-table > .table-action-footer {
+  display:flex;flex-flow:row wrap;justify-content:center;gap:6px;align-items:stretch;
+  margin:0 -12px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#0b1519f7;border-top:1px solid var(--table-rule);
+ }
+ .campaign-app.at-table.desktop-tabletop .table-action-footer .action-dock {flex:1 0 100%;gap:5px;grid-auto-flow:row;order:-1}
+ .campaign-app.at-table.desktop-tabletop .table-action-footer .bot-status,
+ .campaign-app.at-table.desktop-tabletop .table-action-footer > .trade-dock {
+  display:flex;flex:1 1 auto;flex-direction:row;min-height:36px;max-width:none;
+  padding:3px 6px;gap:4px;font-size:12px;white-space:nowrap;
+ }
+ .at-table .command-table .table-action-footer .trade-dock strong {font-size:12px}
+ .at-table .table-action-footer .action-dock kbd {display:none}
+ .at-table .command-table .table-action-footer .party-switch {order:0;flex:1 1 auto;width:auto;max-width:100%;min-width:0;justify-content:center}
+ .at-table .table-action-footer .party-switch .party-seat {flex:none;min-width:0}
+}
+@media(max-width:600px) {
+ .at-table .campaign-map.overview .map-toolbar kbd {display:none}
+ .at-table .campaign-map.overview .map-toolbar:not(.travel-picker) .map-interact {white-space:nowrap}
+ .at-table .command-table .table-action-footer .action-dock strong {font-size:clamp(9px,2.72vw,12px)}
+ .at-table .command-table .table-action-footer .action-dock :is(.game-icon,img) {display:inline-flex;width:26px!important;height:26px!important}
+ .at-table .command-table .table-action-footer .party-switch .party-seat-name {display:none}
+ .at-table .command-table .table-action-footer .party-switch .party-switch-now {display:none}
+ .campaign-app.at-table .topbar .wordmark>span:last-child {display:none}
+ .campaign-app.at-table.desktop-tabletop .campaign-main {padding-top:6px}
+ .at-table .command-table .table-control-rail .active-character-summary {padding:11px;gap:8px}
+ .at-table .command-table .table-control-rail .active-character-summary .summary-name {min-width:0}
+ .at-table .command-table .table-control-rail .active-character-summary .compact-vitals {margin:0;width:100%}
+ .at-table .command-table .table-control-rail .active-character-summary .compact-stat {gap:5px}
+ .at-table .campaign-map.overview:not(.planning) .map-toolbar button {font-size:11px}
+}
+
+.at-table .command-table .rail-quest small em {
+ color:#9ddbbd;font:500 11px var(--sans);margin-right:6px;
+}
+.at-table .command-table .rail-quest small em::after {content:"·";padding-left:5px;color:#9aaba5}
+.at-table .command-table .rail-quests li .quest-payoff {grid-column:1/-1;padding:0 10px 9px 46px;color:#efcf93;font:500 11px/1.45 var(--sans)}
+.at-table .command-table .rail-quests li.selected {background:linear-gradient(100deg,#dfb3651b,#dfb36509)}
+.at-table .command-table .table-control-rail .turn-guidance:not(.advisor.idle) {padding:11px 14px}
+.at-table .command-table .table-control-rail .turn-guidance p {font:400 12px/1.45 var(--sans);color:#c9d4d0}
+.at-table .command-table .table-control-rail .turn-guidance strong {font:600 14px/1.3 var(--sans);color:#ebd3a3}
+.at-table .command-table .table-control-rail .turn-guidance > button {min-height:34px}
+.campaign-app.at-table.desktop-tabletop .table-action-footer:has(.equipment-dock) > :is(.action-dock,.current-location) {display:none}
+/* Once everyone is ready, leave just the one turn hand-off in the dock. */
+.at-table:has(.equipment-dock > .gold-button) .topbar .campaign-turn > .quiet-button:not(.undo-button),
+.at-table .command-table:has(.equipment-dock > .gold-button) .table-control-rail > .turn-guidance:not(.clue,.ai-turn) {display:none}
+.at-table .table-action-footer .equipment-dock {
+ display:flex;align-items:center;flex:1;min-width:0;min-height:58px;gap:9px;
+}
+.equipment-dock > span,.equipment-dock > button {
+ display:flex;align-items:center;gap:9px;color:#efdaae;min-height:52px;
+ font:600 14px var(--sans);text-align:left;
+}
+.equipment-dock > span {padding:0 12px;border-right:1px solid var(--table-rule)}
+.equipment-dock .quiet-button {background:#17272c;border-color:#c8af7d55;box-shadow:none;border-radius:7px}
+.equipment-dock .quiet-button:hover {border-color:#f0cd8a;background:#243a3f}
+.equipment-dock > .gold-button {margin-left:auto}
+.equipment-dock small {display:block;font:400 12px var(--sans);color:var(--table-subtle)}
+.equipment-dock .campaign-portrait.small {width:34px;height:34px}
+@media(max-width:999px) {
+ .at-table .table-action-footer .equipment-dock {flex-basis:100%;flex-wrap:wrap;gap:5px;min-height:0}
+ .equipment-dock > span {font-size:11px;padding:0 7px}
+ .equipment-dock > span,.equipment-dock > button {min-height:42px}
+ .equipment-dock > button {flex:1;justify-content:center;font-size:12px;padding:5px}
+ .equipment-dock small {font-size:10px}
+ .equipment-dock > span:has(+.quiet-button),.equipment-dock > button > svg {display:none}
+ .equipment-dock .campaign-portrait.small {width:28px;height:28px}
+}

@@ -4,6 +4,7 @@ import type { Color, Die } from '../rules/model';
 import type { CombatPresentation } from './combat-flow';
 import D8 from './D8';
 import DuelStage from './DuelStage';
+import { useReducedMotion } from './useReducedMotion';
 import { diceSettleMs, DICE_STAGGER_MS, DICE_TOSS_MS, LIVE_BEATS } from './table-time';
 import './battle-preview.css';
 
@@ -16,7 +17,6 @@ const target = 5;
 const hit = (die: Die) => die.value >= target;
 const prepare = (color: Color): Die[] => Array.from({ length: 4 }, (_, id) =>
  ({ id, color, value: 0, removed: false, rerolled: false, spotted: false }));
-const motionQuery = '(prefers-reduced-motion: reduce)';
 
 /** A self-contained drill. No campaign state, saved games or game random stream are involved. */
 export default function BattlePreview() {
@@ -26,7 +26,7 @@ export default function BattlePreview() {
  const [thrown, setThrown] = useState<number[]>([]);
  const [phase, setPhase] = useState<CombatPresentation['phase']>('idle');
  const [played, setPlayed] = useState(false);
- const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(motionQuery).matches);
+ const reduced = useReducedMotion();
  const rolled = dice[0].value > 0, rolling = thrown.length > 0, playing = phase !== 'idle';
  const busy = rolling || playing, rerolled = dice.some(d => d.rerolled);
  const canChoose = rolled && !busy && !played && !rerolled;
@@ -34,13 +34,6 @@ export default function BattlePreview() {
  const contact = phase === 'impact' || phase === 'recovery';
  const outcome = failed ? 'Enemy strike' : drill.result;
 
- useEffect(() => {
-  const media = window.matchMedia?.(motionQuery);
-  if (!media) return;
-  const update = () => setReduced(media.matches);
-  media.addEventListener?.('change', update);
-  return () => media.removeEventListener?.('change', update);
- }, []);
  useEffect(() => {
   if (!rolling) return;
   if (reduced) { setThrown([]); return; }
@@ -95,6 +88,9 @@ export default function BattlePreview() {
    <div className="practice-frame">
     <div className="practice-arena" aria-hidden="true">
      <DuelStage kind={rolling ? 'rolling' : played ? failed ? 'hurt' : drill.kind : 'ready'} phase={phase} pace={1} />
+     {contact && rolled && <div className="battle-impact"><span className={failed ? 'wound' : drill.color === 'green' ? 'armor' : drill.color === 'blue' ? 'damage' : 'defense'}>
+      <drill.icon />{hits} / {dice.length}
+     </span></div>}
     </div>
     <section className="practice-controls" aria-label="Practice round">
      <div className="practice-pool">

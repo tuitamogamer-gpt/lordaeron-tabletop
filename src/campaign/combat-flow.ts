@@ -2,24 +2,28 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { decide, type Difficulty } from '../ai/planner';
 import { publicState } from '../ai/public-state';
 import { BASE_PACK } from '../data/base';
-import { character, faction } from '../rules/common';
+import { character, faction, other } from '../rules/common';
+import { stats } from '../rules/combat';
+import { eventBoss } from '../rules/world';
 import { botOwns } from '../multiplayer/ownership';
-import type { BattleStage, Command, ContentPack } from '../rules/model';
+import type { BattleStage, Command, ContentPack, Enemy } from '../rules/model';
 import type { GameView } from '../rules/view';
 import { apply } from '../rules/game';
-import { roundForecast } from './combat-forecast';
 import { regionName } from './event-text';
 import { LIVE_BANK_BEATS, LIVE_BEATS, LIVE_LIGHT_BEATS } from './table-time';
+import { useReducedMotion } from './useReducedMotion';
 
-export const DICE_SETTLE_MS = 1350;
+/** Off uses the local die stagger (at most 120 ms) and a short landing hold. */
+export const QUICK_TOSS_MS = 490;
+export const DICE_SETTLE_MS = QUICK_TOSS_MS + 120 + 210;
 export const COMBAT_STEP_MS = 750;
 /** A bookkeeping step stays visible for a beat before it continues on its own. */
 export const AUTO_CONTINUE_MS = 900;
 /** Wounds that fall on the only character who can take them follow one another without that pause. */
 export const AUTO_WOUND_MS = 350;
-export const COMBAT_BEATS = { action: 420, impact: 980, recovery: 1600, complete: 2200 } as const;
+export const COMBAT_BEATS = { action: 185, impact: 450, recovery: 790, complete: 1230 } as const;
 /** A power or a new attacker has no outcome to wait for: what it did shows at once, and the table is free again after a short flourish. */
-export const LIGHT_BEATS = { action: 110, impact: 240, recovery: 430, complete: 600 } as const;
+export const LIGHT_BEATS = { action: 55, impact: 130, recovery: 260, complete: 400 } as const;
 export const REDUCED_COMBAT_MS = 180;
 export type CombatCue = {
  key: number;
@@ -30,6 +34,13 @@ export type CombatCue = {
  heroId?: string;
  /** Enemies that fell in this exchange. */
  kills?: number;
+ /** The chosen target can differ from the first figure on the board. */
+ target?: Enemy;
+ /** Only the enemies left after the ranged strike make this attack. */
+ incoming?: { stopped: number; wounds: number };
+ /** A wound taken by a pet leaves its owner's health unchanged. */
+ pet?: string;
+ cardId?: string;
  /** One wound of several: the next one is still to be assigned, so this one does not hold the table for a full exchange. */
  light?: boolean;
  before: GameView;
@@ -42,45 +53,71 @@ export type CombatPresentation = {
  cue?: CombatCue;
  phase: 'idle' | 'anticipation' | 'action' | 'impact' | 'recovery';
  busy: boolean;
+ bossEntry?: boolean;
 };
 
 /** Describe reducer results without changing, predicting or replaying game rules. */
 export function combatCue(before: GameView, after: GameView): CombatCue | undefined {
  const old = before.battle, battle = after.battle;
- if (before.phase !== 'combat' || after.phase !== 'combat' || !old || !battle || before.revision === after.revision) return;
+ // Undo, rejoining a room and jumping to a checkpoint are not attacks.
+ if (before.phase !== 'combat' || after.phase !== 'combat' || !old || !battle ||
+     after.revision !== before.revision + 1 || old.region !== battle.region || old.kind !== battle.kind || old.boss !== battle.boss) return;
  const actor = battle.active ?? old.active;
  const heroId = actor?.heroId ?? battle.participants.find(id => !battle.defeated.includes(id)) ?? battle.participants[0];
  const side = heroId ? faction(BASE_PACK, heroId) : battle.first;
  const name = (id: string) => character(BASE_PACK, id).name.split(' ')[0];
- const kills = Math.max(0, (battle.killed?.length ?? 0) - (old.killed?.length ?? 0));
- const make = (kind: CombatCue['kind'], title: string, anticipation: string, detail: string, hero = heroId): CombatCue => ({ key: after.revision, kind, title, anticipation, detail, heroId: hero, ...(kills ? { kills } : {}), before });
+ const slain = battle.killed?.slice(old.killed?.length ?? 0) ?? [];
+ const kills = slain.length || Number(!!battle.boss && old.stage !== 'over' && battle.winner === battle.first);
+ const make = (kind: CombatCue['kind'], title: string, anticipation: string, detail: string, hero = heroId): CombatCue => ({ key: after.revision, kind, title, anticipation, detail, heroId: hero, ...(kills ? { kills, target: slain[0] } : {}), before });
  const defeated = kills ? `${kills} ${kills === 1 ? 'enemy falls' : 'enemies fall'}` : '';
  // A character who leaves the fight is a loss, whatever Health he returns with. (It was announced as "Restoring strength · +1 health".)
  const fell = battle.defeated.filter(id => !old.defeated.includes(id));
  if (fell.length) return make('hurt', `${fell.map(name).join(' and ')} ${fell.length > 1 ? 'fall' : 'falls'}`, 'The last Health is gone', fell.map(id => `${name(id)} leaves the fight and returns to ${regionName(after.heroes.find(h => h.id === id)?.location ?? '')}`).join(' · '), fell[0]);
+ const moreWounds = old.stage === 'wounds' && battle.stage === 'wounds' && battle.wounds.horde + battle.wounds.alliance > 0 && !after.respawns.length;
+ if (old.stage === 'wounds' && old.wounds.horde + old.wounds.alliance > battle.wounds.horde + battle.wounds.alliance) {
+  for (const id of battle.participants) {
+   const pets = before.heroes.find(h => h.id === id)?.pets ?? {}, now = after.heroes.find(h => h.id === id)?.pets;
+   const pet = Object.keys(pets).find(key => pets[key] > (now?.[key] ?? 0));
+   if (!pet) continue;
+   const petName = BASE_PACK.cards.find(card => card.id === pet)?.name ?? 'Pet';
+   return { ...make('hurt', `${petName} takes the wound`, 'Protecting the party', `${petName} −1 health · ${name(id)} is unharmed`, id), pet: petName, light: moreWounds };
+  }
+ }
  const health = battle.participants.map(id => ({ id, delta: (after.heroes.find(h => h.id === id)?.health ?? 0) - (before.heroes.find(h => h.id === id)?.health ?? 0) })).filter(h => h.delta);
  if (health.length) {
   const hurt = health.find(h => h.delta < 0), target = hurt ?? health[0];
   const cue = make(hurt ? 'hurt' : 'heal', hurt ? 'Enemy strike' : 'Restoring strength', hurt ? 'Brace for impact' : 'Gathering restorative energy', health.map(h => `${name(h.id)} ${h.delta > 0 ? '+' : '−'}${Math.abs(h.delta)} health`).join(' · '), target.id);
   // A run of wounds: while more are waiting to be assigned, each one lands in a short beat (a full exchange each made five wounds last eleven seconds).
-  return hurt && old.stage === 'wounds' && battle.stage === 'wounds' && battle.wounds.horde + battle.wounds.alliance > 0 && !after.respawns.length ? { ...cue, light: true } : cue;
+  return hurt && moreWounds ? { ...cue, light: true } : cue;
  }
  if (old.stage === 'defense' && battle.stage !== 'defense') {
-  const ranged = old.boxes[side].damage > 0;
-  const wounds = battle.wounds[side];
-  // What the opponents struck with and how much of it was stopped, from the same forecast the Combat Area shows.
-  const f = old.kind === 'pve' && battle.stage !== 'over' ? roundForecast(BASE_PACK, before) : undefined;
-  const struck = f && !f.ranged.won ? `${f.foe} attacks for ${f.attack}${f.blocked + f.absorbed ? ` · ${f.blocked + f.absorbed} stopped` : ''}` : '';
-  const detail = [defeated, struck, wounds > 0 ? `${wounds} ${wounds === 1 ? 'wound' : 'wounds'} to assign` : battle.stage === 'over' ? 'The encounter is decided' : 'The party holds its ground'].filter(Boolean).join(' · ');
-  // The exchange is named by what it is: the opponents' attack when they are left to attack, the ranged strike when it ends the
-  // fight. (An attack that was all blocked used to be called "Ranged volley" because a damage token lay in the Combat Area.)
-  if (struck) return make(kills ? 'ranged' : 'defend', `${f!.foe} ${f!.opponents - f!.ranged.kills > 1 ? 'attack' : 'attacks'}`, kills ? 'The ranged strike lands first' : 'Shields at the ready', detail);
-  return make(ranged ? 'ranged' : 'defend', ranged ? old.kind === 'pve' ? 'Ranged strike' : 'Ranged volley' : 'Hold the line', ranged ? 'Taking aim' : 'Shields at the ready', detail);
+  if (battle.kind !== 'pve') {
+   const hits = battle.wounds;
+   if (!hits.horde && !hits.alliance) return;
+   const detail = (['horde', 'alliance'] as const).filter(f => hits[f]).map(f => `${f === 'horde' ? 'Horde' : 'Alliance'}: ${hits[f]} ${hits[f] === 1 ? 'wound' : 'wounds'} to assign`).join(' · ');
+   return make('ranged', 'Ranged volley', 'Taking aim', detail);
+  }
+  if (battle.stage === 'over') return make('ranged', 'Ranged strike', 'Taking aim', defeated || 'The encounter is decided');
+  // Resolve the actual survivors. The player's target order can change the attack
+  // and a pile of surplus shields cannot stop more than that attack.
+  const living = after.enemies.filter(e => battle.enemies.includes(e.id));
+  const attack = battle.boss ? stats(BASE_PACK, after).attack : living.reduce((sum, e) => sum + stats(BASE_PACK, after, e.id).attack, 0);
+  if (!attack) return kills ? make('ranged', 'Ranged strike', 'Taking aim', defeated) : undefined;
+  const wounds = battle.wounds[battle.first], stopped = Math.max(0, attack - wounds);
+  const foe = BASE_PACK.overlords.find(o => o.id === battle.boss)?.name ?? BASE_PACK.events.find(e => e.id === battle.boss)?.name ?? BASE_PACK.creatures.find(c => c.id === living[0]?.creature)?.name ?? 'Enemy';
+  const title = living.length > 1 ? `${living.length} enemies attack` : `${foe} attacks`;
+  const struck = `${title} for ${attack}${stopped ? ` · ${stopped} stopped` : ''}`;
+  const detail = [defeated, struck, wounds ? `${wounds} ${wounds === 1 ? 'wound' : 'wounds'} to assign` : 'The party holds its ground'].filter(Boolean).join(' · ');
+  return { ...make(kills ? 'ranged' : 'defend', title, kills ? 'The ranged strike lands first' : stopped ? 'Shields at the ready' : 'Brace for impact', detail), incoming: { stopped, wounds } };
  }
  if (old.stage === 'resolution' && battle.stage !== 'resolution') {
+  const own = old.boxes[old.first], opposing = old.boxes[other(old.first)];
+  const attrition = eventBoss(BASE_PACK, before)?.combat === 'spilskin' ? 0 : own.attrition;
+  if (!own.defense && !attrition && (old.kind === 'pve' || !opposing.defense && !opposing.attrition) && !kills) return;
   const wounds = (['horde', 'alliance'] as const).filter(f => battle.wounds[f] > 0).map(f => `${f === 'horde' ? 'Horde' : 'Alliance'}: ${battle.wounds[f]} ${battle.wounds[f] === 1 ? 'wound' : 'wounds'} to assign`).join(' · ');
   const carried = battle.kind === 'pve' && battle.stage !== 'over' ? battle.boxes[side].damage : 0;
   const detail = [defeated, battle.stage === 'over' ? defeated ? '' : 'The final exchange decides the battle' : battle.kind === 'pve' ? carried ? `${carried} damage ${carried === 1 ? 'token stays' : 'tokens stay'} for the next round` : 'No damage carries into the next round' : wounds || 'Both factions clear their hit tokens'].filter(Boolean).join(' · ');
+  if (old.kind === 'pve' && !own.defense && attrition) return make('melee', 'Attrition', 'Attrition takes its toll', detail);
   return make('melee', 'Melee & attrition', 'Closing the distance', detail);
  }
  if (kills) return make('ranged', 'A decisive strike', 'Finding an opening', defeated);
@@ -90,9 +127,9 @@ export function combatCue(before: GameView, after: GameView): CombatCue | undefi
  // same words as the hits of the roll, and held the table as long.)
  if (battle.active && old.active?.heroId === battle.active.heroId && battle.active.used.length > old.active.used.length) {
   // Name the card: `used` records "<card>:<ability>" for each power of this attack.
-  const key = battle.active.used.at(-1)!, played = BASE_PACK.cards.find(c => c.id === key.slice(0, key.lastIndexOf(':')))?.name;
+  const key = battle.active.used.at(-1)!, played = BASE_PACK.cards.find(c => c.id === key.slice(0, key.lastIndexOf(':')));
   const laid = ([['damage', 'damage'], ['defense', 'defense'], ['armor', 'armor'], ['attrition', 'attrition']] as const).filter(([box]) => total[box] > previous[box]).map(([box, word]) => `+${total[box] - previous[box]} ${word}`).join(' · ');
-  return make('power', played ?? 'Power unleashed', `${name(battle.active.heroId)} uses ${played ?? 'a power'}`, laid || 'Its effect is on the table');
+  return { ...make('power', played?.name ?? 'Power unleashed', `${name(battle.active.heroId)} uses ${played?.name ?? 'a power'}`, laid || 'Its effect is on the table'), cardId: played?.id };
  }
  if (gained > 0) return make('bank', 'Hits placed', 'Counting the hits', `+${gained} ${gained === 1 ? 'token' : 'tokens'} in the Combat Area`);
  if (battle.active && battle.active.heroId !== old.active?.heroId) return make('prepare', `${name(battle.active.heroId)} steps forward`, 'A new attacker takes position', 'Choose your powers, then roll');
@@ -100,26 +137,30 @@ export function combatCue(before: GameView, after: GameView): CombatCue | undefi
 
 /** Shared with automation so no decision can overtake a visible combat beat.
  * `live` is the table's pace (0 when it is off): with it an exchange takes the time of a real one, held long enough to be read. */
-export function useCombatPresentation(state: GameView, live = 0): CombatPresentation {
+export function useCombatPresentation(state: GameView, live = 0, setup?: object): CombatPresentation {
  const previous = useRef(state);
+ const previousSetup = useRef(setup);
  const [cue, setCue] = useState<CombatCue>();
+ const [bossEntry, setBossEntry] = useState(false);
  const [phase, setPhase] = useState<CombatPresentation['phase']>('idle');
- const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
- useEffect(() => {
-  const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  if (!media) return;
-  const change = () => setReducedMotion(media.matches);
-  media.addEventListener?.('change', change);
-  return () => media.removeEventListener?.('change', change);
- }, []);
+ const reducedMotion = useReducedMotion();
  // Before the browser paints: an exchange holds its outcome back until the blow lands, so the new state must not be seen for
  // the frame it would take an ordinary effect to announce the exchange. (It was: "Assign wounds" flashed, then "Defense" again.)
  useLayoutEffect(() => {
   const before = previous.current; previous.current = state;
+  // Ordinary moves preserve the setup object. A loaded save can have the same
+  // revision, or be exactly one step ahead of the campaign it replaces.
+  if (previousSetup.current !== setup) {
+   previousSetup.current = setup;
+   setBossEntry(false); setCue(undefined); setPhase('idle');
+   return;
+  }
   if (before.revision === state.revision && before.phase === state.phase) return;
+  setBossEntry(!!live && !reducedMotion && before.phase === 'actions' && state.phase === 'combat' &&
+   state.revision === before.revision + 1 && !!state.battle?.boss && state.battle.round === 1 && state.battle.stage === 'attacker');
   const next = combatCue(before, state);
   setCue(next); setPhase(next ? 'anticipation' : 'idle');
- }, [state.revision, state.phase]);
+ }, [state.revision, state.phase, setup]);
  useEffect(() => {
   if (!cue) return;
   const finish = () => { setCue(undefined); setPhase('idle'); };
@@ -133,7 +174,7 @@ export function useCombatPresentation(state: GameView, live = 0): CombatPresenta
   const timers = [setTimeout(() => setPhase('action'), beats.action * pace), setTimeout(() => setPhase('impact'), beats.impact * pace), setTimeout(() => setPhase('recovery'), beats.recovery * pace), setTimeout(finish, beats.complete * pace)];
   return () => timers.forEach(clearTimeout);
  }, [cue, reducedMotion]);
- return { cue, phase, busy: !!cue };
+ return { cue, phase, busy: !!cue, bossEntry: bossEntry && !reducedMotion && !!live };
 }
 
 const BOOKKEEPING: Command['type'][] = ['advance', 'tokens', 'monster', 'attacker', 'wound'];

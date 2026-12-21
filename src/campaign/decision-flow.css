@@ -36,9 +36,9 @@
 .quest-swap-skip{grid-column:1/-1;justify-self:start;margin-top:4px}
 @media(max-width:999px){.quest-swap-choices{grid-template-columns:1fr}}
 
-/* ---------- Table rail · a faction quest journal fills the free height on tall screens ---------- */
+/* The journal scrolls inside the right rail on desktop. */
 .campaign-app .table-control-rail>.rail-quests{display:none}
-@media(min-height:900px) and (min-width:1000px){
+@media(min-width:1000px){
  .campaign-app.desktop-tabletop .table-control-rail>.rail-quests{display:flex;flex:1 1 0;flex-direction:column;min-height:150px;padding:10px;border:1px solid #8b74484d;border-top:2px solid #b75a43;border-radius:3px;background:#0f1714b0}
  .campaign-app.desktop-tabletop .table-control-rail>.rail-quests.alliance{border-top-color:#71a4c1}
  .rail-quests>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -87,7 +87,15 @@
 
 /* ---------- Campaign summary · how the campaign ended, how long it ran and who fought it ---------- */
 .campaign-summary{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:min(780px,calc(100vw - 32px));max-height:calc(100dvh - 110px);overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:22px 26px;border:20px solid transparent;border-image:url('/assets/warcraft/frame.webp') 210 stretch;background:linear-gradient(#31322cf2,#101a20f5),url('/assets/warcraft/warhall.webp') center / cover;box-shadow:0 15px 60px #000d;scrollbar-width:thin;scrollbar-color:#8b774d #17221b}
-.campaign-summary>.summary-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px}
+.campaign-summary.horde{--standard:url('/assets/chronicle/horde.webp')}
+.campaign-summary.alliance{--standard:url('/assets/chronicle/alliance.webp')}
+.campaign-summary>.summary-head{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;
+ margin:-14px -18px 0;padding:16px 18px;border-bottom:1px solid #ae915c66;
+ background:linear-gradient(90deg,#101b19 20%,#101b19eb 52%,#101b1955 89%,#101b19a8),
+  var(--standard,url('/assets/chronicle/kingdom.webp')) right center/56% auto no-repeat;
+ text-shadow:0 2px 5px #000;
+}
 .campaign-summary>.summary-head>.boss-portrait{display:block;width:76px;height:76px;flex:none;border:2px solid #b39a62;border-radius:50%;box-shadow:0 0 0 4px #00000066}
 .campaign-summary>.summary-head>svg{color:#e7c67b;align-self:start}
 .campaign-summary>.summary-head .sheet-eyebrow{font:600 11px/1.3 var(--sans);letter-spacing:1.8px;text-transform:uppercase;color:#cfb174}

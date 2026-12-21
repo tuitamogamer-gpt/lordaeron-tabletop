@@ -1,0 +1,264 @@
+/* A shared frame for the single-action previews. */
+.campaign-app dialog.modal:is(.town-modal,.training-modal,.rest-modal,.challenge-modal) {
+ --brass:#dfbf83;--line:#b899653f;--tint:#bacbc8;
+ max-height:calc(100dvh - 28px);padding:0;border:1px solid #a68a56a6;border-radius:12px;
+ background:#0d191d;color:var(--tint);box-shadow:0 26px 94px #000c;
+}
+.campaign-app dialog.modal:is(.town-modal,.training-modal,.rest-modal,.challenge-modal)::backdrop{background:#030c0dbe;backdrop-filter:blur(7px)}
+.town-modal{--setting:url('/assets/chronicle/town.webp')}
+.rest-modal{--setting:url('/assets/chronicle/camp.webp')}
+.training-modal{--setting:url('/assets/chronicle/study.webp')}
+.campaign-app dialog.modal:is(.town-modal,.training-modal,.rest-modal,.challenge-modal)>.modal-head{
+ position:relative;flex:none;min-height:clamp(66px,11dvh,106px);padding:14px 24px;border-bottom:1px solid var(--line);
+ background:linear-gradient(90deg,#081417,transparent 66%,#0713176b) right center/min(90%,680px) 100% no-repeat,
+ linear-gradient(0deg,#07141791,transparent 80%),var(--setting) right 46%/min(90%,680px) auto no-repeat,#081417;
+ box-shadow:none;text-shadow:0 2px 5px #000
+}
+.campaign-app dialog.modal:is(.town-modal,.training-modal,.rest-modal,.challenge-modal)>.modal-head .eyebrow{display:none}
+.campaign-app dialog.modal:is(.town-modal,.training-modal,.rest-modal,.challenge-modal)>.modal-head h2{margin:0;color:#f2dab0;font:600 26px/1.2 var(--serif)}
+.campaign-app dialog.modal:is(.town-modal,.training-modal,.rest-modal,.challenge-modal)>.modal-head .icon-button{
+ width:36px;height:36px;border:1px solid #fed4864a;background:#081318bf;color:#eed9ac;box-shadow:none;border-radius:50%
+}
+.campaign-app dialog.modal:is(.town-modal,.training-modal,.rest-modal,.challenge-modal)>.modal-head .icon-button:hover{background:#253435}
+.campaign-app dialog:is(.town-modal,.training-modal,.rest-modal,.challenge-modal) .gold-button{
+ background:linear-gradient(#edcc8e,#d0a361);color:#21190c;border:1px solid #f2dba1;border-radius:5px;
+ text-shadow:none;box-shadow:none;min-height:40px;font:650 13px/1.3 var(--sans)
+}
+.campaign-app dialog:is(.town-modal,.training-modal,.rest-modal,.challenge-modal) .gold-button:hover:enabled{background:#f2d89d}
+.campaign-app dialog:is(.town-modal,.training-modal) .quiet-button{
+ border-radius:5px;background:#17292c;border:1px solid #50615c;color:#e8e7d7;box-shadow:none;font:550 12px/1.3 var(--sans);text-shadow:none
+}
+.campaign-app dialog:is(.town-modal,.training-modal) .quiet-button:hover:enabled{color:#f4d7a3;background:#be9a5724;border-color:var(--brass)}
+.campaign-app dialog:is(.town-modal,.training-modal,.rest-modal,.challenge-modal) :is(.quiet-button,.gold-button):disabled{opacity:.54}
+
+/* Rest and Town allocate the same points, with different budgets. */
+.recovery-picker{display:grid;gap:6px}
+.recovery-split,.recovery-priority{display:flex;justify-content:space-between;gap:12px}
+.recovery-split>span,.recovery-full{display:flex;align-items:center;gap:6px;color:var(--tint);font:500 13px var(--sans)}
+.recovery-split>span>b{color:#b0dbb1}
+.campaign-app .recovery-picker input[type=range]{width:100%;margin:0;accent-color:var(--brass);min-height:22px;cursor:pointer}
+.campaign-app .recovery-picker input[type=range]:disabled{opacity:.35;cursor:auto}
+.recovery-priority button{border:1px solid #435454;color:#bbccca;background:#17292c;border-radius:5px;font:500 12px var(--sans);padding:7px 12px;cursor:pointer}
+.recovery-priority button:is(:hover,[aria-pressed=true]){color:#ffde9e;border-color:#cca76c;background:#b6914626}
+.campaign-app dialog.rest-modal{width:min(520px,calc(100vw - 30px))}
+.campaign-app dialog.modal.rest-modal>.modal-head{min-height:116px}
+.campaign-app .rest-modal .rest-editor{display:grid;gap:18px;padding:22px 24px 24px}
+.rest-place{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font:500 12px var(--sans);color:#a3b7b5}
+.rest-place strong{font:600 15px var(--sans);color:#edddbf}
+.campaign-app .rest-editor .rest-preview{display:grid;margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.campaign-app .rest-editor .rest-preview>div{position:relative;padding:13px 12px 20px;gap:8px;background:#16282c;border:1px solid #2d4241}
+.rest-editor .rest-preview small{color:var(--tint)}
+.rest-editor .rest-preview strong{font:600 17px var(--sans);font-variant-numeric:tabular-nums;color:#f6eede}
+.rest-editor .rest-preview .rest-meter{position:absolute;bottom:9px;inset-inline:12px;height:4px;background:#07171c;border-radius:3px;overflow:hidden}
+.rest-meter i{position:absolute;height:100%;background:#90dbad}
+.rest-meter i+i{background:#c9634e}
+.energy .rest-meter i+i{background:#7ca7ca}
+.campaign-app .rest-editor p,.campaign-app .rest-editor .rest-food{margin:0;font:500 12px/1.5 var(--sans)}
+.rest-editor .rest-food-cards{flex-wrap:wrap}
+.rest-editor .rest-food-label>small{color:var(--tint)}
+.campaign-app .rest-editor .gold-button{min-height:46px}
+
+/* A fixed receipt keeps cost and confirmation in view while the cards scroll. */
+.campaign-app dialog.modal:is(.training-modal,.town-modal)[open]{
+ display:flex;flex-direction:column;width:min(1220px,calc(100vw - 40px));height:min(724px,calc(100dvh - 32px));max-width:none;overflow:hidden
+}
+.campaign-app dialog.modal.town-modal>.town-flow,.campaign-app dialog.modal.training-modal>.training-dialog{
+ display:flex;min-height:0;flex:1;flex-direction:column;gap:12px;padding:14px 22px 16px;overflow:hidden
+}
+.campaign-app dialog.modal.town-modal .town-flow>.town-preparation{
+ display:grid;grid-template-columns:1.1fr .85fr 1fr;flex:none;align-items:center;gap:24px;
+ border:0;background:none;padding:0;border-radius:0
+}
+.campaign-app dialog.town-modal .town-flow .transaction-summary{grid-column:auto;gap:5px}
+.transaction-summary strong small{font-size:13px;color:var(--tint)}
+.campaign-app dialog.town-modal .town-flow .transaction-summary strong{font:600 16px var(--sans);color:#f1ce8b}
+.campaign-app dialog.town-modal .town-flow .transaction-summary span:not(.game-icon),
+.campaign-app dialog.town-modal .town-flow .town-recovery-order,.town-modal .town-results{
+ color:#b1c5c2;font:500 12px/1.4 var(--sans)
+}
+.campaign-app dialog.town-modal .town-flow .town-recovery-order{display:grid;gap:4px;margin:0}
+.campaign-app dialog.town-modal .town-flow .town-recovery-order select{
+ background:#122327;color:#e6eadd;border:1px solid #4a5e5e;border-radius:4px;padding:6px 8px;min-height:34px;font:500 12px var(--sans)
+}
+.campaign-app dialog.town-modal .town-flow .town-shelves{margin:0;display:flex;gap:6px}
+.campaign-app dialog.town-modal .town-flow .town-shelves>button,.campaign-app dialog.training-modal .class-deck-toolbar nav button{
+ margin:0;border:1px solid transparent;border-radius:4px;box-shadow:none;background:none;color:#b3c2bd;
+ padding:7px 12px;min-height:34px;font:550 12px var(--sans)
+}
+.campaign-app dialog.town-modal .town-flow .town-shelves>button:is(:hover,[aria-pressed=true]),
+.campaign-app dialog.training-modal .class-deck-toolbar nav button:is(:hover,[aria-pressed=true]){
+ background:#dbb56e19;color:#ebd49f;border-color:#cba26373
+}
+.campaign-app dialog.training-modal .training-dialog>.class-deck{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;gap:10px 14px;flex:1}
+.training-modal .class-deck-heading,.training-modal .class-deck-cards,.training-modal .class-deck-footer{grid-column:1/-1}
+.campaign-app dialog.training-modal .class-deck-heading h3{font:600 15px/1.4 var(--sans);color:#eddcbc;text-transform:none}
+.training-modal .class-deck-heading h3 small{font:500 13px var(--sans);color:var(--tint);text-transform:capitalize}
+.campaign-app dialog.training-modal .class-deck-heading .deck-purse{font:600 16px var(--sans);color:#f5cf8a;white-space:nowrap}
+.campaign-app dialog.training-modal .deck-purse small{color:var(--tint)}
+.campaign-app dialog.training-modal .class-deck-piles{display:flex;gap:5px;margin:0}
+.campaign-app dialog.training-modal .class-deck-piles button{
+ display:flex;align-items:center;gap:10px;background:none;box-shadow:none;padding:6px 14px;border:1px solid transparent;border-radius:5px;flex:1
+}
+.campaign-app dialog.training-modal .class-deck-piles button:is(:hover,[aria-pressed=true]){background:#dfbf8317;border-color:#d4ae6d77}
+.campaign-app dialog.training-modal .class-deck-piles button strong{font:600 13px var(--sans);color:#e6d09d}
+.campaign-app dialog.training-modal .class-deck-piles button small{color:#b6c6c4}
+.training-modal .class-deck-piles button b,.training-modal .class-deck-piles button em,.training-modal .class-deck .sheet-help{display:none}
+.campaign-app dialog.training-modal .class-deck-toolbar{display:flex;align-items:center;border:0;padding:0;margin:0;min-height:0}
+.campaign-app dialog.training-modal .class-deck-toolbar nav{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.campaign-app dialog.training-modal .class-deck-toolbar nav button{padding:6px 10px;white-space:nowrap}
+.campaign-app dialog.training-modal .class-deck>.class-deck-cards,.campaign-app dialog.town-modal .town-flow>.town-card-grid{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
+ gap:12px;align-items:stretch;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
+ background:#081317;border:1px solid #25393b;border-radius:7px;margin:0;padding:12px
+}
+.campaign-app dialog.training-modal .class-deck-cards .deck-card-entry,.campaign-app dialog.town-modal .town-flow .town-card-entry{
+ display:flex;flex-direction:column;min-height:0;max-height:none;height:100%;min-width:0;gap:6px;justify-content:center
+}
+.campaign-app dialog.training-modal .deck-card-entry>.card-thumbnail,.campaign-app dialog.town-modal .town-flow .town-card-entry>.card-thumbnail{
+ flex:1;min-height:0;height:auto;max-height:310px;padding:3px
+}
+.campaign-app dialog.training-modal .deck-card-entry .deck-card-state,.town-flow .town-fit{
+ font:500 12px/1.35 var(--sans);color:#bed5c0;display:grid;align-content:center;text-align:center
+}
+.town-flow .town-fit{height:34px;flex-shrink:0}
+.town-flow .town-fit.none,.town-flow .town-fit.level,.training-modal .class-deck-cards .level-locked .deck-card-state{color:#c6b69e}
+.campaign-app dialog.training-modal .deck-card-entry.selected .deck-card-state{color:#efd192}
+.campaign-app dialog.training-modal .deck-card-entry.level-locked>.card-thumbnail:not(:hover,:focus-visible){opacity:.72}
+.campaign-app dialog.town-modal .town-flow .town-card-entry>button.quiet-button,.campaign-app dialog.training-modal .deck-card-action>button{
+ display:block;width:100%;min-height:36px;padding:6px 3px;font:600 12px var(--sans)
+}
+.campaign-app dialog.training-modal .deck-card-action>button.quiet-button:enabled,.campaign-app dialog.town-modal .town-flow .town-card-entry>button.quiet-button:enabled{color:#f6d596;border-color:#b8965a96}
+.campaign-app dialog.training-modal .class-deck-footer{min-height:34px;min-width:0;color:#afc0be;font-size:12px}
+.training-modal .class-deck-footer>span,.training-modal .class-deck-footer>nav{flex:none}
+.training-modal .training-cart{display:flex;flex:1;min-width:0;overflow:auto;gap:7px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.training-modal .training-cart button{scroll-snap-align:start;flex:none;min-width:max-content;display:flex;align-items:center;gap:10px;white-space:nowrap;padding:5px 10px;border-radius:4px;border:1px solid var(--line);background:#182a2c;color:#edd7a9;cursor:pointer;font:500 12px var(--sans)}
+.training-cart button:hover{border-color:var(--brass)}
+.training-cart button span{font-size:16px}
+.campaign-app dialog.training-modal .training-dialog>.training-receipt,.campaign-app dialog.town-modal .town-flow>.town-transaction-footer{
+ flex:none;display:flex;align-items:center;justify-content:space-between;position:relative;gap:10px;
+ margin:0;padding:12px 0 0;border:0;border-radius:0;border-top:1px solid var(--line);background:none;box-shadow:none
+}
+.campaign-app dialog.training-modal .training-receipt strong,.campaign-app dialog.town-modal .town-flow .transaction-receipt{
+ font:550 13px var(--sans);color:#eed5a4;padding:0
+}
+.campaign-app dialog.town-modal .town-flow .transaction-receipt small,.campaign-app dialog.training-modal .training-receipt small{
+ display:block;margin-top:4px;font:400 12px/1.3 var(--sans);color:#b3c4c1
+}
+.town-modal .transaction-review{position:relative}
+.town-modal .transaction-review>summary{cursor:pointer}
+.town-modal .transaction-review>ol{
+ position:absolute;bottom:100%;left:0;z-index:5;min-width:280px;overflow:auto;padding:12px 16px 12px 32px;
+ border:1px solid #aa8c55;border-radius:5px;background:#122226;box-shadow:0 -8px 30px #0008;line-height:1.7
+}
+.campaign-app dialog.town-modal .town-flow .settings-buttons{display:flex;flex-wrap:nowrap;gap:8px;margin:0}
+.campaign-app dialog.town-modal .town-flow .settings-buttons button,.campaign-app dialog.training-modal .training-receipt button{
+ min-height:42px;padding:9px 16px;white-space:nowrap;font:600 13px var(--sans)
+}
+@media(prefers-reduced-motion:no-preference){
+ .rest-meter i{transition:width .17s ease-out}
+ .training-cart button,.recovery-priority button{transition:background-color .16s,border-color .16s}
+}
+@media(max-width:1080px){
+ .campaign-app dialog.training-modal .class-deck-toolbar nav button{padding-inline:7px}
+ .campaign-app dialog.training-modal .class-deck-piles button{padding-inline:8px}
+ .campaign-app dialog.modal.town-modal .town-flow>.town-preparation{gap:12px}
+ .campaign-app dialog.training-modal .class-deck>.class-deck-cards,.campaign-app dialog.town-modal .town-flow>.town-card-grid{gap:8px;padding:8px}
+ .town-flow .town-fit{font-size:11px;height:43px}
+}
+@media(max-width:960px){
+ .campaign-app dialog.modal:is(.training-modal,.town-modal)[open]{width:calc(100vw - 20px);height:calc(100dvh - 20px);max-height:none}
+ .campaign-app dialog.modal.town-modal>.town-flow,.campaign-app dialog.modal.training-modal>.training-dialog{gap:9px;padding:10px 14px 12px}
+ .campaign-app dialog.modal:is(.training-modal,.town-modal)>.modal-head{min-height:62px;padding:10px 14px}
+ .campaign-app dialog.modal:is(.training-modal,.town-modal)>.modal-head h2{font-size:22px}
+ .campaign-app dialog.training-modal .training-dialog>.class-deck{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,auto) minmax(0,1fr) auto;gap:7px}
+ .campaign-app dialog.training-modal .class-deck-toolbar nav{flex:1;justify-content:space-between}
+ .campaign-app dialog.training-modal .class-deck-toolbar nav button{flex:1;font-size:11px;padding:6px}
+ .campaign-app dialog.training-modal .class-deck>.class-deck-cards,.campaign-app dialog.town-modal .town-flow>.town-card-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:clamp(268px,38dvh,334px);align-content:start;row-gap:18px
+ }
+ .campaign-app dialog.town-modal .town-flow .town-card-entry:has(.discard-picker){gap:3px}
+ .campaign-app dialog.town-modal .town-flow .town-card-entry .discard-picker{align-items:center}
+ .campaign-app dialog.training-modal .deck-card-entry,.campaign-app dialog.town-modal .town-flow .town-card-entry{max-width:205px;justify-self:center;width:100%}
+ .campaign-app dialog.town-modal .town-flow .transaction-summary strong{font-size:14px}
+ .campaign-app dialog.training-modal .training-dialog>.training-receipt,.campaign-app dialog.town-modal .town-flow>.town-transaction-footer{padding-top:8px}
+ .campaign-app dialog.town-modal .town-flow .settings-buttons button,.campaign-app dialog.training-modal .training-receipt button{font-size:12px;padding:8px}
+ .campaign-app dialog.town-modal .town-flow .town-shelves>button{padding:7px}
+}
+@media(max-width:710px){
+ .campaign-app dialog.modal:is(.training-modal,.town-modal)[open]{width:100vw;height:100dvh;border:0;border-radius:0}
+ .campaign-app dialog.modal.town-modal>.town-flow,.campaign-app dialog.modal.training-modal>.training-dialog{padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+ .campaign-app dialog.modal.town-modal .town-flow>.town-preparation{grid-template-columns:1fr 1fr;gap:8px 12px}
+ .campaign-app dialog.town-modal .town-flow .transaction-summary{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}
+ .campaign-app dialog.town-modal .town-flow .transaction-summary strong{white-space:nowrap}
+ .campaign-app dialog.town-modal .town-flow .transaction-summary>span{text-align:right}
+ .town-modal .recovery-split>span,.town-modal .recovery-full{font-size:11px}
+ .town-modal .recovery-split,.town-modal .recovery-priority{gap:4px}
+ .town-modal .recovery-split .game-icon,.town-modal .recovery-priority,.town-modal .town-results{display:none}
+ .campaign-app dialog.town-modal .town-flow .town-shelf-heading{display:block}
+ .campaign-app dialog.town-modal .town-flow .town-shelves>button{flex:1;font-size:12px;padding:7px 3px;min-height:38px;white-space:nowrap}
+ .campaign-app dialog.town-modal .town-flow>.town-transaction-footer{flex-direction:column;align-items:stretch;gap:6px}
+ .campaign-app dialog.town-modal .town-flow .transaction-receipt{font-size:12px}
+ .campaign-app dialog.town-modal .town-flow .transaction-receipt>span{display:none}
+ .campaign-app dialog.town-modal .town-flow .transaction-receipt small{margin-top:0}
+ .campaign-app dialog.town-modal .town-flow .settings-buttons button:last-child{flex:1}
+ .campaign-app dialog.training-modal .class-deck-heading h3{font-size:14px}
+ .training-modal .class-deck-heading h3 small{display:block;font-size:11px}
+ .training-modal .class-deck-footer:has(.training-cart)>span{display:none}
+ .campaign-app dialog.training-modal .class-deck-heading .deck-purse{font-size:14px;gap:4px}
+ .campaign-app dialog.training-modal .class-deck-piles button{padding:6px;gap:6px}
+ .campaign-app dialog.training-modal .class-deck-piles button strong{font-size:12px}
+ .campaign-app dialog.training-modal .class-deck-piles button small{display:block;font:400 11px var(--sans)}
+ .campaign-app dialog.training-modal .class-deck-toolbar nav button{font-size:11px;padding:5px 2px}
+ .campaign-app dialog.training-modal .class-deck-footer{display:flex;flex-direction:row;flex-wrap:nowrap;font-size:11px;gap:4px;justify-content:space-between}
+ .campaign-app dialog.training-modal .class-deck-footer .catalog-pagination{display:flex;gap:6px;width:auto;font-size:11px}
+ .campaign-app dialog.training-modal .class-deck-footer .catalog-pagination button{min-height:34px}
+ .campaign-app dialog.training-modal .training-receipt small{display:none}
+ .training-modal .training-cart button{min-height:34px;font-size:11px;padding-inline:6px}
+ .campaign-app dialog.training-modal .training-receipt strong{font-size:12px}
+ .campaign-app dialog.training-modal .training-dialog>.training-receipt{flex-wrap:nowrap}
+}
+@media(max-width:545px){
+ .campaign-app dialog.training-modal .class-deck>.class-deck-cards,.campaign-app dialog.town-modal .town-flow>.town-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:296px}
+ .campaign-app dialog.town-modal .town-flow .town-card-entry>button.quiet-button,.campaign-app dialog.training-modal .deck-card-action>button{min-height:40px}
+ .campaign-app dialog.rest-modal .rest-editor{padding:18px;gap:14px}
+ .campaign-app dialog.modal.rest-modal>.modal-head{min-height:96px;padding:12px 18px}
+ .campaign-app .rest-editor .rest-preview>div{gap:5px;padding-inline:8px;flex-wrap:wrap}
+ .campaign-app .rest-editor .rest-preview>div>.game-icon{display:none}
+ .rest-editor .rest-preview strong{font-size:15px}
+ .campaign-app .rest-editor .rest-food{display:flex;flex-wrap:wrap}
+ .rest-editor .rest-food-none{min-height:44px}
+}
+@media(max-height:650px){
+ .campaign-app dialog.modal:is(.town-modal,.training-modal)>.modal-head{padding:6px 16px;min-height:48px}
+ .campaign-app dialog.modal:is(.town-modal,.training-modal)>.modal-head h2{font-size:20px}
+ .campaign-app dialog.modal.town-modal>.town-flow,.campaign-app dialog.modal.training-modal>.training-dialog{gap:7px;padding:8px 12px}
+ .campaign-app dialog.training-modal .class-deck>.class-deck-cards,.campaign-app dialog.town-modal .town-flow>.town-card-grid{grid-auto-rows:248px;grid-template-rows:none}
+}
+@media(max-height:520px){
+ .campaign-app dialog.modal:is(.town-modal,.training-modal)[open]{overflow:auto}
+ .campaign-app dialog.modal.town-modal>.town-flow,.campaign-app dialog.modal.training-modal>.training-dialog{flex:none;overflow:visible}
+ .campaign-app dialog.training-modal .training-dialog>.class-deck{flex:none}
+ .campaign-app dialog.training-modal .class-deck>.class-deck-cards,.campaign-app dialog.town-modal .town-flow>.town-card-grid{flex:none;min-height:268px}
+}
+
+/* The place and enemy are known here, including battles intercepted away from the party. */
+.campaign-app dialog.modal.challenge-modal {--setting:none;width:min(660px,calc(100vw - 24px))}
+.campaign-app dialog.modal.challenge-modal > .modal-head {min-height:66px}
+.campaign-app .challenge-dialog {padding:18px}
+.campaign-app .challenge-dialog > p {color:#c3cec8;margin-bottom:12px}
+.campaign-app .challenge-dialog .challenge-card {gap:14px;background:#152428;border:1px solid #99845f66;padding:0 16px 16px;overflow:hidden;border-radius:8px;box-shadow:none}
+.campaign-app .challenge-dialog .challenge-card > header {margin:0 -16px;padding:18px 16px;background-position:50% 48%;background-size:cover;border-bottom:1px solid var(--line);text-shadow:0 1px 3px #000}
+.campaign-app .challenge-dialog .challenge-card > header strong {color:#fff0cd;font:600 20px var(--serif)}
+.campaign-app .challenge-dialog .challenge-stats {display:flex;flex-wrap:wrap;gap:6px 10px;margin:5px 0}
+.campaign-app .challenge-dialog .challenge-card > header small {color:#c9d7d5;font:500 12px var(--sans)}
+.campaign-app .challenge-dialog .challenge-party .challenge-member {padding:6px 10px;border-radius:6px;background:#112025;color:#ebe7d7}
+.campaign-app .challenge-dialog .challenge-party .challenge-member small {color:#afc1be}
+.campaign-app .challenge-dialog .challenge-party button.challenge-member:is(:hover,.invited) {background:#3b3424;border-color:#cfa869}
+.campaign-app .challenge-dialog .challenge-advice {min-height:48px;font:400 12px/1.5 var(--sans);color:#c6d6d2}
+@media(max-width:550px) {
+ .campaign-app .challenge-dialog {padding:12px}
+ .campaign-app .challenge-dialog .challenge-confirm {align-items:stretch;flex-direction:column}
+ .campaign-app .challenge-dialog .challenge-card > header {align-items:flex-start;gap:10px;padding:12px}
+ .campaign-app .challenge-dialog .challenge-card > header .creature-glyph {width:58px;height:58px}
+ .campaign-app .challenge-dialog .challenge-party .challenge-member {flex:auto}
+}
