@@ -2,9 +2,12 @@ import { useId, useState } from 'react';
 import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Dices, FolderOpen, Map, ScrollText, Settings2, Swords, Users } from 'lucide-react';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../data/base';
 import { character, RULES_REVISION } from '../rules/common';
-import type { Setup } from '../rules/model';
+import type { Hero, Setup } from '../rules/model';
+import type { GameView } from '../rules/view';
 import { Modal } from '../components';
 import { counterOf } from './scan-assets';
+import { regionName } from './event-text';
+import { factionLabel } from './parts';
 import { SoundToggle } from './audio';
 import KingdomScene from './KingdomScene';
 import FullscreenButton from './FullscreenButton';
@@ -23,6 +26,7 @@ interface WelcomeProps {
  onChooseHero?: (id: string) => void;
  onStart?: (setup: Setup, human: string, bots: string[]) => void;
  onResume?: () => void;
+ resume?: { state: GameView; hero: Hero };
  onLibrary?: () => void;
  onHeroes?: () => void;
  covered?: boolean;
@@ -60,7 +64,28 @@ function QuickStart({ onStart, startingHero, onChooseHero }: Pick<WelcomeProps, 
  </div>;
 }
 
-export function Welcome({ onSetup, onRules, onSaves, onOnline, onStart, onLibrary, onHeroes, onResume, startingHero, onChooseHero, covered = false }: WelcomeProps) {
+function ResumeCampaign({ onResume, resume }: Pick<WelcomeProps, 'onResume' | 'resume'>) {
+ const id = useId();
+ const state = resume?.state;
+ const hero = resume?.hero;
+ const enemy = p.overlords.find(o => o.id === state?.overlord.id);
+ const lead = p.characters.find(c => c.id === hero?.id);
+ const summary = state && hero && enemy && lead && <div className="realm-resume" id={id}>
+  <img src={counterOf(lead.id)} alt="" width="38" height="38"/>
+  <div>
+   <strong>Turn {state.turn}{!!state.lap && ` · Lap ${state.lap}`} · {state.winner
+    ? state.winner === 'draw' ? 'Draw' : `${factionLabel(state.winner)} won`
+    : factionLabel(state.faction)} · {enemy.name}</strong>
+   <small>{lead.name.split(' ')[0]} · Level {hero.level} · {regionName(hero.location)}</small>
+  </div>
+ </div>;
+ return <>
+  <button className="realm-start" onClick={onResume} aria-describedby={summary ? id : undefined}><Map aria-hidden="true" size={22}/>Resume campaign</button>
+  {summary}
+ </>;
+}
+
+export function Welcome({ onSetup, onRules, onSaves, onOnline, onStart, onLibrary, onHeroes, onResume, resume, startingHero, onChooseHero, covered = false }: WelcomeProps) {
  const [guide, setGuide] = useState(false);
  return <section className="realm" aria-labelledby="realm-title">
   <KingdomScene covered={covered || guide}/>
@@ -76,7 +101,7 @@ export function Welcome({ onSetup, onRules, onSaves, onOnline, onStart, onLibrar
     <p><i/>A war of two factions<i/></p>
    </header>
    <nav className="realm-options" aria-label="Play">
-    {onResume ? <button className="realm-start" onClick={onResume}><Map aria-hidden="true" size={22}/>Resume campaign</button> : onStart && <QuickStart onStart={onStart} startingHero={startingHero} onChooseHero={onChooseHero}/>}
+    {onResume ? <ResumeCampaign onResume={onResume} resume={resume}/> : onStart && <QuickStart onStart={onStart} startingHero={startingHero} onChooseHero={onChooseHero}/>}
     <div className="realm-modes">
      <button onClick={onSetup}><ScrollText aria-hidden="true"/>Set up a campaign</button>
      {onOnline && <button onClick={onOnline}><Users aria-hidden="true"/>Play online</button>}

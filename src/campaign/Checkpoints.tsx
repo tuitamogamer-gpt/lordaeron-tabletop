@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BASE_PACK } from '../data/base';
 import { importSession, MAX_SESSION_SIZE, type Session } from '../rules/session';
+import { counterOf } from './scan-assets';
 
 type Props = {
  current: { session: Session; turn: number; bots: string[] } | null;
@@ -15,7 +16,7 @@ const keys = [1, 2, 3].map(slot => `lordaeron-checkpoint-v1-${slot}`);
 const nameLimit = 48;
 
 // Each slot is one atomic write. Keep the exact bytes for stale-tab checks.
-// Only inspect the label on opening Settings. Replay a session when it is loaded.
+// Only inspect the label and setup on opening Settings. Replay a session when it is loaded.
 function slot(raw: string | null): { raw: string | null; entry?: Entry } {
  if (raw !== null) {
   try {
@@ -33,6 +34,31 @@ function slot(raw: string | null): { raw: string | null; entry?: Entry } {
 function readSlots() {
  try { return keys.map(key => slot(localStorage.getItem(key))); }
  catch { return null; }
+}
+
+function savedBots(bots: unknown, roster: string[]) {
+ return Array.isArray(bots) ? [...new Set(bots.filter((id): id is string =>
+  typeof id === 'string' && roster.includes(id)))] : [];
+}
+
+/** This setup hasn't been verified. Only display known names and assets from the local pack. */
+function CheckpointParty({ entry }: { entry: Entry }) {
+ const setup = entry.session.setup;
+ const roster = setup?.roster;
+ if (!Array.isArray(roster) || ![4, 6].includes(roster.length) || new Set(roster).size !== roster.length) return null;
+ const enemy = BASE_PACK.overlords.find(o => o.id === setup.overlord);
+ const heroes = roster.flatMap(id => BASE_PACK.characters.filter(c => c.id === id));
+ if (!enemy || heroes.length !== roster.length || heroes.filter(c => c.faction === 'horde').length !== roster.length / 2) return null;
+ const bots = savedBots(entry.bots, roster);
+ return <div className="checkpoint-party">
+  <span className="checkpoint-faces">{heroes.map(hero => {
+   const ai = bots.includes(hero.id);
+   const label = `${hero.name} · ${ai ? 'AI' : 'Player'}`;
+   return <img key={hero.id} src={counterOf(hero.id)} loading="lazy" width="24" height="24"
+    className={ai ? 'ai' : undefined} alt={label} title={label}/>;
+  })}</span>
+  <span>{enemy.name} · {bots.length ? `${bots.length} AI` : 'No AI'}</span>
+ </div>;
 }
 
 export default function Checkpoints({current, busy, loadDisabled = false, onLoad, onDownload}: Props) {
@@ -77,9 +103,7 @@ export default function Checkpoints({current, busy, loadDisabled = false, onLoad
    warn('This checkpoint could not be verified. Your game is unchanged. Download the file for recovery.');
    return;
   }
-  const roster = next.session.setup.roster;
-  const bots = Array.isArray(entry.bots) ? [...new Set(entry.bots.filter((id): id is string =>
-   typeof id === 'string' && roster.includes(id)))] : [];
+  const bots = savedBots(entry.bots, next.session.setup.roster);
   setEdit(undefined);
   onLoad(next, bots);
  }
@@ -141,6 +165,7 @@ export default function Checkpoints({current, busy, loadDisabled = false, onLoad
        {entry && <small>Turn {entry.turn} · <time dateTime={new Date(entry.savedAt).toISOString()}>
         {new Date(entry.savedAt).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})}
        </time></small>}
+       {entry && <CheckpointParty entry={entry}/>}
       </div>
      </div>
      {pending ? <div className="checkpoint-editor" onKeyDown={e => {
@@ -160,7 +185,7 @@ export default function Checkpoints({current, busy, loadDisabled = false, onLoad
         : pending.action === 'delete' ? 'Confirm delete' : 'Confirm load'}</button>
       </div>
      </div> : <div className="checkpoint-buttons">
-      {entry && <button type="button" className="quiet-button" disabled={disabled || loadDisabled} onClick={() => begin(index, 'load')}>Load</button>}
+      {entry && <button type="button" className="quiet-button checkpoint-load" disabled={disabled || loadDisabled} onClick={() => begin(index, 'load')}>Load</button>}
       <button type="button" className="quiet-button" disabled={disabled || !current}
        onClick={() => begin(index, 'save')}>{occupied ? 'Replace' : 'Save here'}</button>
       {raw !== null && <>

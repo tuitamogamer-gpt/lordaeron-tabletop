@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { character } from '../src/rules/common';
+import { createGame } from '../src/rules/game';
+import { view } from '../src/rules/view';
 import CampaignSetup from '../src/campaign/CampaignSetup';
 import { Welcome } from '../src/campaign/Welcome';
 import Campaign from '../src/Campaign';
@@ -139,6 +141,19 @@ describe('the steps of the wizard', () => {
 });
 
 describe('the welcome page', () => {
+ it('distinguishes later laps and a finished campaign in the resume preview', () => {
+  const state = view(createGame(p, {...DEFAULT_SETUP, overlord:'nefarian'}));
+  const hero = state.heroes.at(-1)!;
+  const props = {onSetup:vi.fn(), onRules:vi.fn(), onSaves:vi.fn(), onResume:vi.fn()};
+  const page = render(<Welcome {...props} resume={{state:{...state, lap:2, turn:8, faction:'alliance'}, hero}}/>);
+  expect(screen.getByText('Turn 8 · Lap 2 · Alliance · Nefarian')).toBeTruthy();
+  expect(screen.getByText(/^Artumnis · Level 1/)).toBeTruthy();
+  page.rerender(<Welcome {...props} resume={{state:{...state, phase:'finished', winner:'horde'}, hero}}/>);
+  expect(screen.getByText('Turn 1 · Horde won · Nefarian')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name:'Resume campaign'}));
+  expect(props.onResume).toHaveBeenCalledTimes(1);
+ });
+
  it('starts the standard table with the selected hero and assigns only the other seats to AI', () => {
   const start = vi.fn();
   render(<Welcome onSetup={vi.fn()} onRules={vi.fn()} onSaves={vi.fn()} onStart={start}/>);

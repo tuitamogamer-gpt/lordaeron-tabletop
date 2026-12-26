@@ -9,6 +9,7 @@ import Map, { type Spotlight } from './Map';
 import { landscapeFor } from './landscape';
 import type { Journey } from './MapJourney';
 import { useTableTravel } from './MapTravel';
+import { guideToQuest, QuestOpposition, useQuestPins, type QuestGuide } from './QuestGuide';
 import type { MapDecision } from './map-decision';
 import { QuestDetails } from './QuestLedger';
 import QuestTable, { QuestThumbnail } from './QuestTable';
@@ -31,13 +32,14 @@ const panelShort:Record<Workspace,string>={classes:'Decks',characters:'Sheet',qu
 const workspaceLabels:Record<Workspace,string>={classes:'Class decks',characters:'Characters',quests:'Quests',merchant:'Merchant',encounters:'Encounter deck',party:'Party controls'};
 const actionDefinitions={travel:{short:'Move up to 2 regions',detail:'Move up to two connected regions. A friendly flight costs one step. Select a region, review the route, then confirm Travel.'},rest:{short:'Recover health & energy',detail:'Divide your recovery between health and energy. Friendly towns improve recovery; food can add recovery.'},train:{short:'Learn class powers',detail:'Spend gold to learn eligible powers from your class deck. Equip learned powers during equipment management.'},town:{short:'Shop, rest or train',detail:'In a friendly town, visit the merchant, recover resources or learn class powers.'},challenge:{short:'Fight a local target',detail:'Choose creatures, an enemy character or a boss in this region, then invite eligible allies.'}} as const;
 /** Legal routes already include flight paths, powers and movement restrictions. */
-function RailQuests({state,side,selected,onLocate,onOpen,onAll,onRoute,onChallenge,onPoint,hero,legal}:{
+function RailQuests({state,side,selected,onLocate,onOpen,onAll,guide,onChallenge,onPoint,hero,legal}:{
  state:GameView;hero:Hero;legal:Command[];side:'horde'|'alliance';selected?:string;
  onLocate:(id:string)=>void;onOpen:(id:string)=>void;onAll:()=>void;
  onPoint:(id?:string)=>void;
- onRoute?:(region:string)=>void;onChallenge?:()=>void;
+ guide?:QuestGuide;onChallenge?:()=>void;
 }){
  const reachable=new Set(legal.flatMap(c=>c.type==='travel'&&c.hero===hero.id&&c.path.length?[c.path.at(-1)!]:[]));
+ const stop=guide?.route?.first.path.at(-1);
  const ids=state.quests.filter(id=>p.quests.find(q=>q.id===id)?.faction===side);
  const list=useRef<HTMLUListElement>(null);
  useEffect(()=>{
@@ -49,7 +51,7 @@ function RailQuests({state,side,selected,onLocate,onOpen,onAll,onRoute,onChallen
   <ul ref={list}>{ids.map(id=>{
    const q=p.quests.find(q=>q.id===id)!,left=state.enemies.filter(e=>e.quest===id&&e.color!=='blue');
    const total=q.spawns.filter(s=>s.color!=='blue').reduce((n,s)=>n+s.count,0),regions=[...new Set(left.map(e=>e.region))];
-   const here=regions.includes(hero.location), destinations=regions.filter(region=>reachable.has(region)), close=destinations.length>0;
+   const here=regions.includes(hero.location), close=regions.some(region=>reachable.has(region));
    const reward=rewardText(q.reward);
    return <li key={id} className={selected===id?'selected':''} data-range={here?'here':close?'near':undefined}>
     <button className="rail-quest" title={`Level ${q.level} · ${reward}`} aria-pressed={selected===id} aria-label={`${q.name}: show on map`}
@@ -63,29 +65,30 @@ function RailQuests({state,side,selected,onLocate,onOpen,onAll,onRoute,onChallen
     <QuestThumbnail quest={q} onOpen={()=>onOpen(id)}/>
     {selected===id&&<div className="quest-payoff">
      Level {q.level} · {reward}
+     {guide&&<QuestOpposition state={state} goal={guide.goal}/>}
      {here&&onChallenge&&<button onClick={onChallenge}><Icon name="swords" size={15}/>Challenge here</button>}
-     {onRoute&&destinations.map(region=><button key={region} onClick={()=>onRoute(region)}>
-      <Icon name="walk" size={15}/>Plan travel to {regionName(region)}
-     </button>)}
+     {guide?.plan&&stop&&<button onClick={guide.plan}>
+      <Icon name="walk" size={15}/>Plan travel {stop===guide.goal.region?'to':'via'} {regionName(stop)}
+     </button>}
     </div>}
    </li>;})}</ul>
  </section>;
 }
-export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto,holding=false,alliesFirst,botReady,botReason,hint,onHint,onUseHint,onDismissHint,selectHero,selected,selectRegion,inspect,open,send,botStep,toggleBots,focused,toggleFocus,notify,combatOpen=false,toggleCombat,questActivity,takeControl,onWorkspaceChange,spotlight,standing,journey,partyPlan,decision,onDecide,veiled,arriving}:{/** At an online table: the players of the faction on turn, when none of its characters is this player's. Their turn is theirs, not the AI's. */rival?:string;/** Whom the selected character can trade with, and whether anything can change hands now (trade.ts). */trade?:TradeDesk;/** The starting quests being laid out (Map.tsx). */veiled?:string[];arriving?:string;/** A decision the player makes on the board itself (map-decision.ts). */decision?:MapDecision;onDecide?:(c:Command)=>void;spotlight?:Spotlight;/** Where a figure on its way is shown meanwhile (Map.tsx). */standing?:Record<string,string>;journey?:Journey;/** What the player and the bots beside him agreed for this turn, in a few words, and the way to change it. */partyPlan?:{words:string;open:()=>void};state:GameView;h:Hero;legal:Command[];controlled:string[];bots:string[];auto:boolean;/** The bots wait for the player's own characters to act first; `alliesFirst` lets them go ahead this turn. */holding?:boolean;alliesFirst?:()=>void;botReady:boolean;botReason:string;hint?:Hint;onHint?:()=>void;onUseHint?:()=>void;onDismissHint?:()=>void;selectHero:(id:string)=>void;selected:string;selectRegion:(id:string)=>void;inspect:(id:string)=>void;open:(p:TablePanel)=>void;send:(c:Command)=>void;botStep:()=>void;toggleBots:()=>void;focused:boolean;toggleFocus:()=>void;notify:(s:string)=>void;combatOpen?:boolean;toggleCombat?:()=>void;questActivity?:ReactNode;takeControl?:(id:string)=>void;onWorkspaceChange?:(open:boolean)=>void}){
- const [workspace,setWorkspace]=useState<Workspace|null>(null),[questSelection,setQuestSelection]=useState<string>(),[questInfo,setQuestInfo]=useState<string>(),[merchantPage,setMerchantPage]=useState(0);
+export default function Tabletop({pinScope,rival,trade,state,h,legal,controlled,bots,auto,holding=false,alliesFirst,botReady,botReason,hint,onHint,onUseHint,onDismissHint,selectHero,selected,selectRegion,inspect,open,send,botStep,toggleBots,focused,toggleFocus,notify,combatOpen=false,toggleCombat,questActivity,takeControl,onWorkspaceChange,spotlight,standing,journey,partyPlan,decision,onDecide,veiled,arriving}:{pinScope?:string;/** At an online table: the players of the faction on turn, when none of its characters is this player's. Their turn is theirs, not the AI's. */rival?:string;/** Whom the selected character can trade with, and whether anything can change hands now (trade.ts). */trade?:TradeDesk;/** The starting quests being laid out (Map.tsx). */veiled?:string[];arriving?:string;/** A decision the player makes on the board itself (map-decision.ts). */decision?:MapDecision;onDecide?:(c:Command)=>void;spotlight?:Spotlight;/** Where a figure on its way is shown meanwhile (Map.tsx). */standing?:Record<string,string>;journey?:Journey;/** What the player and the bots beside him agreed for this turn, in a few words, and the way to change it. */partyPlan?:{words:string;open:()=>void};state:GameView;h:Hero;legal:Command[];controlled:string[];bots:string[];auto:boolean;/** The bots wait for the player's own characters to act first; `alliesFirst` lets them go ahead this turn. */holding?:boolean;alliesFirst?:()=>void;botReady:boolean;botReason:string;hint?:Hint;onHint?:()=>void;onUseHint?:()=>void;onDismissHint?:()=>void;selectHero:(id:string)=>void;selected:string;selectRegion:(id:string)=>void;inspect:(id:string)=>void;open:(p:TablePanel)=>void;send:(c:Command)=>void;botStep:()=>void;toggleBots:()=>void;focused:boolean;toggleFocus:()=>void;notify:(s:string)=>void;combatOpen?:boolean;toggleCombat?:()=>void;questActivity?:ReactNode;takeControl?:(id:string)=>void;onWorkspaceChange?:(open:boolean)=>void}){
+ const [workspace,setWorkspace]=useState<Workspace|null>(null),[questInfo,setQuestInfo]=useState<string>(),[merchantPage,setMerchantPage]=useState(0);
  useEffect(()=>{onWorkspaceChange?.(!!workspace||!!questInfo);return()=>onWorkspaceChange?.(false);},[workspace,questInfo,onWorkspaceChange]);
  // On a narrow screen the panel's tabs are one row that scrolls: keep the open one in sight.
  useEffect(()=>{if(workspace)document.querySelector<HTMLElement>('.workspace-toggles.inside [aria-pressed=true]')?.scrollIntoView?.({inline:'center',block:'nearest'});},[workspace]);
  const pendingTalent=state.heroes.some(hero=>hero.talentChoices.length>0);
  useEffect(()=>{if(['combat','event','reward','finished'].includes(state.phase)||state.respawns.length||pendingTalent){setWorkspace(null);setQuestInfo(undefined);}},[state.phase,state.respawns.length,pendingTalent]);
- const selectedQuest=state.quests.includes(questSelection??'')?questSelection:undefined;
+ const { selectedQuest, goal, track } = useQuestPins(state, h.id, pinScope);
  const dealt=veiled?.length?{...state,quests:state.quests.filter(id=>!veiled.includes(id))}:state;
  const [pointedQuest,pointQuest]=useState<string>();
  useEffect(()=>pointQuest(undefined),[h.id,state.revision,focused,workspace]);
  const chooseQuest=(id:string,region?:string)=>{
   // The journal only previews the objective. A pending manual route must not obscure it or commit a move.
   travelPlan?.cancel();
-  setQuestSelection(id);
+  track(id,region);
   const target=region??questMarkers(p,state).find(m=>m.quest.id===id)?.region;
   if(target)selectRegion(target);
   setWorkspace(null);
@@ -94,7 +97,15 @@ export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto
  const d=character(p,h.id),cap=capacity(p,h),boss=p.overlords.find(o=>o.id===state.overlord.id)!;
  const can=(type:Command['type'])=>legal.some(c=>c.type===type&&(!('hero'in c)||c.hero===h.id)&&(c.type!=='travel'||c.path.length>0));
  const travelPlan=useTableTravel(!focused&&!decision&&!workspace&&!questInfo&&!pendingTalent&&!arriving&&!veiled?.length&&state.phase==='actions',h.id,state.revision);
+ const planStop=(region:string)=>{
+  if(travelPlan)travelPlan.choose(region);
+  else {selectRegion(region);if(!focused)toggleFocus();}
+ };
+ const guide=goal&&goal.quest.faction===d.faction&&controlled.includes(h.id)&&!decision&&!pendingTalent&&!arriving&&!veiled?.length&&state.phase==='actions'
+  ?guideToQuest(state,h,legal,goal,planStop,()=>openAction('challenge'),()=>{track();selectRegion(h.location);})
+  :undefined;
  const startTravel=()=>{
+  if(!travelPlan?.open&&guide?.plan&&(selected===goal?.region||selected===h.location)){guide.plan();return;}
   if(!travelPlan){if(!focused)toggleFocus();else notify('Select a highlighted region, review the route and confirm Travel.');return;}
   if(travelPlan.open){travelPlan.cancel();return;}
   const tracked=legal.some(c=>c.type==='travel'&&c.hero===h.id&&c.path.at(-1)===selected);
@@ -140,7 +151,7 @@ export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto
  const nextEvent=Object.entries(p.track).find(([turn,kind])=>Number(turn)>state.turn&&kind==='event')?.[0];
  const tabs=(inside=false)=><nav className={`workspace-toggles ${inside?'inside':''}`} aria-label={inside?'Switch game panel':'Game panels'}>{([['characters','characters',state.heroes.length],['classes','train',state.heroes.length],['quests','quests',state.quests.length],['merchant','bag',state.merchant.length],['encounters','encounters',state.deckCounts.events],['party','armor',bots.length]] as const).map(([id,icon,n])=><button key={id} aria-label={inside?undefined:`${workspaceLabels[id]} ${n}`} data-short={panelShort[id]} title={`${workspaceLabels[id]} · ${n}`} aria-pressed={workspace===id} aria-expanded={workspace===id} onClick={()=>setWorkspace(workspace===id?null:id)}><GameIcon name={icon} size={28}/><span>{workspaceLabels[id]}</span><b>{n}</b></button>)}<button aria-label={inside?undefined:`Combat ${state.phase==='combat'?`R${state.battle?.round}`:'D8'}`} title="Combat" data-short="Combat" className={`combat-nav-toggle ${state.phase==='combat'?'live':''}`} aria-pressed={combatOpen} aria-expanded={combatOpen} disabled={!toggleCombat} onClick={()=>{setWorkspace(null);toggleCombat?.();}}><GameIcon name="melee" size={28}/><span>Combat</span><b>{state.phase==='combat'?`R${state.battle?.round}`:'D8'}</b></button></nav>;
  return <div className="command-table">
-  {questInfo&&<QuestDetails quest={p.quests.find(q=>q.id===questInfo)!} state={state} onClose={()=>setQuestInfo(undefined)} onLocate={id=>{selectRegion(id);setQuestInfo(undefined);setWorkspace(null);if(!focused)toggleFocus();}}/>}
+  {questInfo&&<QuestDetails quest={p.quests.find(q=>q.id===questInfo)!} state={state} onClose={()=>setQuestInfo(undefined)} onLocate={id=>{if(questMarkers(p,dealt).some(m=>m.quest.id===questInfo&&m.region===id))track(questInfo,id);selectRegion(id);setQuestInfo(undefined);setWorkspace(null);if(!focused)toggleFocus();}}/>}
   <aside className="table-control-rail" aria-label="Campaign controls">
   <div className="table-navigation">{tabs()}{questActivity??<span className="turn-preview">{state.phase==='finished'?'Campaign complete':nextEvent?`Next event · turn ${nextEvent}`:state.variants?.overlordOnly?'Next lap after turn 30':'Final PvP after turn 30'}</span>}</div>
   <div className="map-context"><button className={`active-character-summary ${d.faction}`} onClick={()=>setWorkspace('characters')}>
@@ -160,9 +171,9 @@ export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto
   {!aiTurn&&(management||state.phase==='actions'&&!h.actions)&&<section className="turn-guidance" aria-label="Next campaign step"><Icon name={management?'shield':'check'} size={22}/><div><strong>{finalPrep?'Prepare for the final battle':management?'Prepare your party’s equipment':`${d.name.split(' ')[0]} has finished both actions`}</strong><p>{finalPrep&&!alliesBusy?pendingEquipment.length?`Turn 30 is over and the Overlord still stands. Everyone is restored to full health and energy; ${factionLabel(state.faction)} prepares first. ${count(pendingEquipment.length,'character')} still to equip.`:'Every character is ready. Both factions now meet in one last PvP battle: the winner takes the campaign.':management?alliesBusy?auto?`Your AI allies are choosing their equipment: ${count(pendingEquipment.length,'character')} to go.`:`${count(pendingEquipment.filter(v=>bots.includes(v.id)).length,'AI character')} still to equip. Run AI to go on.`:`${count(pendingEquipment.length,'character')} awaiting confirmation. Active powers spend energy when equipped.`:alliesBusy?auto?`Your AI allies are acting: ${count(botActions,'action')} remaining.`:`Your AI allies have ${count(botActions,'action')} left and wait for you to run them.`:nextOwn.length?`${nextOwn.map(hero=>firstOf(hero.id)).join(' and ')} still ${nextOwn.length===1?'has':'have'} actions${botActions?`, and your AI allies have ${count(botActions,'action')} left`:''}.`:remainingActions?`${count(remainingActions,'allied action')} remaining before equipment management.`:'Your party is ready for equipment management.'}</p></div>{management&&nextHuman?<button className="gold-button" onClick={()=>{selectHero(nextHuman.id);openAction('manage');}}>Equip {character(p,nextHuman.id).name.split(' ')[0]}<Icon name="arrow" size={15}/></button>:phaseCommand?<button className="gold-button" onClick={()=>send(phaseCommand)}>{finalPrep?'Begin the final battle':management?'End turn':'Manage equipment'}<Icon name="arrow" size={15}/></button>:alliesBusy?<button className={auto?'quiet-button':'gold-button'} onClick={toggleBots}>{auto?'Pause AI':'Run AI'}<Icon name="arrow" size={15}/></button>:nextOwn.length?<button className="gold-button" onClick={()=>selectHero(nextOwn[0].id)}>Play {firstOf(nextOwn[0].id)}<Icon name="arrow" size={15}/></button>:<button className="quiet-button" onClick={()=>setWorkspace('party')}>Party controls<Icon name="users" size={15}/></button>}</section>}
   {!aiTurn&&onHint&&state.phase==='actions'&&h.actions>0&&controlled.includes(h.id)&&<section className={`turn-guidance advisor ${hint?.label?'suggested':hint?.busy||hint?.error?'working':'idle'}`} aria-label="Move advisor" aria-busy={!!hint?.busy}><Icon name="compass" size={22}/><div role="status"><strong>{hint?.label??(hint?.busy?'Weighing your options…':`Need a hint for ${d.name.split(' ')[0]}?`)}</strong><p>{hint?.error??hint?.reason??(hint?.busy?'The advisor is comparing every action this character can take.':'The advisor weighs your actions the way the AI characters do, and says why.')}</p></div><span className="advisor-actions">{hint?.label?<><button className="gold-button" onClick={onUseHint}>Do this<Icon name="arrow" size={15}/></button><button className="quiet-button advisor-dismiss" aria-label="Dismiss the suggestion" onClick={onDismissHint}><Icon name="x" size={14}/></button></>:<><button className="quiet-button" disabled={!!hint?.busy} title="Suggest a move and explain why" onClick={onHint}><Icon name="compass" size={15}/>{hint?.error?'Ask again':'Hint'}<kbd>H</kbd></button>{pass&&<button className="quiet-button advisor-pass" title={`Skip ${d.name.split(' ')[0]}’s remaining ${h.actions===1?'action':`${h.actions} actions`}. Undo brings them back.`} onClick={()=>{for(let n=h.actions;n>0;n--)send(pass);}}>Pass{h.actions>1?` ${h.actions} actions`:''}</button>}</>}</span></section>}
   <RailQuests state={dealt} hero={h} legal={legal} side={d.faction} selected={selectedQuest} onLocate={chooseQuest} onOpen={setQuestInfo} onAll={()=>setWorkspace('quests')}
-   onPoint={pointQuest} onRoute={travelPlan?.choose} onChallenge={can('challenge')?()=>openAction('challenge'):undefined}/>
+   onPoint={pointQuest} guide={guide} onChallenge={can('challenge')?()=>openAction('challenge'):undefined}/>
   </aside>
-  <Map pointedQuest={pointedQuest} travelPlan={travelPlan} veiled={veiled} arriving={arriving} decision={decision} onDecide={onDecide} spotlight={spotlight} standing={standing} journey={journey} onHero={selectHero} state={state} heroId={h.id} selected={selected} legal={legal} controlled={controlled} focused={focused} onToggleFocus={toggleFocus} onSelect={selectRegion} onMove={command=>{send(command);if(focused)toggleFocus();}} selectedQuest={selectedQuest} onQuest={chooseQuest} onInspectQuest={setQuestInfo}/>
+  <Map guide={guide} pointedQuest={pointedQuest} travelPlan={travelPlan} veiled={veiled} arriving={arriving} decision={decision} onDecide={onDecide} spotlight={spotlight} standing={standing} journey={journey} onHero={selectHero} state={state} heroId={h.id} selected={selected} legal={legal} controlled={controlled} focused={focused} onToggleFocus={toggleFocus} onSelect={selectRegion} onMove={command=>{send(command);if(focused)toggleFocus();}} selectedQuest={selectedQuest} onQuest={chooseQuest} onInspectQuest={setQuestInfo}/>
   <div data-phase={state.phase} className={`table-action-footer ${ownSeats.length>1?'with-party-switch':''}`}>{ownSeats.length>1?<nav className="party-switch" aria-label="Your characters this turn: choose who acts next">
    <span className="party-switch-seats">{ownSeats.map(hero=><button key={hero.id} type="button" className={`party-seat ${hero.id===h.id?'active':''} ${hero.actions?'':'spent'}`} aria-pressed={hero.id===h.id} aria-label={`${firstOf(hero.id)}: in ${regionName(hero.location)}, ${hero.actions} of 2 actions remaining`} title={`${character(p,hero.id).name} · ${regionName(hero.location)} · ${hero.actions} of 2 actions remaining`} onClick={()=>selectHero(hero.id)}><HeroPortrait id={hero.id} small/><span className="party-seat-name">{firstOf(hero.id)}<small>{regionName(hero.location)}</small></span><span className="action-pips" aria-hidden="true"><i className={hero.actions>0?'full':''}/><i className={hero.actions>1?'full':''}/></span></button>)}</span>
    <span className="party-switch-now"><span>{controlled.includes(h.id)?<><b>{firstOf(h.id)}</b> · {regionName(h.location)}</>:'Inspecting an AI character'}</span><kbd title="Next of your characters with an action left">N</kbd></span>

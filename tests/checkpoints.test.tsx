@@ -24,6 +24,30 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('named checkpoints', () => {
+ it('previews the saved table, counting only its distinct AI seats without replaying commands', () => {
+  const roster = [session.setup.roster[0], bot, ...session.setup.roster.slice(-2)];
+  const other = {...session, setup: {...session.setup, roster, overlord: 'nefarian'}, commands: [{type:'bad'}]};
+  localStorage.setItem(key, JSON.stringify({...JSON.parse(entry()), session:other, bots:[bot, bot, 'unknown']}));
+  render(<Checkpoints {...props}/>); open();
+  expect(group().getByText('Nefarian · 1 AI')).toBeTruthy();
+  expect(group().getAllByRole('img')).toHaveLength(4);
+  expect(group().getByRole('img', {name:'Sofeea Icecall · AI'})).toBeTruthy();
+  expect(group().getByRole('img', {name:'Grumbaz Crowsblood · Player'})).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  click('Load'); click('Confirm load');
+  expect(screen.getByRole('alert').textContent).toContain('could not be verified');
+  expect(props.onLoad).not.toHaveBeenCalled();
+ });
+
+ it('leaves incomplete or unknown checkpoint rosters available for recovery without loading any portraits', () => {
+  const damaged = [{}, {setup:{roster:'broken'}}, {setup:{...session.setup, roster:['unknown', ...session.setup.roster.slice(1)]}}];
+  damaged.forEach((bad, index) => localStorage.setItem(`lordaeron-checkpoint-v1-${index + 1}`, JSON.stringify({...JSON.parse(entry()), session:bad})));
+  render(<Checkpoints {...props}/>); open();
+  expect(screen.queryByRole('img')).toBeNull();
+  for (const n of [1, 2, 3]) click('Download', n);
+  expect(props.onDownload.mock.calls.map(([raw]) => JSON.parse(raw))).toEqual(damaged);
+ });
+
  it('saves only on request in three independent slots and exports a normal portable game', () => {
   [SAVE_KEY, PREVIOUS_SAVE_KEY, BOTS_KEY].forEach(k => localStorage.setItem(k, 'unchanged'));
   const view = render(<Checkpoints {...props}/>);

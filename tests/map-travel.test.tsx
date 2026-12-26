@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Tabletop from '../src/campaign/Tabletop';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
-import { createGame } from '../src/rules/game';
+import { apply, createGame } from '../src/rules/game';
 import { legalActions } from '../src/rules/legal';
 import type { Command, State } from '../src/rules/model';
 import { view } from '../src/rules/view';
@@ -21,10 +21,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const one = <T extends Element = HTMLElement,>(selector: string) => document.querySelector<T>(selector)!;
 const field = (id: string) => one(`.map-field[data-region="${id}"]`);
 const choose = (destination: string) => fireEvent.change(one('[aria-label="Travel destination"]'), { target: { value: destination } });
-function Board({ state, send, initial = warrior }: { state: State; send: (c: Command) => void; initial?: string }) {
+function Board({ state, send, initial = warrior, scope }: { state: State; send: (c: Command) => void; initial?: string; scope?: string }) {
  const [hero, selectHero] = useState(initial), [selected, setSelected] = useState('brill'), [focused, focus] = useState(false);
  const game = view(state, DEFAULT_SETUP.roster);
- return <Tabletop state={game} h={game.heroes.find(h => h.id === hero)!} legal={legalActions(p, state)}
+ return <Tabletop state={game} pinScope={scope} h={game.heroes.find(h => h.id === hero)!} legal={legalActions(p, state)}
   controlled={DEFAULT_SETUP.roster} bots={[]} auto={false} botReady={false} botReason="" selectHero={selectHero}
   selected={selected} selectRegion={setSelected} inspect={() => {}} open={() => {}} send={send} botStep={() => {}}
   toggleBots={() => {}} focused={focused} toggleFocus={() => focus(v => !v)} notify={() => {}} />;
@@ -115,9 +115,93 @@ describe('Travel on the table', () => {
   fireEvent.click(one('.travel-cancel'));
   fireEvent.click(one('.rail-quest[aria-label^="Shadows of War"]'));
   expect(one('.map-field.quest-target.selected').getAttribute('data-region')).toBe('alterac');
-  expect(one('.world-view-label.quest-label').textContent).toContain('No route this action');
+  expect(one('.world-view-label.quest-label').textContent).toContain('Next stop · Sorrow Hill');
   expect(one('.map-route')).toBeNull();
   expect(send).not.toHaveBeenCalled();
+ });
+ it('estimates distant stops, then confirms only the first real action and recalculates the rest', () => {
+  const state = createGame(p, DEFAULT_SETUP), send = vi.fn();
+  const table = render(<Board state={state} send={send}/>);
+  fireEvent.click(one('.rail-quest[aria-label^="Shadows of War"]'));
+  const itinerary = () => one('.quest-itinerary');
+  expect(itinerary().dataset.stops).toBe('sorrow sohrans alterac');
+  expect(itinerary().textContent).toContain('Est. 3 travel actions');
+  expect(itinerary().textContent).toContain('Blue creatures at goal');
+  expect(one('.quest-opposition img[alt="blue"]')).toBeTruthy();
+  expect(document.querySelectorAll('.quest-path .future-leg')).toHaveLength(2);
+  expect(one('.step-counter')).toBeNull();
+  fireEvent.click(one('.quest-payoff button'));
+  expect(one<HTMLSelectElement>('.travel-place select').value).toBe('sorrow');
+  expect(one('.quest-path')).toBeNull();
+  expect(one('.map-route')).toBeTruthy();
+  fireEvent.click(one('.travel-cancel'));
+  fireEvent.click(one('[data-action=travel]'));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(one('.travel-confirm'));
+  expect(send).toHaveBeenCalledTimes(1);
+  const first = { type:'travel', hero:warrior, path:['caer','sorrow'] } as const;
+  expect(send).toHaveBeenCalledWith(first);
+  const moved = apply(p, state, send.mock.calls[0][0]);
+  table.rerender(<Board state={moved} send={send}/>);
+  expect(itinerary().dataset.stops).toBe('sohrans alterac');
+  fireEvent.click(one('.itinerary-plan'));
+  expect(one<HTMLSelectElement>('.travel-place select').value).toBe('sohrans');
+  choose('caer');
+  fireEvent.click(one('.travel-cancel'));
+  fireEvent.click(one('.itinerary-clear'));
+  expect(itinerary()).toBeNull();
+  expect(one('.quest-map-token.active')).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+ });
+ it('remembers a separate quest per hero in this campaign and ignores completed objectives', () => {
+  const state = createGame(p, DEFAULT_SETUP), send = vi.fn();
+  const board = render(<Board state={state} send={send} scope="one"/>);
+  fireEvent.click(one('.rail-quest[aria-label^="Shadows of War"]'));
+  fireEvent.click(one('.party-seat[aria-label^="Sofeea"]'));
+  expect(one('.quest-itinerary')).toBeNull();
+  fireEvent.click(one('.rail-quest[aria-label^="Terror in the Fields"]'));
+  expect(one('.quest-itinerary').dataset.goal).toBe('balnir');
+  fireEvent.click(one('.party-seat[aria-label^="Grumbaz"]'));
+  expect(one('.quest-itinerary').dataset.goal).toBe('alterac');
+  board.unmount();
+  const restored = render(<Board state={state} send={send} scope="one"/>);
+  expect(one('.quest-itinerary').dataset.goal).toBe('alterac');
+  restored.rerender(<Board state={{ ...state, quests:[] }} send={send} scope="one"/>);
+  expect(one('.quest-itinerary')).toBeNull();
+  restored.unmount();
+  render(<Board state={state} send={send} scope="two"/>);
+  expect(one('.quest-itinerary')).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+ });
+ it('uses the fullscreen confirmation on phones and shows Challenge at a blue stop', () => {
+  media(false);
+  const state = createGame(p, DEFAULT_SETUP), send = vi.fn();
+  const board = render(<Board state={state} send={send}/>);
+  fireEvent.click(one('[aria-label^="Quests "]'));
+  fireEvent.click(one('.find-quest[aria-label*="Terror in the Fields"]'));
+  fireEvent.click(one('.itinerary-plan'));
+  expect(one<HTMLSelectElement>('.map-jump').value).toBe('balnir');
+  expect(one('.route-warning').textContent).toContain('Challenge next');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(one('.destination-controls .gold-button'));
+  board.rerender(<Board state={apply(p,state,send.mock.calls[0][0])} send={send}/>);
+  expect(one('.quest-itinerary').textContent).toContain('Blue creatures · Challenge first');
+  expect(one('.itinerary-plan').textContent).toContain('Challenge');
+  expect(one('.quest-path')).toBeNull();
+ });
+ it('offers a preview first when a distant quest token is picked in fullscreen', () => {
+  media(false);
+  const send = vi.fn();
+  render(<Board state={createGame(p,DEFAULT_SETUP)} send={send}/>);
+  fireEvent.click(one('.map-interact'));
+  fireEvent.click(one('.quest-map-token[aria-label^="H09"]'));
+  expect(one('.destination-controls .gold-button').textContent).toContain('Plan first move');
+  expect(one('.map-travel-detail').textContent).toContain('Est. 3 travel actions');
+  fireEvent.click(one('.destination-controls .gold-button'));
+  expect(one<HTMLSelectElement>('.map-jump').value).toBe('sorrow');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(one('.destination-controls .gold-button'));
+  expect(send).toHaveBeenCalledWith({ type:'travel', hero:warrior, path:['caer','sorrow'] });
  });
  it('opens from the dock, marks a forced Challenge, and commits exactly the selected command', () => {
   const state = createGame(p, DEFAULT_SETUP), send = vi.fn();

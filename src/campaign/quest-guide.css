@@ -1,0 +1,82 @@
+/* A gold line shows the next action. Dotted ivory lines show the estimated legs beyond it. */
+.territorial-map .quest-path path {
+ fill:none;
+ stroke:#ffedc3;
+ stroke-width:4;
+ stroke-dasharray:1 10;
+ stroke-linecap:round;
+ stroke-linejoin:round;
+}
+.territorial-map .quest-path .next-leg path {stroke:#ffcf63;stroke-width:6;stroke-dasharray:none}
+.territorial-map .quest-path path.air {stroke:#a7e4ff}
+.territorial-map .quest-path path.trail-shadow {
+ stroke:#201709cf;
+ stroke-width:10;
+ stroke-dasharray:none;
+}
+.territorial-map .quest-path circle {fill:#132226;stroke:#ffdf98;stroke-width:3}
+.territorial-map .quest-path text {fill:#ffe5a4;font:700 18px var(--sans)}
+.territorial-map .quest-path .next-leg circle {fill:#ffda86;stroke:#32240d}
+.territorial-map .quest-path .next-leg text {fill:#301e07}
+.quest-itinerary {
+ display:flex;
+ align-items:center;
+ flex:none;
+ gap:10px;
+ padding:6px 9px;
+ background:linear-gradient(105deg,#1e3232,#0e1e21 65%,#182628);
+ border-top:1px solid #c9aa6a61;
+ color:#fff1d4;
+ font:500 12px/1.3 var(--sans);
+}
+.quest-itinerary .quest-reference {flex:none}
+.quest-itinerary .itinerary-goal {min-width:0;display:grid;gap:2px}
+.quest-itinerary .itinerary-goal strong {color:#ffe2a6;font-weight:600}
+.quest-itinerary .itinerary-goal span {font-size:11px;color:#c0d3ce}
+.quest-itinerary .itinerary-goal em {font-style:normal;color:#b5ddff}
+.quest-itinerary ol {
+ display:flex;flex:1;flex-wrap:wrap;justify-content:center;
+ gap:6px 12px;list-style:none;margin:0;padding:0;
+}
+.quest-itinerary li {display:flex;gap:5px;align-items:center;color:#d3ded7;font-size:11px}
+.quest-itinerary li b {
+ display:grid;place-items:center;width:19px;height:19px;flex:none;
+ border-radius:50%;color:#ffe6a8;background:#0e1919;border:1px solid #ccad70;
+}
+.quest-itinerary li:first-child {color:#ffe2a6;font-weight:600}
+.quest-itinerary li:first-child b {color:#2d2413;background:#f3d592;border-color:#fce0a4}
+.quest-itinerary button {
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ min-height:34px;flex:none;border-radius:4px;cursor:pointer;
+ color:#ffdf99;border:1px solid #c0a6688c;font:600 12px/1.2 var(--sans);
+ background:#d5ad5510;padding:4px 10px;margin-left:auto;
+}
+.quest-itinerary button.itinerary-clear {
+ padding:0;width:32px;color:#c3cfc8;background:transparent;border-color:transparent;
+}
+.quest-itinerary .itinerary-plan + .itinerary-clear {margin-left:0}
+.quest-itinerary button:is(:hover,:focus-visible) {color:#ffe8b4;background:#d5ad5526;border-color:#e5c389}
+.quest-opposition {display:grid;gap:3px;margin:5px 0 0}
+.quest-opposition > div {display:flex;align-items:center;gap:6px;color:#e9e7d9}
+.quest-opposition em {font-style:normal;color:#acddff}
+.quest-opposition b {display:flex;align-items:center;gap:3px;margin-left:auto;color:#f6cd8a}
+.quest-opposition img {border-radius:50%;box-shadow:0 1px 4px #0009}
+@media(max-width:1199px) {
+ .quest-itinerary {gap:7px;padding:6px}
+ .quest-itinerary ol {gap:4px 9px}
+}
+@media(max-width:999px) {
+ .quest-itinerary {flex-wrap:wrap;gap:6px;padding:7px 8px}
+ .quest-itinerary .itinerary-goal {flex:1}
+ .quest-itinerary button {min-height:40px}
+ .quest-itinerary ol {flex:1 0 100%;order:1;justify-content:flex-start}
+}
+@media(max-width:480px) {
+ .quest-itinerary .quest-reference {display:none}
+ .quest-itinerary .itinerary-plan {padding-inline:7px;gap:4px}
+ .quest-itinerary button.itinerary-clear {width:30px}
+}
+@media(max-width:355px) {
+ .campaign-app.desktop-tabletop .command-table > .territorial-map.overview .map-toolbar {padding-inline:4px}
+ .at-table .command-table .campaign-map.overview:not(.planning) .map-toolbar button {padding-inline:5px;gap:4px}
+}

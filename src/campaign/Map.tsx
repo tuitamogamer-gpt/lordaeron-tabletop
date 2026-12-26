@@ -23,12 +23,13 @@ import type { MapDecision } from './map-decision';
 import { MapDecisionBar } from './MapDecision';
 import { flightPath, MapJourney, type Journey } from './MapJourney';
 import { useReducedMotion } from './useReducedMotion';
+import { QuestRouteBar, type QuestGuide } from './QuestGuide';
 import { QuestDestinations, RegionOptions, travelDestinations, travelEnergy, TravelPicker, type TravelPlan } from './MapTravel';
 
 /** Where the step being announced happened (campaign/stage.ts): the region, and for a journey where it began and the regions it passed. */
 export type Spotlight = { region?: string; from?: string; path?: string[] };
 /** `standing` shows a character in another region than the game has him in: a figure on its way is walked there one region at a time. */
-type Props = { travelPlan?: TravelPlan; spotlight?: Spotlight; journey?: Journey; standing?: Record<string,string>; focused: boolean; onToggleFocus: () => void; state: GameView; selected: string; heroId: string; legal: Command[]; onSelect: (id: string) => void; onMove: (c: Command) => void; selectedQuest?: string; pointedQuest?: string; onQuest?: (id: string, region: string) => void; onInspectQuest?: (id: string) => void; onHero?: (id: string) => void; controlled?: string[]; /** A decision that is made on the board (map-decision.ts): the map lights the choices and sends the one confirmed. */ decision?: MapDecision; onDecide?: (c: Command) => void; /** Quests whose figures are not laid on the board yet, and the quest whose figures are being laid now: the starting quests are put out one after another (stage.ts > setupBeats). */ veiled?: string[]; arriving?: string; };
+type Props = { guide?: QuestGuide; travelPlan?: TravelPlan; spotlight?: Spotlight; journey?: Journey; standing?: Record<string,string>; focused: boolean; onToggleFocus: () => void; state: GameView; selected: string; heroId: string; legal: Command[]; onSelect: (id: string) => void; onMove: (c: Command) => void; selectedQuest?: string; pointedQuest?: string; onQuest?: (id: string, region: string) => void; onInspectQuest?: (id: string) => void; onHero?: (id: string) => void; controlled?: string[]; /** A decision that is made on the board (map-decision.ts): the map lights the choices and sends the one confirmed. */ decision?: MapDecision; onDecide?: (c: Command) => void; /** Quests whose figures are not laid on the board yet, and the quest whose figures are being laid now: the starting quests are put out one after another (stage.ts > setupBeats). */ veiled?: string[]; arriving?: string; };
 const ratio = board.width / board.height;
 const colorLabel: Record<Color,string> = { green: "green", red: "red", blue: "blue" };
 /** Whether a quest put this figure on the board. Its blue creatures carry no quest (they are nobody's objective), but their id begins with the quest's. */
@@ -67,7 +68,7 @@ function RoutePin({ region, forced }: { region: Region; forced: boolean }) {
   <Icon name={forced ? 'swords' : 'pin'} size={14}/>{region.name}
  </span>;
 }
-export default function CampaignMap({ state: game, selected: picked, travelPlan: plan, heroId, legal, onSelect, onMove, focused, onToggleFocus, selectedQuest, pointedQuest, onQuest, onInspectQuest, onHero, controlled, spotlight, standing: shownAt, journey: travel, decision: asked, onDecide, veiled, arriving }: Props) {
+export default function CampaignMap({ guide, state: game, selected: picked, travelPlan: plan, heroId, legal, onSelect, onMove, focused, onToggleFocus, selectedQuest, pointedQuest, onQuest, onInspectQuest, onHero, controlled, spotlight, standing: shownAt, journey: travel, decision: asked, onDecide, veiled, arriving }: Props) {
  const traveller = useRef<SVGGElement>(null), reducedMotion = useReducedMotion();
  const me=game.heroes.find(h=>h.id===heroId)!, leaveBlue=canLeaveBlue(p,me);
  const selected=plan?.open?plan.target||me.location:picked;
@@ -165,7 +166,13 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
   for(const c of moves){const target=c.path.at(-1)!;reachable.set(target,Math.min(reachable.get(target)??Infinity,c.path.length));}
   return { moves, reachable, places: travelDestinations(state, me, regionById, reachable, markers) };
  }, [legal, heroId, regionById, markers, state.enemies, me]);
- const destinations=moves.filter(c=>c.path.at(-1)===selected),move=destinations[routeIndex]??destinations[0];
+ const destinations=moves.filter(c=>c.path.at(-1)===selected);
+ const suggested=guide?.route?.first;
+ if(suggested && destinations.includes(suggested) && destinations[0]!==suggested) {
+  destinations.splice(destinations.indexOf(suggested),1);
+  destinations.unshift(suggested);
+ }
+ const move=destinations[routeIndex]??destinations[0];
  const destination=regionById[selected],here=state.enemies.filter(e=>e.region===selected),localMarkers=markers.filter(m=>m.region===selected);
  const clamp=(next:typeof camera)=>{const el=canvas.current;return el?clampCamera(next,el.clientWidth,el.clientHeight,ratio):next;};
  const changeZoom=(delta:number)=>{const el=canvas.current;if(el)setCamera(c=>zoomCamera(c,c.zoom+delta,{x:0,y:0},el.clientWidth,el.clientHeight,ratio));};
@@ -242,7 +249,7 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
   el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);
  },[focused]);
  useEffect(()=>{if(previousSelection.current!==selected&&focused&&!asked)focusRegion(selected);previousSelection.current=selected;},[selected,focused]);
- useEffect(()=>setRouteIndex(0),[selected,heroId,state.revision]);
+ useEffect(()=>setRouteIndex(0),[selected,heroId,state.revision,plan?.open]);
  // The map opens on everything the decision offers; with a group in hand, on that group and the regions it can reach.
  useEffect(()=>{if(decision)fitRegions([...(origin?[origin]:[]),...(decision.sources&&!source?decision.sources.map(v=>v.region):offers.map(t=>t.region))]);},[focused,decision?.key,source?.key]);
  useEffect(()=>setTokenHelp(null),[state.revision,selected]);
@@ -282,8 +289,17 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
  const lit=tokenHelp?.region??pointed;
  // Hover only previews a route. A click pins it until the player confirms a move or cancels.
  const hoverMove=plan&&!plan.target&&lit?moves.find(c=>c.path.at(-1)===lit):undefined;
- const preview=hoverMove??move;
- const tracked=!focused&&!journey&&!plan?.open&&selectedQuest?localMarkers.find(m=>m.quest.id===selectedQuest):undefined;
+ const itinerary=!focused&&!journey&&!spotlight&&!plan?.open?guide:undefined;
+ const waypoint=!!itinerary?.route?.later.length && move===suggested;
+ const distant=focused&&!decision&&!move&&guide?.goal.region===selected&&guide.route?.later.length ? guide.route : undefined;
+ const tracked=!focused&&!journey&&!plan?.open&&selectedQuest
+  ? localMarkers.find(m=>m.quest.id===selectedQuest) ?? (picked===me.location || waypoint ? itinerary?.goal : undefined)
+  : undefined;
+ // Number actions in the overview, individual steps when reviewing a move. Never mix the two scales.
+ const route=itinerary?.route;
+ const course=route && tracked?.region===itinerary.goal.region && !hoverMove && (!move || waypoint)
+  ? [route.first.path,...route.later] : [];
+ const preview=hoverMove??(course.length ? undefined : move);
  const trackedRoute=tracked&&!hoverMove;
  // A finger on the journal locates a counter without changing the selected region or route.
  const pointedMarker=pointedQuest&&!focused&&!journey&&!decision&&!plan?.open?markers.find(m=>m.quest.id===pointedQuest):undefined;
@@ -357,7 +373,7 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
        // The row stands about its own middle, so that the stylesheet can draw it larger where the board is small (map.css).
        return <g className="map-services" transform={stand(x,y,mx,my)}><g className="map-services-size">{marks.map(m=>{const help=serviceHelp(m,r);return <g key={m.kind} className="map-service" data-service={`${r.id}:${m.kind}`} data-side={m.side} transform={`translate(${m.dx-mx},${m.dy-my})`} onPointerEnter={e=>showTokenHelp(help,e.currentTarget)} onPointerLeave={()=>showTokenHelp(null)} onClick={()=>select(r.id)}><ServiceBadge kind={m.kind} side={m.side}/></g>;})}</g></g>;
       })()}
-      {can&&!preview?.path.includes(r.id)&&<g className="step-counter" transform={stand(x,y,-28,-18)} pointerEvents="none"><circle r="10"/><text y="4" textAnchor="middle">{reachable.get(r.id)}</text></g>}
+      {can&&!course.length&&!preview?.path.includes(r.id)&&<g className="step-counter" transform={stand(x,y,-28,-18)} pointerEvents="none"><circle r="10"/><text y="4" textAnchor="middle">{reachable.get(r.id)}</text></g>}
      </g>;
     })}</g>
     {/* A decision made on the board: every region that is no choice steps back, the group in hand and the regions it may go to are lit,
@@ -386,6 +402,20 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
     {lit&&centers[lit]&&<g className="map-pointed" key={lit} pointerEvents="none"><polygon className="pointed-field" points={points(lit)}/></g>}
     {/* Where the selected region's flight path leads, in its faction's colour: every other flight path of that faction. */}
     {focused&&destination.flight&&centers[selected]&&<g className="map-flight-network" pointerEvents="none">{(['horde','alliance'] as const).flatMap(f=>flightsFrom(regions,destination,f).map(to=><path key={`${f}:${to.id}`} className={f} data-flight={`${f}:${to.id}`} d={arc(centers[selected],centers[to.id])}/>))}</g>}
+    {course.length>0&&<g className="quest-path" pointerEvents="none" aria-hidden="true">
+     {course.map((leg,n)=>{
+      const start=n?course[n-1].at(-1)!:me.location;
+      const [x,y]=centers[leg.at(-1)!];
+      return <g key={n} className={n?'future-leg':'next-leg'}>
+       {leg.map((id,i)=>{
+        const from=i?leg[i-1]:start,air=flight(from,id);
+        const line=air?arc(centers[from],centers[id]):walk(from,id);
+        return <g key={id}><path className="trail-shadow" d={line}/><path className={air?'air':'land'} d={line}/></g>;
+       })}
+       {n<course.length-1&&<g transform={stand(x,y,0,-26)}><circle r="16"/><text y="6" textAnchor="middle">{n+1}</text></g>}
+      </g>;
+     })}
+    </g>}
     {journey&&<MapJourney key={`journey:${lying}:${journey.hero}:${journey.steps.join()}`} journey={journey} game={game} geo={geo} lying={lying} token={traveller}/>}
     {!decision&&!journey&&preview&&<g className={`map-route ${hoverMove?'preview':trackedRoute?'tracked':''} ${preview.power && card(p,preview.power).actionPower==='teleport'?'teleport':''}`} pointerEvents="none">{preview.path.map((id,i)=>{
      const from=i?preview.path[i-1]:me.location,[bx,by]=centers[id],air=flight(from,id),line=air?arc(centers[from],centers[id]):walk(from,id);
@@ -452,8 +482,8 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
     {character(p,journey.hero).name.split(' ')[0]} · {flight(journey.steps[step-1],journey.steps[step])?'Flight':journey.power?card(p,journey.power).name:'Travel'} {step}/{journey.steps.length-1}
     <span>{regionById[journey.steps[step-1]].name} → {regionById[journey.steps[step]].name}</span>
    </span>:tracked?<span role="status" className="world-view-label quest-label">
-    {tracked.label} · {destination.name}
-    <span>{move?`${move.path.length} ${move.path.length===1?'step':'steps'} · 1 action`:selected===me.location?'Your hero is here':'No route this action'}</span>
+    {tracked.label} · {regionById[tracked.region].name}
+    <span>{course.length?`Next stop · ${regionById[course[0].at(-1)!].name}`:move?`${move.path.length} ${move.path.length===1?'step':'steps'} · 1 action`:tracked.region===me.location?'Your hero is here':'No route this action'}</span>
    </span>:!plan?.open&&<span className="world-view-label">LIVE BOARD <span>{plan&&moves.length?'Select a region to travel':'Fullscreen to interact'}</span></span>)}
    {focused&&!showDetails&&<span className="map-gesture-hint"><span className="pointer-hint">SCROLL / DRAG · PAN &nbsp; SHIFT · HORIZONTAL &nbsp; CTRL + SCROLL · ZOOM</span><span className="touch-hint">DRAG · PAN &nbsp; PINCH · ZOOM &nbsp; TAP · SELECT</span></span>}
    {tokenHelp&&!dragging&&<div ref={tooltip} className={`map-token-tooltip ${tokenHelp.below?'below':'above'} ${tokenHelp.brief?'brief':''}`} role="tooltip" style={{left:tokenHelp.x,top:tokenHelp.y}}><small>{tokenHelp.category}</small><strong>{tokenHelp.title}</strong>{tokenHelp.where&&<b className="token-where"><Icon name="pin" size={13}/>{tokenHelp.where}</b>}<p>{tokenHelp.summary}</p>{!!tokenHelp.details?.length&&<ul>{tokenHelp.details.filter(Boolean).map((detail,i)=><li key={i}>{detail}</li>)}</ul>}{tokenHelp.hint&&<em>{tokenHelp.hint}</em>}</div>}
@@ -463,7 +493,7 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
   {!here.length&&!localMarkers.length&&<p className="region-empty">No creatures or quest objectives in this region.</p>}</aside>}
   </div>
   {!focused&&<TurnTrack state={state}/>}
-  <div className="map-legend">
+  {itinerary ? <QuestRouteBar guide={itinerary}/> : <div className="map-legend">
    {plan?.open&&<QuestDestinations places={places} plan={plan}/>}
    <span className="legend-group"><span><i className="legend-border passable"/>Passable</span><span><i className="legend-border impassable"/>Impassable</span><span><i className="legend-reachable"/>Range 1–2</span><span><i className="creature-dot blue"/>Stop movement</span></span>
    {/* The printed board's key: whose each town, flight path and quest token is. */}
@@ -472,15 +502,17 @@ export default function CampaignMap({ state: game, selected: picked, travelPlan:
     <span className="legend-faction both" role="group" aria-label="Marks of both factions" title="A town and a flight path that both factions use."><b>Both</b><ServiceIcon kind="town" side="both"/><ServiceIcon kind="flight" side="both" height={12}/></span>
     <span title={serviceRule({kind:'graveyard'},regions,destination).summary}><ServiceIcon kind="graveyard" height={14}/>Graveyard</span>
    </span>
-  </div>
+  </div>}
   {decision&&<MapDecisionBar decision={decision} source={source} target={chosen} overlord={state.overlord.id} arrival={chosen&&chosen.region!==origin?[...stands(chosen.region).map(line=>line.split(' · ').slice(0,2).join(' · ')),...state.heroes.filter(h=>h.location===chosen.region&&!(decision.piece?.token===`h:${h.id}`)).map(h=>character(p,h.id).name.split(' ')[0])]:[]} onSource={key=>setPick({key:decision.key,source:key})} onClear={()=>setPick({key:decision.key,source:''})} onSend={c=>{setPick({});onDecide?.(c);}}/>}
   {focused&&!decision&&<>
   <div className="campaign-destination"><div><span className="eyebrow">{destination.zone}</span><h3>{destination.name}</h3><p className="region-places">{destination.home&&<span className={`place-chip ${destination.home}`}>{factionName(destination.home)} starting region</span>}{servicesOf(destination).map(m=><span key={m.kind} className={`place-chip ${m.kind==='graveyard'?'neutral':m.side}`}><ServiceIcon kind={m.kind} side={m.side} height={m.kind==='flight'?11:14}/>{serviceName(m)}</span>)}{arrival.length?arrival.map(line=><span key={line} className={`stands-chip ${line.split(' · ')[1]}`}><i className={`creature-dot ${line.split(' · ')[1]}`}/>{line}</span>):<span className="stands-chip nothing">No creatures stand here</span>}</p></div><div className="destination-controls">
    <button className="quiet-button region-details-toggle" aria-expanded={showDetails} aria-controls="map-region-details" onClick={()=>setShowDetails(v=>!v)}><Icon name={showDetails?'x':'help'} size={14}/>{showDetails?'Close details':'Region details'}<small>{here.length} creatures · {localMarkers.length} quests</small></button>
    {destinations.length>1&&<select aria-label="Travel route" value={Math.min(routeIndex,destinations.length-1)} onChange={e=>setRouteIndex(Number(e.target.value))}>{destinations.map((m,i)=><option value={i} key={i}>{m.power?card(p,m.power).name:'Travel'}: {m.path.map(id=>regionById[id].name).join(' → ')}</option>)}</select>}
-   <button className="gold-button" disabled={!move} onClick={()=>move&&onMove(move)}>Travel here <small>{move?`${move.path.length} ${move.path.length===1?"region":"regions"} · 1 action${energy ? ` · ${energy} energy` : ''}`:"Unavailable"}</small><Icon name={move?.path.some((id,i)=>flight(allRoute[i],id))?'wind':'walk'}/></button>
+   {distant ? <button className="gold-button" onClick={()=>{setShowDetails(false);guide?.plan?.();}}>
+    Plan first move <small>{regionById[distant.first.path.at(-1)!].name}</small><Icon name="walk"/>
+   </button> : <button className="gold-button" disabled={!move} onClick={()=>move&&onMove(move)}>Travel here <small>{move?`${move.path.length} ${move.path.length===1?"region":"regions"} · 1 action${energy ? ` · ${energy} energy` : ''}`:"Unavailable"}</small><Icon name={move?.path.some((id,i)=>flight(allRoute[i],id))?'wind':'walk'}/></button>}
   </div></div>
-  <div className="map-travel-detail" aria-live="polite">{move?<><span className="route-origin">{regionById[me.location].name}</span>{move.path.map((id,i)=><span key={i}><Icon name={flight(allRoute[i],id)?'wind':'right'} size={12}/><b>{i+1}</b>{regionById[id].name}</span>)}{move.power&&<em>{card(p,move.power).name}</em>}{forced&&<em className="route-warning">Challenge next</em>}<strong className={`route-arrival ${forced?'forced':arrival.length?'':'nothing'}`}>{arrival.length?`In ${destination.name}: ${arrival.map(line=>line.split(' · ').slice(0,2).join(' · ')).join(', ')}`:`Nothing to fight in ${destination.name}`}</strong></>:<span>{blockedReason}</span>}</div>
+  <div className="map-travel-detail" aria-live="polite">{move?<><span className="route-origin">{regionById[me.location].name}</span>{move.path.map((id,i)=><span key={i}><Icon name={flight(allRoute[i],id)?'wind':'right'} size={12}/><b>{i+1}</b>{regionById[id].name}</span>)}{move.power&&<em>{card(p,move.power).name}</em>}{forced&&<em className="route-warning">Challenge next</em>}<strong className={`route-arrival ${forced?'forced':arrival.length?'':'nothing'}`}>{arrival.length?`In ${destination.name}: ${arrival.map(line=>line.split(' · ').slice(0,2).join(' · ')).join(', ')}`:`Nothing to fight in ${destination.name}`}</strong></>:<span>{distant ? `Est. ${distant.later.length+1} travel actions · Review each move before travelling.` : blockedReason}</span>}</div>
   </>}
  </section>;
  return focused&&typeof document!=='undefined'?createPortal(<dialog ref={fullscreen} className="campaign-app map-fullscreen-dialog" aria-label="Interact with map" aria-modal="true" onCancel={e=>{e.preventDefault();onToggleFocus();}} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onToggleFocus();}}}>{map}</dialog>,document.body):map;

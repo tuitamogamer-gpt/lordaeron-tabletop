@@ -1,6 +1,6 @@
 /* The landscape extends behind the controls. Its focal point is at 71% across. */
 .campaign-app.at-home,
-.campaign-app.at-home.desktop-tabletop .campaign-main {
+.campaign-app.at-home .campaign-main {
  display:block; width:100%; max-width:none; height:auto; min-height:100dvh; padding:0; margin:0; overflow:visible; background:#08161a;
 }
 .at-home .realm {
@@ -65,11 +65,14 @@
 .realm-start::after { left:auto; right:-9px }
 .realm-start:hover { filter:brightness(1.13) drop-shadow(0 0 10px #f5b74245); transform:translateY(-2px) }
 .realm-start:active { transform:translateY(1px); filter:brightness(.96) }
-.realm-hero { display:flex; align-items:center; margin:13px auto 0; justify-content:center; gap:5px }
-.realm-hero>div { display:flex; gap:10px; text-align:left; align-items:center; justify-content:center; min-width:196px; text-shadow:0 1px 4px #000 }
-.realm-hero img { object-fit:contain; filter:drop-shadow(0 3px 4px #000a); animation:realm-arrive .2s ease-out }
-.realm-hero strong,.realm-hero small {display:block; font:500 clamp(13px,.92vw,17px)/1.55 Inter,sans-serif; color:#f7eacc}
-.realm-hero small { font-size:clamp(11px,.8vw,14px); color:#c3cfcc }
+.realm-hero,.realm-resume { display:flex; align-items:center; margin:13px auto 0; justify-content:center }
+.realm-hero { gap:5px }
+.realm-hero>div { display:flex; align-items:center; justify-content:center; min-width:196px }
+.realm-hero>div,.realm-resume { gap:10px; text-align:left; text-shadow:0 1px 4px #000 }
+.realm-hero img,.realm-resume img { object-fit:contain; filter:drop-shadow(0 3px 4px #000a); flex:none }
+.realm-hero img { animation:realm-arrive .2s ease-out }
+.realm-options :is(strong,small) {display:block; font:500 clamp(13px,.92vw,17px)/1.55 Inter,sans-serif; color:#f7eacc}
+.realm-options small { font-size:clamp(11px,.8vw,14px); color:#c3cfcc }
 .realm-hero small span { text-transform:capitalize }
 .realm-hero i { display:inline-block; width:3px; height:3px; margin:0 5px 3px; background:#e8c279; transform:rotate(45deg) }
 .realm-hero button { width:40px; height:44px; color:#dec28a }
@@ -127,7 +130,7 @@
  .campaign-app .realm-insignia h1 { font-size:min(6.5vw,68px) }
  .realm-options { margin-top:26px }
  .realm-modes { margin-top:12px; padding-top:8px; gap:0 }
- .realm-hero { margin-top:8px }
+ .realm-hero,.realm-resume { margin-top:8px }
  .realm .realm-tools { margin-bottom:8px }
 }
 @media (max-width:900px) and (orientation:landscape) {
@@ -135,7 +138,7 @@
  .realm-options { width:min(300px,44vw) }
  .realm-modes :is(button,a) { font-size:14px; padding:0 7px }
  .realm-hero>div { min-width:175px }
- .realm-hero img { width:32px; height:32px }
+ .realm-hero img,.realm-resume img { width:32px; height:32px }
 }
 @media (max-width:700px) and (orientation:portrait), (max-aspect-ratio:1/1) {
  .at-home .realm { grid-template-columns:100%; padding-top:max(176px,30svh); align-items:end }
@@ -151,7 +154,7 @@
  .realm-utilities { right:13px; top:14px; gap:6px }
  .realm .scene-toggle { top:14px; bottom:auto; left:13px }
  .realm-modes :is(button,a) { padding:0 12px; font-size:15px }
- .realm-hero { margin-top:9px }
+ .realm-hero,.realm-resume { margin-top:9px }
  .realm-modes { margin-top:13px; padding-top:10px }
 }
 @media (max-width:375px) and (orientation:portrait), (max-height:740px) and (orientation:portrait) {
@@ -161,10 +164,11 @@
  .campaign-app .realm-insignia p { font-size:9px; letter-spacing:.25em }
  .realm-options { width:min(84vw,330px); margin-top:18px }
  .realm .realm-start { height:45px; font-size:16px }
- .realm-hero { gap:0; margin-top:6px }
+ .realm-hero,.realm-resume { margin-top:6px }
+ .realm-hero { gap:0 }
  .realm-hero>div { width:190px; gap:6px }
- .realm-hero img { width:32px; height:32px }
- .realm-hero strong { font-size:12px }
+ .realm-hero img,.realm-resume img { width:32px; height:32px }
+ .realm-options strong { font-size:12px }
  .realm-modes { padding-top:6px; margin-top:6px; gap:0 }
  .realm-modes :is(button,a) { min-height:40px; font-size:14px; padding:0 8px; gap:5px }
  .realm-tools button { min-height:37px; font-size:11px; gap:5px }
@@ -178,7 +182,7 @@
  .campaign-app .realm-insignia p{font-size:9px}
  .realm-options{margin-top:16px}
  .realm .realm-start{height:40px;font-size:15px}
- .realm-hero{margin-top:4px}
+ .realm-hero,.realm-resume{margin-top:4px}
  .realm-modes{margin:4px 0 0;padding:5px 0 0}
  .realm-modes :is(button,a){min-height:34px;font-size:14px}
  .realm-tools button{font-size:11px;min-height:35px}

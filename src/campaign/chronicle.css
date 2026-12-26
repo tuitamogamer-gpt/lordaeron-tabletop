@@ -1,0 +1,154 @@
+/* The turn list owns the desktop scroll area. On narrow screens the whole page scrolls. */
+.campaign-app .journal-page.chronicle-flow {
+ --journal-edge:clamp(12px,1.5vw,24px);
+ display:flex;
+ flex-direction:column;
+ gap:12px;
+ padding:0 var(--journal-edge) 14px;
+ width:min(100%,1240px);
+ margin:0 auto;
+ border:1px solid #90724b;
+ border-radius:6px;
+ background:linear-gradient(112deg,#24303575,transparent 52%),#111b1df5;
+ box-shadow:0 6px 24px #0005,inset 0 0 0 3px #090f1180;
+}
+.chronicle-flow .chronicle-heading {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ margin:0 calc(-1 * var(--journal-edge));
+ padding:16px var(--journal-edge);
+ background:linear-gradient(90deg,#11191bf7 2%,#11191b6b 50%,#101b1de8 100%),url('/assets/chronicle/study.webp') center 52% / cover;
+ border-bottom:1px solid #a18a5266;
+ border-radius:5px 5px 0 0;
+ text-shadow:0 1px 3px #000;
+}
+.chronicle-heading .eyebrow {color:#ddbd83}
+.chronicle-flow .chronicle-heading h2 {margin:3px 0 4px;font:600 clamp(18px,2vw,27px)/1.16 var(--serif);color:#fae7ba}
+.chronicle-heading small {color:#e1d4b4;font:12px/1.25 var(--sans)}
+.chronicle-recent,.chronicle-heroes,.chronicle-filters,.chronicle-tools,.chronicle-search {display:flex;align-items:center;gap:6px}
+.chronicle-recent button,.chronicle-filters button,.chronicle-heroes button {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:8px;
+ min-height:36px;
+ padding:5px 11px;
+ border:1px solid #8069446e;
+ border-radius:4px;
+ color:#dcccad;
+ font:500 12px/1.35 var(--sans);
+ background:#111c1ed9;
+}
+.chronicle-recent button {min-height:50px;text-align:left;font-size:14px;line-height:1.25;color:#f5e2bf;border-color:#aa915e88}
+.chronicle-recent small {display:block;font-size:11px;color:#d7bc85}
+.chronicle-recent .faction-crest {width:28px;height:28px}
+.chronicle-flow .chronicle-tools,.chronicle-search {gap:10px}
+.chronicle-search {flex:1;min-width:0}
+.chronicle-search>label {
+ display:flex;
+ flex:1;
+ align-items:center;
+ gap:8px;
+ min-width:0;
+ max-width:none;
+ padding:6px 10px;
+ background:#0c1416c9;
+ border:1px solid #8d795254;
+ border-radius:4px;
+ color:#bba173;
+}
+.chronicle-search>label:focus-within {border-color:#dcb97b}
+.campaign-app .chronicle-flow .chronicle-tools input[aria-label] {min-width:0;width:100%;min-height:26px;padding:0;background:none;border:0;box-shadow:none;color:#f7e3bb;font:13px var(--sans)}
+.chronicle-flow .chronicle-tools input::placeholder {color:#b2afa1}
+.chronicle-flow .chronicle-tools select {min-height:40px;padding:6px 10px;border:1px solid #8d795274;border-radius:4px;background:#152226;color:#ecdbb6;font:13px var(--sans)}
+.chronicle-tools .quiet-button {min-height:40px;padding:5px 10px}
+.chronicle-heroes {gap:3px}
+.chronicle-heroes button {padding:2px;border:2px solid transparent;border-radius:50%;background:none}
+.chronicle-heroes>div,.chronicle-heroes button>span,.chronicle-heroes button>b {display:none}
+.chronicle-heroes img {object-fit:contain;filter:drop-shadow(0 1px 1px #000)}
+.chronicle-filters {flex-wrap:wrap}
+.chronicle-filters button {background:#26363878}
+.chronicle-filters b {color:#e6ca92;font-size:11px;font-variant-numeric:tabular-nums;font-weight:500}
+.chronicle-flow :is(.chronicle-recent,.chronicle-filters,.chronicle-heroes) button:hover {background-color:#384443;border-color:#ae9062;color:#fff1d3}
+.chronicle-flow :is(.chronicle-recent,.chronicle-filters,.chronicle-heroes) button[aria-pressed=true] {background:linear-gradient(#5d4d30,#373223);border-color:#e7c278;color:#fff1cb}
+.chronicle-flow .chronicle-turn>h3 {align-items:center;gap:8px;border-color:#96805255}
+.chronicle-turn .faction-crest {width:21px;height:21px}
+.chronicle-flow .chronicle-turn>h3>small {color:#bfb598;font-size:11px}
+.campaign-app .chronicle-flow .chronicle-entries article {min-height:34px}
+.campaign-app .chronicle-flow .chronicle-entries article>p {color:#dbd6c8}
+.chronicle-flow .flow-pagination {text-align:center;font-size:12px;color:#d5c6a8;font-variant-numeric:tabular-nums}
+@media(min-width:1000px) and (min-height:630px) {
+ .campaign-app .journal-page.chronicle-flow {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  grid-template-rows:auto auto auto minmax(0,1fr) auto;
+ }
+ .chronicle-heading,.chronicle-flow .flow-pagination {grid-column:1/-1}
+ .chronicle-flow .chronicle-tools {display:contents}
+ .chronicle-search {grid-area:2 / 1 / 3 / 2}
+ .chronicle-tools>.quiet-button {grid-area:2 / 2 / 3 / 3}
+ .chronicle-filters,.chronicle-flow .chronicle-entries {grid-column:1/3}
+ .chronicle-heroes {
+  grid-area:2 / 3 / 5 / 4;
+  align-items:stretch;
+  flex-direction:column;
+  width:245px;
+  padding-left:15px;
+  border-left:1px solid #ae906239;
+  overflow-y:auto;
+ }
+ .chronicle-heroes>div {display:flex;justify-content:space-between;align-items:baseline;padding:6px 8px 8px;font:600 15px var(--serif);color:#efd59e}
+ .chronicle-heroes>div>span {font:11px var(--sans);color:#c3b89c}
+ .chronicle-heroes button {justify-content:start;border-radius:4px;border-width:1px;background:linear-gradient(90deg,#3548494d,#111b1d);min-height:44px;padding-inline:7px}
+ .chronicle-heroes button>span {display:block}
+ .chronicle-heroes button>b {display:block;margin-left:auto;color:#edce94;font-weight:500;font-variant-numeric:tabular-nums}
+}
+@media(min-width:1000px) and (max-width:1099px) {
+ .chronicle-filters button {gap:5px;padding-inline:8px}
+}
+@media(min-width:1000px) and (max-height:760px) {
+ .campaign-app .journal-page.chronicle-flow {gap:8px;padding-bottom:8px}
+ .chronicle-flow .chronicle-heading {padding-block:9px}
+ .chronicle-flow .chronicle-heading h2 {font-size:21px}
+ .chronicle-heading .eyebrow {display:none}
+ .campaign-app .chronicle-flow .chronicle-entries article {min-height:30px}
+}
+@media(max-width:999px),(max-height:510px) {
+ .campaign-app.campaign-page-journal .campaign-main {height:auto;padding-top:8px}
+ .campaign-page-journal .campaign-title:not(.awaiting-setup)>div:first-child {display:none}
+ .campaign-page-journal .campaign-title:not(.awaiting-setup) .campaign-turn {width:100%;gap:6px}
+ .campaign-page-journal .campaign-title .campaign-turn>.quiet-button {margin-left:auto}
+ .campaign-app .chronicle-flow .chronicle-entries {flex:auto;overflow:visible;padding-right:0;scroll-margin-top:68px}
+ .chronicle-flow .chronicle-tools,.chronicle-flow .chronicle-heading {flex-wrap:wrap;gap:8px}
+ .chronicle-search {flex:1 1 300px}
+ .chronicle-heroes {flex-wrap:wrap}
+ .chronicle-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .chronicle-filters button {min-height:38px;padding-inline:4px}
+ .chronicle-flow .flow-pagination {gap:6px}
+}
+@media(max-width:600px) {
+ .campaign-app.campaign-page-journal .campaign-title .campaign-turn {flex-wrap:nowrap}
+ .campaign-page-journal .campaign-title .campaign-turn>.faction-crest {width:24px;height:24px;flex:none}
+ .campaign-page-journal .campaign-title .campaign-turn>span:not(.faction-crest) {font-size:12px}
+ .campaign-page-journal .campaign-title .campaign-turn>b {font-size:17px}
+ .campaign-page-journal .campaign-title .campaign-turn>.quiet-button {flex:none;padding-inline:8px}
+ .campaign-page-journal .campaign-title .campaign-turn>.quiet-button svg {display:none}
+ .campaign-app .journal-page.chronicle-flow {gap:10px}
+ .chronicle-flow .chronicle-heading {padding-block:12px}
+ .chronicle-heading .eyebrow {display:none}
+ .chronicle-recent {width:100%}
+ .chronicle-recent button {flex:1;min-height:44px;min-width:0;padding:5px;font-size:12px}
+ .chronicle-recent .faction-crest {width:23px;height:23px}
+ .chronicle-search {flex-basis:100%}
+ .chronicle-flow .chronicle-tools select {max-width:48%;padding-inline:5px}
+ .chronicle-heroes {gap:1px}
+ .chronicle-filters button {gap:5px}
+ .chronicle-filters svg {display:none}
+ .chronicle-flow .flow-pagination button {padding:6px 8px;min-height:38px}
+}
+@media(max-width:374px) {
+ .campaign-page-journal .campaign-title .campaign-turn>.faction-crest {display:none}
+ .chronicle-filters button {font-size:11px}
+}

@@ -37,6 +37,10 @@ describe('campaign save recovery', () => {
   localStorage.setItem(BOTS_KEY, '[]');
   render(<Campaign/>); settings();
   fireEvent.click(screen.getByRole('button', { name:'Title screen' }));
+  const resume = screen.getByRole('button', {name:'Resume campaign'});
+  const summary = document.getElementById(resume.getAttribute('aria-describedby')!)!;
+  expect(summary.textContent).toContain('Turn 1 · Horde · Kel’Thuzad');
+  expect(summary.textContent).toContain('Grumbaz · Level 1 · Brill');
   expect(screen.queryByRole('button', { name:'Quick start' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name:'Set up a campaign' }));
   expect(screen.queryByRole('button', { name:'Quick start' })).toBeNull();

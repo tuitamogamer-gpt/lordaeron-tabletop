@@ -1,10 +1,14 @@
 # Lordaeron · WoW Board Game v0.7
 
-[Isječak partije bez zvuka, 27 s](screenshots/08-tabletop.mp4) · [Glavni meni](screenshots/05-menu.webp) · [Karte zadataka](screenshots/09-quests.webp) · [Trgovina](screenshots/10-market.webp) · [Planiranje puta](screenshots/06-travel.webp) · [Trening borbe](screenshots/07-training.webp)
+[Isječak partije bez zvuka, 27 s](screenshots/08-tabletop.mp4) · [Glavni meni](screenshots/05-menu.webp) · [Karte zadataka](screenshots/09-quests.webp) · [Trgovina](screenshots/10-market.webp) · [Planiranje puta](screenshots/06-travel.webp) · [Udaljeni cilj](screenshots/11-route.webp) · [Hronika](screenshots/12-chronicle.webp) · [Trening borbe](screenshots/07-training.webp)
 
 **Ulazak u igru** · Strelicama ispod **Quick start** izaberi jednog od šest junaka. Ostale vodi AI, a Horde počinje. **Set up a campaign** zadržava izabranog junaka i otvara izbor pravila, družine i Overlorda. U koraku **Characters** možeš nasumično složiti družinu, popuniti samo prazna mjesta ili poništiti taj izbor. Za zajedničku partiju otvori **Play online** na serveru koji podržava sobe.
 
 **Za stolom** · Izaberi zadatak u dnevniku i otvori **Plan travel**. Pregledaj rutu, trošak i upozorenje o obaveznoj borbi. Tek **Travel here** troši akciju. Na tastaturi putovanje otvara **1**, borbu **5**, a savjet **H**. Postavka **Reduce motion** važi i za mapu i za borbu. U lokalnoj partiji između odluka otvori **Settings → Title screen** za povratak u glavni meni. **Resume campaign** vraća te za isti sto. Pri ponovnom učitavanju stranice igra i dalje otvara aktivnu partiju.
+
+**Udaljeni ciljevi** · Kad izabereš zadatak svoje frakcije, ispod mape vidiš gdje završava svaka akcija putovanja. Puna linija pokazuje prvi dio puta, a tačkasta procjenu nastavka uz obično kretanje do dva polja po akciji. Igra računa put iznova nakon svakog poteza. Na uvećanoj mapi **Plan first move** otvara prvu dionicu. Svaki junak može pratiti svoj zadatak. Izbor ostaje u istoj kartici preglednika i nakon osvježavanja stranice. Ukloni ga dugmetom **×** pored rute.
+
+**Povratak u partiju** · Ispod **Resume campaign** vidiš potez, frakciju, Overlorda i lokaciju izabranog junaka. U **Settings → Checkpoints** portreti pokazuju družinu, a zatamnjene junake vodi AI. U **Chronicle** izaberi posljednji ili prethodni potez, zatim portret junaka ili vrstu događaja. **Highlights** izdvaja važne događaje iz sačuvanih zapisa. Brojači se odnose na najviše 250 posljednjih zapisa.
 
 **Karte i žetoni** · U dnevniku pređi mišem preko naziva zadatka da zasvijetli njegov cilj na mapi. Isto možeš uraditi tipkom **Tab**. Pređi preko sličice za uvećanje ili je pritisni za detalje. U **Quests** možeš prebacivati između prikaza **Cards** i **List**. Pritisni lokaciju ispod karte za povratak na mapu. Dva žetona pored junaka pokazuju koliko mu je akcija ostalo.
 

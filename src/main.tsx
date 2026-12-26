@@ -72,6 +72,8 @@ import './campaign/kingdom.css';
 import './campaign/market-table.css';
 import './campaign/table-feel.css';
 import './campaign/combat-feedback.css';
+import './campaign/chronicle.css';
+import './campaign/quest-guide.css';
 import './campaign/clean-layout.css';
 import { useReducedMotion } from './campaign/useReducedMotion';
 
