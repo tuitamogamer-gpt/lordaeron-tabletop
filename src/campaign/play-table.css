@@ -311,6 +311,24 @@
 }
 .at-table .command-table .rail-quest small em::after {content:"·";padding-left:5px;color:#9aaba5}
 .at-table .command-table .rail-quests li .quest-payoff {grid-column:1/-1;padding:0 10px 9px 46px;color:#efcf93;font:500 11px/1.45 var(--sans)}
+.at-table .command-table .rail-quests .quest-payoff button {
+ display:flex; align-items:center; gap:6px; width:100%; margin-top:7px; min-height:32px;
+ padding:5px 8px; text-align:left; color:#ffe4a4; background:#171f1d;
+ border:1px solid #c6a25b73; border-radius:4px; font:600 11px/1.35 var(--sans);
+}
+.at-table .command-table .rail-quests .quest-payoff button:is(:hover,:focus-visible) {
+ background:#544221; border-color:#e7ca8c;
+}
+.at-table .command-table .rail-quests ul li[data-range=here]:not(.selected) {
+ border-left:2px solid #72c4ac; background:linear-gradient(90deg,#279a8626,transparent);
+}
+.at-table .command-table .rail-quests [data-range=here] .rail-quest em {color:#9aefd1;font-weight:600}
+.at-table .command-table .rail-quests li:not(.selected)+li:not(.selected,:hover,:focus-within) {border-top-color:#a7c1b21a}
+.at-table .command-table .rail-quests .rail-quest>b {font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference) {
+ .at-table .command-table .quest-payoff {animation:payoff-in .22s ease-out}
+ @keyframes payoff-in {from{opacity:0;transform:translateY(-4px)}}
+}
 .at-table .command-table .rail-quests li.selected {background:linear-gradient(100deg,#dfb3651b,#dfb36509)}
 .at-table .command-table .table-control-rail .turn-guidance:not(.advisor.idle) {padding:11px 14px}
 .at-table .command-table .table-control-rail .turn-guidance p {font:400 12px/1.45 var(--sans);color:#c9d4d0}

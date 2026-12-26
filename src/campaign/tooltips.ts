@@ -55,6 +55,7 @@ export function installTooltips(doc: Document = document): () => void {
  doc.addEventListener('pointerdown', hide, true);
  doc.addEventListener('keydown', hide, true);
  view.addEventListener('scroll', hide, true);
+ view.addEventListener('resize', hide);
  view.addEventListener('blur', hide);
  return () => {
   hide();
@@ -64,6 +65,7 @@ export function installTooltips(doc: Document = document): () => void {
   doc.removeEventListener('pointerdown', hide, true);
   doc.removeEventListener('keydown', hide, true);
   view.removeEventListener('scroll', hide, true);
+  view.removeEventListener('resize', hide);
   view.removeEventListener('blur', hide);
  };
 }

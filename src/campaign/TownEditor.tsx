@@ -9,11 +9,11 @@ import { byTouch } from './pointer';
 import { DiscardPicker } from './EventChoices';
 import { GameIcon } from './GameIcon';
 import { RecoveryPicker } from './RestEditor';
+import { MarketPrice, marketPageSize as pageSize } from './MerchantTable';
 import { itemFit } from './trade';
 
 const shelves = { buy: 'Buy items', sell: 'Sell items', train: 'Learn powers' };
 const verbs = { buy: 'Buy', sell: 'Sell', train: 'Learn' };
-const pageSize = 6;
 const price = (op: TownOperation) => {
  const amount = card(p, op.card).price;
  return op.op === 'sell' ? `+${Math.ceil(amount / 2)}` : `−${amount}`;
@@ -85,7 +85,7 @@ export default function TownEditor({ hero, merchant, send, busy }: {
    </nav>
    <span className="town-results" aria-live="polite">{stock.length} {shelf === 'train' ? 'power' : 'item'}{stock.length !== 1 && 's'} · {touch ? 'Tap' : 'Hover over'} a card to read it</span>
   </div>
-  <div className="town-card-grid" key={`${shelf}-${visiblePage}`}>
+  <div className={`town-card-grid${shelf === 'buy' ? ' market-row' : ''}`} key={`${shelf}-${visiblePage}`}>
    {stock.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize).map(id => {
     const c = card(p, id), name = pretty(c.name), affordable = shelf === 'sell' || preview.gold >= c.price;
     const fee = shelf === 'sell' ? `+${Math.ceil(c.price / 2)}` : c.price;
@@ -97,14 +97,15 @@ export default function TownEditor({ hero, merchant, send, busy }: {
     const stage = () => add(shelf === 'buy' ? { op: 'buy', card: id, discard } : { op: shelf, card: id });
     // Touch needs the face for inspection. A mouse can also stage sales and powers directly from their faces.
     const direct = shelf !== 'buy' && !touch;
-    return <div className="town-card-entry" key={id}>
+    return <div className="town-card-entry" key={id} role="group" aria-label={name}>
      <CardThumbnail card={c} footer={`${fee} gold`} disabled={direct && disabled} actionLabel={direct ? `${verbs[shelf]} ${name}` : undefined}
       onClick={direct ? stage : undefined} />
      {overflow ? <DiscardPicker label={`Discard to buy ${c.name}`} caption={discard ? `Discard ${pretty(card(p, discard).name)}` : 'Bag full · choose a discard'}
       options={options} value={discard} incoming={id} disabled={busy} onChange={d => d && setDiscards(v => ({ ...v, [id]: d }))} />
       : <span className={`town-fit ${fit?.fit ?? ''}`}>{fit?.text ?? (shelf === 'sell' ? preview.bag.includes(id) ? 'In your bag' : 'Currently equipped' : 'Goes to your spellbook')}</span>}
      <button className="quiet-button" disabled={disabled} aria-label={shelf === 'buy' ? `Add purchase · ${fee} gold` : touch ? `${verbs[shelf]} ${name}` : undefined}
-      onClick={stage}>{verbs[shelf]} · {fee} gold</button>
+      aria-description={shelf === 'buy' && !affordable ? `${c.price - preview.gold} gold short` : undefined}
+      onClick={stage}>{shelf === 'buy' ? <MarketPrice buy gold={preview.gold} price={c.price}/> : `${verbs[shelf]} · ${fee} gold`}</button>
     </div>;
    })}
    {!stock.length && <p className="town-empty-shelf"><Icon name={shelf === 'train' ? 'check' : 'layers'} size={25}/>

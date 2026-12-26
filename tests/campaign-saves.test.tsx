@@ -31,6 +31,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('campaign save recovery', () => {
+ it('returns to the title and resumes the same game without offering a quick replacement', () => {
+  const raw = saved(27);
+  localStorage.setItem(SAVE_KEY, raw);
+  localStorage.setItem(BOTS_KEY, '[]');
+  render(<Campaign/>); settings();
+  fireEvent.click(screen.getByRole('button', { name:'Title screen' }));
+  expect(screen.queryByRole('button', { name:'Quick start' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name:'Set up a campaign' }));
+  expect(screen.queryByRole('button', { name:'Quick start' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name:'Close' }));
+  fireEvent.click(screen.getByRole('button', { name:'Resume campaign' }));
+  expect(screen.getByRole('region', { name:'Map of Lordaeron' })).toBeTruthy();
+  expect(localStorage.getItem(SAVE_KEY)).toBe(raw);
+ });
  it('does not clobber another tab even if a storage event has not arrived', () => {
   localStorage.setItem(SAVE_KEY, saved(71));
   localStorage.setItem(BOTS_KEY, '[]');
@@ -116,10 +130,9 @@ describe('campaign save recovery', () => {
 
  it('cannot start or export a placeholder game after dismissing setup', () => {
   render(<Campaign/>);
+  fireEvent.click(screen.getByRole('button', { name: 'Set up a campaign' }));
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  const management = screen.getByRole('button', { name: 'Management' });
-  expect(management.hasAttribute('disabled')).toBe(true);
-  fireEvent.click(management);
+  expect(screen.queryByRole('button', { name: 'Management' })).toBeNull();
   expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   expect(screen.queryByRole('region', { name: 'Map of Lordaeron' })).toBeNull();
   settings();

@@ -36,17 +36,23 @@ export function MapPortraitToken({ tokenRef, x, y, scale, src, name, label, kind
  // The CSS transform is the exact resting position when a journey finishes or is cancelled.
  return <g ref={tokenRef} data-travelling={tokenRef?'true':undefined} className={`portrait-map-token ${kind} ${color??''} ${active?'active':''}`} transform={`translate(${x},${y})${size}`} style={kind==='creature'?undefined:{transform:`translate(${x}px,${y}px)${size}`}} role="button" tabIndex={0} aria-label={label??name} aria-describedby={help?`${clip}-help`:undefined} onClick={onClick} onPointerEnter={e=>help&&onHelp?.(help,e.currentTarget)} onPointerLeave={()=>onHelp?.(null)} onFocus={e=>help&&onHelp?.(help,e.currentTarget)} onBlur={()=>onHelp?.(null)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onClick();}}}>
   <title>{label??name}</title>{help&&<desc id={`${clip}-help`}>{[help.category,help.summary,...help.details??[],help.hint].filter(Boolean).join('. ')}</desc>}<defs><clipPath id={clip}><circle r={r-2}/></clipPath></defs>
-  {/* Where the piece stands: seen only on the lying board (board-3d.css). */}
-  <ellipse className="portrait-token-ground" cy={r*.62} rx={r*.92} ry={r*.5}/>
-  {bare?<circle className="portrait-token-shadow" r={r+1}/>:<circle className="portrait-token-shadow" r={r+2}/>}{active&&<circle className="portrait-token-active" r={r+5}/>}
-  {bare
-   ?<image className="portrait-token-counter" href={src} x={-r-3} y={-r-3} width={(r+3)*2} height={(r+3)*2} preserveAspectRatio="xMidYMid meet"/>
-   :<><image href={src} x={-r+2} y={-r+2} width={(r-2)*2} height={(r-2)*2} clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid slice"/><circle className="portrait-token-ring" r={r}/></>}
-  {kind==='overlord'&&!bare&&<path className="boss-token-crown" d="M-13-23 -16-35 -7-29 0-39 7-29 16-35 13-23Z"/>}
-  {kind==='hero'&&<text className="portrait-token-name" textAnchor="middle" y={-r-7}>{name.split(' ')[0]}</text>}
-  {/* A Bounty's mark: a target on the counter's shoulder, opposite the level. */}
-  {bounty&&<g className="portrait-token-bounty" data-bounty-mark transform={`translate(${-r+2},${-r+2})`}><circle className="bounty-mark-plate" r="10"/><circle className="bounty-mark-ring" r="5.2"/><path className="bounty-mark-cross" d="M0-9V-3M0 3V9M-9 0H-3M3 0H9"/><circle className="bounty-mark-dot" r="1.7"/></g>}
-  {/* One creature needs no number; its badge only hid the border it stands beside. */}
-  {(count!==undefined&&count>1||level!==undefined)&&<g className="portrait-token-count" transform={`translate(${r-2},${r-2})`}><circle r={count!==undefined?10:8}/><text textAnchor="middle" y="4">{count??level}</text></g>}
+  {/* The contact shadow follows the board while the printed piece lifts away. */}
+  <ellipse className="portrait-token-ground" cy={r*.62} rx={r*.92} ry={r*.5} pointerEvents="none"/>
+  <g className="portrait-token-piece">
+   {bare?<circle className="portrait-token-shadow" r={r+1}/>:<circle className="portrait-token-shadow" r={r+2}/>}{active&&<circle className="portrait-token-active" r={r+5}/>}
+   {bare
+    ?<image className="portrait-token-counter" href={src} x={-r-3} y={-r-3} width={(r+3)*2} height={(r+3)*2} preserveAspectRatio="xMidYMid meet"/>
+    :<><image href={src} x={-r+2} y={-r+2} width={(r-2)*2} height={(r-2)*2} clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid slice"/><circle className="portrait-token-ring" r={r}/></>}
+   {kind==='overlord'&&!bare&&<path className="boss-token-crown" d="M-13-23 -16-35 -7-29 0-39 7-29 16-35 13-23Z"/>}
+   {kind==='hero'&&<text className="portrait-token-name" textAnchor="middle" y={-r-7}>{name.split(' ')[0]}</text>}
+   {active && !tokenRef && <g className="hero-locator" aria-hidden="true" pointerEvents="none">
+    <path d="M-17 -57 L0 -50 L17 -57 L0 -37 Z"/>
+    <path d="M-9 -52 L0 -48 L9 -52 L0 -43 Z"/>
+   </g>}
+   {/* A Bounty's mark: a target on the counter's shoulder, opposite the level. */}
+   {bounty&&<g className="portrait-token-bounty" data-bounty-mark transform={`translate(${-r+2},${-r+2})`}><circle className="bounty-mark-plate" r="10"/><circle className="bounty-mark-ring" r="5.2"/><path className="bounty-mark-cross" d="M0-9V-3M0 3V9M-9 0H-3M3 0H9"/><circle className="bounty-mark-dot" r="1.7"/></g>}
+   {/* One creature needs no number; its badge only hid the border it stands beside. */}
+   {(count!==undefined&&count>1||level!==undefined)&&<g className="portrait-token-count" transform={`translate(${r-2},${r-2})`}><circle r={count!==undefined?10:8}/><text textAnchor="middle" y="4">{count??level}</text></g>}
+  </g>
  </g>;
 }

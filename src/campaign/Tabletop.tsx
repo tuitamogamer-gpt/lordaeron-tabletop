@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BASE_PACK as p } from '../data/base';
-import { capacity, card, character } from '../rules/common';
+import { capacity, character } from '../rules/common';
 import { commandLabel } from '../rules/legal';
 import type { Command, Hero } from '../rules/model';
 import { kazzakByElimination, type GameView } from '../rules/view';
@@ -10,13 +10,16 @@ import { landscapeFor } from './landscape';
 import type { Journey } from './MapJourney';
 import { useTableTravel } from './MapTravel';
 import type { MapDecision } from './map-decision';
-import QuestLedger, { QuestDetails } from './QuestLedger';
+import { QuestDetails } from './QuestLedger';
+import QuestTable, { QuestThumbnail } from './QuestTable';
+import { ActionDiscs, ResourcePile } from './TablePieces';
 import { questLabel, questMarkers } from './map-state';
 import { GameIcon } from './GameIcon';
-import { CardThumbnail, HeroPortrait, factionLabel } from './parts';
+import { HeroPortrait, factionLabel } from './parts';
+import MerchantTable from './MerchantTable';
 import { BossPortrait } from './design-system';
 import EncounterPanel from './EncounterPanel';
-import { deckSymbol, regionName, rewardText } from './event-text';
+import { regionName, rewardText } from './event-text';
 import CharacterSheet from './CharacterSheet';
 import ClassDeck from './ClassDeck';
 import { AnimatedValue, encounterProfile, ThreatLevel } from './feedback';
@@ -28,20 +31,43 @@ const panelShort:Record<Workspace,string>={classes:'Decks',characters:'Sheet',qu
 const workspaceLabels:Record<Workspace,string>={classes:'Class decks',characters:'Characters',quests:'Quests',merchant:'Merchant',encounters:'Encounter deck',party:'Party controls'};
 const actionDefinitions={travel:{short:'Move up to 2 regions',detail:'Move up to two connected regions. A friendly flight costs one step. Select a region, review the route, then confirm Travel.'},rest:{short:'Recover health & energy',detail:'Divide your recovery between health and energy. Friendly towns improve recovery; food can add recovery.'},train:{short:'Learn class powers',detail:'Spend gold to learn eligible powers from your class deck. Equip learned powers during equipment management.'},town:{short:'Shop, rest or train',detail:'In a friendly town, visit the merchant, recover resources or learn class powers.'},challenge:{short:'Fight a local target',detail:'Choose creatures, an enemy character or a boss in this region, then invite eligible allies.'}} as const;
 /** Legal routes already include flight paths, powers and movement restrictions. */
-function RailQuests({state,side,selected,onLocate,onOpen,onAll,hero,legal}:{state:GameView;hero:Hero;legal:Command[];side:'horde'|'alliance';selected?:string;onLocate:(id:string)=>void;onOpen:(id:string)=>void;onAll:()=>void}){
+function RailQuests({state,side,selected,onLocate,onOpen,onAll,onRoute,onChallenge,onPoint,hero,legal}:{
+ state:GameView;hero:Hero;legal:Command[];side:'horde'|'alliance';selected?:string;
+ onLocate:(id:string)=>void;onOpen:(id:string)=>void;onAll:()=>void;
+ onPoint:(id?:string)=>void;
+ onRoute?:(region:string)=>void;onChallenge?:()=>void;
+}){
  const reachable=new Set(legal.flatMap(c=>c.type==='travel'&&c.hero===hero.id&&c.path.length?[c.path.at(-1)!]:[]));
  const ids=state.quests.filter(id=>p.quests.find(q=>q.id===id)?.faction===side);
+ const list=useRef<HTMLUListElement>(null);
+ useEffect(()=>{
+  const row=list.current?.querySelector<HTMLElement>('li.selected');
+  if(row?.getClientRects().length)row.scrollIntoView?.({block:'nearest'});
+ },[selected,side]);
  return <section className={`rail-quests ${side}`} aria-label={`${factionLabel(side)} quest journal`}>
   <header><span className="sheet-eyebrow">{factionLabel(side)} journal · {ids.length}</span><button className="quiet-button" onClick={onAll}>All quests</button></header>
-  <ul>{ids.map(id=>{
+  <ul ref={list}>{ids.map(id=>{
    const q=p.quests.find(q=>q.id===id)!,left=state.enemies.filter(e=>e.quest===id&&e.color!=='blue');
    const total=q.spawns.filter(s=>s.color!=='blue').reduce((n,s)=>n+s.count,0),regions=[...new Set(left.map(e=>e.region))];
-   const here=regions.includes(hero.location), close=regions.some(region=>reachable.has(region));
+   const here=regions.includes(hero.location), destinations=regions.filter(region=>reachable.has(region)), close=destinations.length>0;
    const reward=rewardText(q.reward);
-   return <li key={id} className={selected===id?'selected':''}>
-    <button className="rail-quest" title={`Level ${q.level} · ${reward}`} aria-pressed={selected===id} onClick={()=>onLocate(id)} aria-label={`${q.name}: show on map`}><span className={`quest-reference ${q.faction}`}>{questLabel(p,id)}</span><span><strong>{q.name}</strong><small>{here?<em>Here</em>:close?<em>In range</em>:null}{regions.map(regionName).join(' · ')||'All objectives defeated'}</small></span><b>{total-left.length}/{total}</b></button>
-    <button className="icon-button" aria-label={`Open ${q.name}`} title="Objectives and rewards" onClick={()=>onOpen(id)}><Icon name="book" size={15}/></button>
-    {selected===id&&<span className="quest-payoff">Level {q.level} · {reward}</span>}
+   return <li key={id} className={selected===id?'selected':''} data-range={here?'here':close?'near':undefined}>
+    <button className="rail-quest" title={`Level ${q.level} · ${reward}`} aria-pressed={selected===id} aria-label={`${q.name}: show on map`}
+     onPointerEnter={e=>{if(e.pointerType==='mouse')onPoint(id);}} onPointerLeave={()=>onPoint()}
+     onFocus={()=>onPoint(id)} onBlur={()=>onPoint()}
+     onClick={()=>{onPoint();onLocate(id);}}>
+     <span className={`quest-reference ${q.faction}`}>{questLabel(p,id)}</span>
+     <span><strong>{q.name}</strong><small>{here?<em>Here</em>:close?<em>In range</em>:null}{regions.map(regionName).join(' · ')||'All objectives defeated'}</small></span>
+     <b>{total-left.length}/{total}</b>
+    </button>
+    <QuestThumbnail quest={q} onOpen={()=>onOpen(id)}/>
+    {selected===id&&<div className="quest-payoff">
+     Level {q.level} · {reward}
+     {here&&onChallenge&&<button onClick={onChallenge}><Icon name="swords" size={15}/>Challenge here</button>}
+     {onRoute&&destinations.map(region=><button key={region} onClick={()=>onRoute(region)}>
+      <Icon name="walk" size={15}/>Plan travel to {regionName(region)}
+     </button>)}
+    </div>}
    </li>;})}</ul>
  </section>;
 }
@@ -53,6 +79,9 @@ export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto
  const pendingTalent=state.heroes.some(hero=>hero.talentChoices.length>0);
  useEffect(()=>{if(['combat','event','reward','finished'].includes(state.phase)||state.respawns.length||pendingTalent){setWorkspace(null);setQuestInfo(undefined);}},[state.phase,state.respawns.length,pendingTalent]);
  const selectedQuest=state.quests.includes(questSelection??'')?questSelection:undefined;
+ const dealt=veiled?.length?{...state,quests:state.quests.filter(id=>!veiled.includes(id))}:state;
+ const [pointedQuest,pointQuest]=useState<string>();
+ useEffect(()=>pointQuest(undefined),[h.id,state.revision,focused,workspace]);
  const chooseQuest=(id:string,region?:string)=>{
   // The journal only previews the objective. A pending manual route must not obscure it or commit a move.
   travelPlan?.cancel();
@@ -61,7 +90,6 @@ export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto
   if(target)selectRegion(target);
   setWorkspace(null);
  };
- const merchantPages=Math.max(1,Math.ceil(state.merchant.length/6)),visibleMerchantPage=Math.min(merchantPage,merchantPages-1);
  const place=standing?.[h.id]??h.location;
  const d=character(p,h.id),cap=capacity(p,h),boss=p.overlords.find(o=>o.id===state.overlord.id)!;
  const can=(type:Command['type'])=>legal.some(c=>c.type===type&&(!('hero'in c)||c.hero===h.id)&&(c.type!=='travel'||c.path.length>0));
@@ -120,20 +148,21 @@ export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto
    <span className="summary-portrait"><HeroPortrait id={h.id} small/><GameIcon name={d.classId} size={23}/></span>
    <span className="summary-name"><small>{d.classId} · LEVEL {h.level}</small><strong>{d.name}</strong><span className="summary-place"><Icon name="pin" size={12}/>{regionName(place)}</span></span>
    <span className="compact-vitals" key={h.id}>
-    <span className="compact-stat health"><GameIcon name="health" size={27}/><span><small>Health</small><b><AnimatedValue value={h.health}/><em> / {cap.health}</em></b><i className="stat-track" aria-hidden="true"><i style={{transform:`scaleX(${h.health/Math.max(1,cap.health)})`}}/></i></span></span>
-    <span className="compact-stat energy"><GameIcon name="energy" size={27}/><span><small>Energy</small><b><AnimatedValue value={h.energy}/><em> / {cap.energy}</em></b><i className="stat-track" aria-hidden="true"><i style={{transform:`scaleX(${h.energy/Math.max(1,cap.energy)})`}}/></i></span></span>
-    <span className="compact-stat gold"><GameIcon name="gold" size={27}/><span><small>Gold</small><b><AnimatedValue value={h.gold}/></b></span></span>
+    <span className="compact-stat health"><ResourcePile name="health" count={h.health}/><span><small>Health</small><b><AnimatedValue value={h.health}/><em> / {cap.health}</em></b><i className="stat-track" aria-hidden="true"><i style={{transform:`scaleX(${h.health/Math.max(1,cap.health)})`}}/></i></span></span>
+    <span className="compact-stat energy"><ResourcePile name="energy" count={h.energy}/><span><small>Energy</small><b><AnimatedValue value={h.energy}/><em> / {cap.energy}</em></b><i className="stat-track" aria-hidden="true"><i style={{transform:`scaleX(${h.energy/Math.max(1,cap.energy)})`}}/></i></span></span>
+    <span className="compact-stat gold"><ResourcePile name="gold" count={h.gold}/><span><small>Gold</small><b><AnimatedValue value={h.gold}/></b></span></span>
    </span>
-   <span className="summary-actions"><span className="action-pips" aria-label={`${h.actions} ${h.actions===1?'action':'actions'} remaining`}><i className={h.actions>0?'full':''}/><i className={h.actions>1?'full':''}/></span><small>Actions</small></span><Icon name="down" size={15}/>
+   <span className="summary-actions"><ActionDiscs key={h.id} actions={h.actions} side={d.faction}/><small>Actions</small></span><Icon name="down" size={15}/>
   </button><button className="overlord-summary-button" onClick={()=>setWorkspace('encounters')}><BossPortrait id={boss.id}/><span><small>OVERLORD</small><strong>{boss.name}</strong></span><ThreatLevel value={bossProfile.threat} compact/><Icon name="right" size={15}/></button></div>
   {tokenNote&&<section className={`turn-guidance clue ${look?'open':token?.real?'found':'false'}`} aria-label="Kazzak’s token"><Icon name={tokenNote.icon} size={22}/><div role="status"><strong>{tokenNote.title}</strong><p>{tokenNote.copy}</p></div>{look&&<button className="gold-button" onClick={()=>send(look)}>Look at the token<Icon name="eye" size={15}/></button>}</section>}
   {aiTurn&&rival&&<section className="turn-guidance ai-turn" aria-label="Next campaign step"><Icon name="users" size={22}/><div><strong>{management?`${rival} ${rival.includes(' and ')?'are':'is'} preparing ${factionLabel(state.faction)}’s equipment`:`${rival} ${rival.includes(' and ')?'play':'plays'} ${factionLabel(state.faction)}’s turn`}</strong><p>{management?`${count(pendingEquipment.length,'character')} to go. Your turn follows.`:`${count(remainingActions,'action')} remaining. Your characters act again on the next turn.`}</p></div></section>}
   {aiTurn&&!rival&&<section className="turn-guidance ai-turn" aria-label="Next campaign step"><Icon name="users" size={22}/><div><strong>{auto?management?`The AI is preparing ${factionLabel(state.faction)}’s equipment`:`The AI is playing ${factionLabel(state.faction)}’s turn`:`${factionLabel(state.faction)}’s turn belongs to the AI`}</strong><p>{management?auto?`${count(pendingEquipment.length,'character')} to go. Your turn follows.`:`${count(pendingEquipment.length,'AI character')} still to equip. Run AI to continue.`:auto?`${count(remainingActions,'action')} remaining. Your characters act again on the next turn.`:`${count(activeSeats.length,'AI character')} with ${count(remainingActions,'action')} remaining. Run AI to continue, or take control of a character in Characters.`}</p></div><button className={auto?'quiet-button':'gold-button'} onClick={toggleBots}>{auto?'Pause AI turn':'Play AI turn'}<Icon name="arrow" size={15}/></button></section>}
   {!aiTurn&&(management||state.phase==='actions'&&!h.actions)&&<section className="turn-guidance" aria-label="Next campaign step"><Icon name={management?'shield':'check'} size={22}/><div><strong>{finalPrep?'Prepare for the final battle':management?'Prepare your party’s equipment':`${d.name.split(' ')[0]} has finished both actions`}</strong><p>{finalPrep&&!alliesBusy?pendingEquipment.length?`Turn 30 is over and the Overlord still stands. Everyone is restored to full health and energy; ${factionLabel(state.faction)} prepares first. ${count(pendingEquipment.length,'character')} still to equip.`:'Every character is ready. Both factions now meet in one last PvP battle: the winner takes the campaign.':management?alliesBusy?auto?`Your AI allies are choosing their equipment: ${count(pendingEquipment.length,'character')} to go.`:`${count(pendingEquipment.filter(v=>bots.includes(v.id)).length,'AI character')} still to equip. Run AI to go on.`:`${count(pendingEquipment.length,'character')} awaiting confirmation. Active powers spend energy when equipped.`:alliesBusy?auto?`Your AI allies are acting: ${count(botActions,'action')} remaining.`:`Your AI allies have ${count(botActions,'action')} left and wait for you to run them.`:nextOwn.length?`${nextOwn.map(hero=>firstOf(hero.id)).join(' and ')} still ${nextOwn.length===1?'has':'have'} actions${botActions?`, and your AI allies have ${count(botActions,'action')} left`:''}.`:remainingActions?`${count(remainingActions,'allied action')} remaining before equipment management.`:'Your party is ready for equipment management.'}</p></div>{management&&nextHuman?<button className="gold-button" onClick={()=>{selectHero(nextHuman.id);openAction('manage');}}>Equip {character(p,nextHuman.id).name.split(' ')[0]}<Icon name="arrow" size={15}/></button>:phaseCommand?<button className="gold-button" onClick={()=>send(phaseCommand)}>{finalPrep?'Begin the final battle':management?'End turn':'Manage equipment'}<Icon name="arrow" size={15}/></button>:alliesBusy?<button className={auto?'quiet-button':'gold-button'} onClick={toggleBots}>{auto?'Pause AI':'Run AI'}<Icon name="arrow" size={15}/></button>:nextOwn.length?<button className="gold-button" onClick={()=>selectHero(nextOwn[0].id)}>Play {firstOf(nextOwn[0].id)}<Icon name="arrow" size={15}/></button>:<button className="quiet-button" onClick={()=>setWorkspace('party')}>Party controls<Icon name="users" size={15}/></button>}</section>}
   {!aiTurn&&onHint&&state.phase==='actions'&&h.actions>0&&controlled.includes(h.id)&&<section className={`turn-guidance advisor ${hint?.label?'suggested':hint?.busy||hint?.error?'working':'idle'}`} aria-label="Move advisor" aria-busy={!!hint?.busy}><Icon name="compass" size={22}/><div role="status"><strong>{hint?.label??(hint?.busy?'Weighing your options…':`Need a hint for ${d.name.split(' ')[0]}?`)}</strong><p>{hint?.error??hint?.reason??(hint?.busy?'The advisor is comparing every action this character can take.':'The advisor weighs your actions the way the AI characters do, and says why.')}</p></div><span className="advisor-actions">{hint?.label?<><button className="gold-button" onClick={onUseHint}>Do this<Icon name="arrow" size={15}/></button><button className="quiet-button advisor-dismiss" aria-label="Dismiss the suggestion" onClick={onDismissHint}><Icon name="x" size={14}/></button></>:<><button className="quiet-button" disabled={!!hint?.busy} title="Suggest a move and explain why" onClick={onHint}><Icon name="compass" size={15}/>{hint?.error?'Ask again':'Hint'}<kbd>H</kbd></button>{pass&&<button className="quiet-button advisor-pass" title={`Skip ${d.name.split(' ')[0]}’s remaining ${h.actions===1?'action':`${h.actions} actions`}. Undo brings them back.`} onClick={()=>{for(let n=h.actions;n>0;n--)send(pass);}}>Pass{h.actions>1?` ${h.actions} actions`:''}</button>}</>}</span></section>}
-  <RailQuests state={state} hero={h} legal={legal} side={d.faction} selected={selectedQuest} onLocate={chooseQuest} onOpen={setQuestInfo} onAll={()=>setWorkspace('quests')}/>
+  <RailQuests state={dealt} hero={h} legal={legal} side={d.faction} selected={selectedQuest} onLocate={chooseQuest} onOpen={setQuestInfo} onAll={()=>setWorkspace('quests')}
+   onPoint={pointQuest} onRoute={travelPlan?.choose} onChallenge={can('challenge')?()=>openAction('challenge'):undefined}/>
   </aside>
-  <Map travelPlan={travelPlan} veiled={veiled} arriving={arriving} decision={decision} onDecide={onDecide} spotlight={spotlight} standing={standing} journey={journey} onHero={selectHero} state={state} heroId={h.id} selected={selected} legal={legal} controlled={controlled} focused={focused} onToggleFocus={toggleFocus} onSelect={selectRegion} onMove={command=>{send(command);if(focused)toggleFocus();}} selectedQuest={selectedQuest} onQuest={chooseQuest} onInspectQuest={setQuestInfo}/>
+  <Map pointedQuest={pointedQuest} travelPlan={travelPlan} veiled={veiled} arriving={arriving} decision={decision} onDecide={onDecide} spotlight={spotlight} standing={standing} journey={journey} onHero={selectHero} state={state} heroId={h.id} selected={selected} legal={legal} controlled={controlled} focused={focused} onToggleFocus={toggleFocus} onSelect={selectRegion} onMove={command=>{send(command);if(focused)toggleFocus();}} selectedQuest={selectedQuest} onQuest={chooseQuest} onInspectQuest={setQuestInfo}/>
   <div data-phase={state.phase} className={`table-action-footer ${ownSeats.length>1?'with-party-switch':''}`}>{ownSeats.length>1?<nav className="party-switch" aria-label="Your characters this turn: choose who acts next">
    <span className="party-switch-seats">{ownSeats.map(hero=><button key={hero.id} type="button" className={`party-seat ${hero.id===h.id?'active':''} ${hero.actions?'':'spent'}`} aria-pressed={hero.id===h.id} aria-label={`${firstOf(hero.id)}: in ${regionName(hero.location)}, ${hero.actions} of 2 actions remaining`} title={`${character(p,hero.id).name} · ${regionName(hero.location)} · ${hero.actions} of 2 actions remaining`} onClick={()=>selectHero(hero.id)}><HeroPortrait id={hero.id} small/><span className="party-seat-name">{firstOf(hero.id)}<small>{regionName(hero.location)}</small></span><span className="action-pips" aria-hidden="true"><i className={hero.actions>0?'full':''}/><i className={hero.actions>1?'full':''}/></span></button>)}</span>
    <span className="party-switch-now"><span>{controlled.includes(h.id)?<><b>{firstOf(h.id)}</b> · {regionName(h.location)}</>:'Inspecting an AI character'}</span><kbd title="Next of your characters with an action left">N</kbd></span>
@@ -149,8 +178,10 @@ export default function Tabletop({rival,trade,state,h,legal,controlled,bots,auto
   {workspace&&<Modal title={workspaceLabels[workspace]} wide className="workspace-modal" onClose={()=>setWorkspace(null)}>{tabs(true)}<div className={`workspace-body workspace-${workspace}`}>
    {(workspace==='characters'||workspace==='classes')&&takeControl&&bots.includes(h.id)&&<div className="character-control-handover"><span><strong>{d.name} is controlled by AI.</strong><small>Take over this character and choose their actions yourself.</small></span><button className="gold-button" onClick={()=>takeControl(h.id)}>Play as {d.name.split(' ')[0]}<Icon name="users" size={15}/></button></div>}
    {(workspace==='characters'||workspace==='classes')&&<><div className="character-roster" aria-label="Select a character">{state.heroes.map(hero=><button key={hero.id} aria-pressed={hero.id===h.id} className={character(p,hero.id).faction} onClick={()=>selectHero(hero.id)}><HeroPortrait id={hero.id} small/><span><strong>{character(p,hero.id).name.split(' ')[0]}</strong><small>{character(p,hero.id).classId} · {bots.includes(hero.id)?'AI':'Player'}</small></span><b>{hero.level}</b></button>)}</div>{workspace==='characters'?<CharacterSheet key={h.id} hero={h} legal={legal} inspect={inspect} open={openAction} trade={trade}/>:<ClassDeck key={h.id} hero={h} inspect={inspect} legal={legal} onLearn={()=>openAction('train')} send={send}/>}{extras.length>0&&<section className="sheet-action-powers"><h3>Available special actions</h3>{extras.map((c,i)=><button className="quiet-button" key={i} onClick={()=>send(c)}>{commandLabel(p,c)}</button>)}</section>}{state.tradeWindow&&state.phase==='actions'&&controlled.includes(h.id)&&d.faction===state.faction&&<button className="quiet-button" onClick={()=>openAction('trade')}>Trade with an ally in this region</button>}</>}
-   {workspace==='quests'&&<><div className="workspace-intro"><span className="sheet-eyebrow">CALL TO ARMS</span><h3>The faction journals</h3><p>Select a quest to locate it on the map. Open its book for the full objective and rewards. Replacements are drawn after resolving a quest.</p></div><QuestLedger state={state} selected={selectedQuest} onQuest={chooseQuest} onInspect={setQuestInfo}/></>}
-   {workspace==='merchant'&&<><div className="workspace-intro"><span className="sheet-eyebrow">LORDAERON MERCHANT</span><h3>Arms for the road ahead.</h3><p>The merchant is open information. Browse at any time; buying and selling require a Town action in a friendly town.</p><div className="merchant-status"><span><GameIcon name="gold"/>{h.gold} gold · {d.name}</span><button className="gold-button" disabled={!can('town')} onClick={()=>openAction('town')}>Visit merchant · 1 action <Icon name="arrow" size={15}/></button></div>{!can('town')&&<p className="shop-availability">{d.faction!==state.faction?'Wait for your faction’s turn.':!controlled.includes(h.id)?'Select a character you control to shop.':!h.actions?'This character has no actions remaining.':'You need an available Town action in a friendly town.'}</p>}</div>{merchantPages>1&&<nav className="loadout-pagination" aria-label="Merchant pages"><button className="quiet-button" disabled={!visibleMerchantPage} onClick={()=>setMerchantPage(visibleMerchantPage-1)}>Previous</button><span>{visibleMerchantPage+1} / {merchantPages}</span><button className="quiet-button" disabled={visibleMerchantPage+1===merchantPages} onClick={()=>setMerchantPage(visibleMerchantPage+1)}>Next</button></nav>}<div className="merchant-stock">{state.merchant.slice(visibleMerchantPage*6,(visibleMerchantPage+1)*6).map((id,i)=><CardThumbnail key={`${id}-${i}`} card={card(p,id)} onClick={()=>inspect(id)}/>)}</div>{!state.merchant.length&&<p>The merchant has no stock. The turn track adds new items.</p>}<div className="item-deck-counts">{Object.entries(state.deckCounts.items).map(([type,n])=><span key={type}><b>{deckSymbol[type]??'★'}</b>{type} deck<strong>{n}</strong></span>)}</div></>}
+   {workspace==='quests'&&<QuestTable state={dealt} side={d.faction} selected={selectedQuest} onQuest={chooseQuest} onInspect={setQuestInfo}/>}
+   {workspace==='merchant'&&<MerchantTable hero={h} stock={state.merchant} decks={state.deckCounts.items}
+    page={merchantPage} onPage={setMerchantPage} inspect={inspect} onVisit={()=>openAction('town')}
+    unavailable={can('town')?undefined:d.faction!==state.faction?'Wait for your faction’s turn.':!controlled.includes(h.id)?'Select a character you control to shop.':!h.actions?'This character has no actions remaining.':'You need an available Town action in a friendly town.'}/>}
    {workspace==='encounters'&&<EncounterPanel state={state}/>}
    {workspace==='party'&&<div className="party-control-panel"><span className="sheet-eyebrow">WHO ACTS NEXT?</span><h3>{factionLabel(state.faction)} is on turn {state.turn}.</h3><p>{botReason||'Every character takes two actions. Characters of the active faction can act in any order.'}</p>{auto&&<p className="muted" role="status">{holding?'Your AI allies act after your own characters this turn. Close this panel and play, or let them go first.':'The bots play on their own and resume when you close this panel. You can still request one bot move here.'}</p>}<div className="party-control-list">{state.heroes.map(hero=><button key={hero.id} onClick={()=>{selectHero(hero.id);setWorkspace('characters');}}><HeroPortrait id={hero.id} small/><span><strong>{character(p,hero.id).name}</strong><small>{factionLabel(character(p,hero.id).faction)} · {bots.includes(hero.id)?'AI':'Player'}</small></span><b>{hero.actions}/2 actions</b></button>)}</div><div className="bot-control"><button className="gold-button" onClick={()=>{toggleBots();if(!auto)setWorkspace(null);}}>{auto?'Pause bots':'Run bots'}</button><button className="quiet-button" disabled={!botReady} onClick={botStep}>One bot move <Icon name="right"/></button>{holding&&alliesFirst&&<button className="quiet-button" onClick={()=>{alliesFirst();setWorkspace(null);}}>Allies first</button>}</div></div>}
   </div></Modal>}

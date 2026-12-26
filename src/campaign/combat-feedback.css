@@ -1,0 +1,298 @@
+/* Enemy health only counts banked damage. The forecast below also includes the active dice. */
+.campaign-app .combat-room .cinematic-scene .battle-fighter .battle-health {
+ width: clamp(58px, 8vw, 94px);
+ height: 6px;
+ border-radius: 2px;
+ background: #071411;
+ box-shadow: 0 0 0 1px #000, 0 0 0 2px #b49e674a, 0 2px 5px #000a;
+}
+.campaign-app .combat-room .cinematic-scene .battle-health > small {
+ top: 8px;
+ font-variant-numeric: tabular-nums;
+ font-weight: 600;
+}
+.battle-health .battle-ticks {
+ position: absolute;
+ inset: 0;
+ background-image: linear-gradient(to left,#080e0dcc 1px,transparent 1px);
+}
+.cinematic-scene .battle-health.enemy-health > i { background: linear-gradient(90deg,#c8523d,#ffb270); }
+.campaign-app .combat-room .cinematic-scene .battle-health.enemy-health > small { color: #ffd5b0; }
+.campaign-app .combat-room .cinematic-scene .battle-fighter > span:not(.battle-health) {
+ color: #fff1d1;
+ letter-spacing: .025em;
+ text-shadow: 0 1px 3px #000,0 1px 8px #000;
+ text-wrap: balance;
+}
+.cinematic-scene .battle-emblem {
+ position: absolute;
+ z-index: 1;
+ left: 50%;
+ top: 34%;
+ translate: -50% -50%;
+ display: grid;
+ place-items: center;
+ width: clamp(34px,5.2vh,55px);
+ aspect-ratio: 1;
+ color: #f9dfa3;
+ background: radial-gradient(circle at 50% 10%,#384749e6,#0c1c20ee 70%);
+ border: 1px solid #e1ba74;
+ border-radius: 50%;
+ box-shadow: 0 0 0 3px #071314ca,0 0 0 4px #eec3795c,0 4px 14px #0009;
+}
+.battle-emblem svg { width: 57%; height: auto; }
+.battle-emblem::before, .battle-emblem::after {
+ content: "";
+ position: absolute;
+ height: 5px;
+ width: clamp(45px,8vw,120px);
+ left: calc(100% + 7px);
+ background: linear-gradient(90deg,#ffe2a5,#dfab5c25);
+ clip-path: polygon(0 0,100% 50%,0 100%);
+}
+.battle-emblem::before { left: auto; right: calc(100% + 7px); scale: -1 1; }
+.cinematic-scene.finished.victory .battle-emblem { color: #ffe293; box-shadow: 0 0 0 3px #342514,0 0 0 4px #ffca76,0 0 38px #ffd989b8; }
+.cinematic-scene.finished.defeat .battle-emblem { color: #ffb1a5; border-color: currentColor; }
+.campaign-app .combat-room .combat-timeline > li.current > span {
+ color: #ffe8b3;
+ font-weight: 600;
+ opacity: 1;
+}
+.campaign-app .combat-room .combat-timeline > li.current > b { font-weight: 600; }
+
+/* Color and length accompany the written forecast, including when a roll is kept or changed. */
+.combat-forecast .forecast-track {
+ grid-column: 1/-1;
+ height: 4px;
+ margin-block: 4px 2px;
+ background: #071315;
+ border-radius: 2px;
+ box-shadow: 0 0 0 1px #b9d0cc15;
+ overflow: hidden;
+}
+.combat-forecast .forecast-track i {
+ display: block;
+ height: 100%;
+ border-radius: inherit;
+ background: linear-gradient(90deg,#b98943,#ffdd93);
+}
+.combat-forecast .incoming .forecast-track { background: #4b9679; }
+.combat-forecast .incoming .forecast-track i { background: linear-gradient(90deg,#c3583e,#ff9876); }
+.combat-forecast .outgoing.good .forecast-track i { background: linear-gradient(90deg,#4f947a,#93e5ad); }
+.campaign-app .combat-room .combat-forecast > dl > div { grid-template-columns: minmax(70px,1fr) minmax(0,auto); }
+.campaign-app .combat-room .combat-forecast dd > b { white-space: normal; text-wrap: balance; }
+.campaign-app .combat-room .combat-ledger .combat-forecast dd > span { font-size: 11px; }
+
+/* A prepared die belongs to a card. Highlighting the card traces that association across the table. */
+.campaign-app .combat-room .combat-sheet-card[data-feeds-tray]:is(:hover,:focus-within) {
+ background: linear-gradient(90deg,#eace821a,transparent);
+}
+.campaign-app .combat-room .combat-dice-table .physical-d8[data-highlighted] {
+ background: #eacd8c16;
+ outline: 1px solid var(--brass);
+ box-shadow: inset 0 0 15px #eac06125;
+}
+.campaign-app .combat-room .combat-dice-table .physical-d8.omitted .d8-rest { filter: grayscale(1) brightness(.58); }
+.campaign-app .combat-room .combat-dice-table .physical-d8.omitted .d8-result {
+ color: #f0b897;
+ font-size: 10px;
+}
+.campaign-app .combat-room .combat-dice-lane:has(.dice-lane-empty) .dice-lane-count { opacity: .62; }
+.campaign-app .combat-room .combat-dice-lane:has(.dice-lane-empty) .dice-lane-empty { color: #afc1c0; }
+.campaign-app .combat-room .combat-dice-lane .dice-lane-count[data-scored] {
+ border-color: var(--channel);
+ text-shadow: 0 0 13px color-mix(in srgb,var(--channel) 50%,transparent);
+}
+.campaign-app .combat-room .combat-dice-lane .dice-lane-count[data-scored] > small { color: var(--channel); }
+/* The marks follow the dice from left to right. A full stud scores, a hollow
+   one misses and a crossed socket is out of play, even on an eight. */
+.dice-lane-label .dice-tally {
+ grid-column: 1 / -1;
+ min-width: 0;
+ display: grid;
+ gap: 3px;
+}
+.dice-tally-marks { display: flex; gap: 3px; align-items: center; min-height: 10px; }
+.dice-tally-marks i {
+ flex: 0 1 9px;
+ height: 9px;
+ border-radius: 50%;
+ background: #08191b;
+ border: 1px solid #9aacab;
+ box-shadow: inset 0 1px 2px #000c, 0 1px #d1ede01a;
+}
+.dice-tally-marks [data-mark="hit"] {
+ border-color: var(--channel);
+ background: radial-gradient(circle at 35% 25%,#fff,var(--channel) 40%,#071414 130%);
+ box-shadow: 0 1px 2px #000c, 0 0 6px color-mix(in srgb,var(--channel) 42%,transparent);
+}
+.dice-tally-marks [data-mark="removed"] {
+ border-radius: 1px;
+ border-color: #b9967e;
+ background: linear-gradient(-45deg,transparent 40%,#ecc6ad 42% 58%,transparent 60%);
+}
+.dice-tally-note {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 0 7px;
+ font: 500 11px/1.2 var(--sans);
+ font-variant-numeric: tabular-nums;
+ color: #c2d3d1;
+}
+.dice-tally-note > span { white-space: nowrap; }
+.dice-tally-note > span + span { color: #ecc6ad; }
+.combat-dice-table .physical-d8.removed { opacity: 1 !important; }
+.combat-dice-table .physical-d8.removed .d8-rest { opacity: .52; }
+/* Keep the full label for roomy lanes and abbreviate it on narrow buttons. */
+.combat-dice-table .physical-d8.removed .d8-result { color: #ecc6ad; text-decoration: none; container-type: inline-size; }
+@container (width < 65px) {
+ .combat-dice-table .physical-d8.removed .d8-result > span { display: none; }
+ .combat-dice-table .physical-d8.removed .d8-result::after { content: "OUT"; }
+}
+.physical-d8 .d8-rest {
+ transform-origin: calc(var(--d8-cx) * 100%) calc(var(--d8-cy) * 100%);
+ rotate: var(--d8-angle);
+}
+.campaign-app .combat-room .combat-dice-lane .physical-d8:focus-visible {
+ outline: 2px solid #ffe5ac;
+ outline-offset: 1px;
+}
+.campaign-app .combat-room .combat-sheet-controls .combat-pool-builder { margin: 0 0 8px; padding: 5px 8px; }
+.campaign-app .combat-room .combat-sheet-controls .combat-pool-builder p { color: #c2d6d3; font-size: 11px; margin: 5px 0 0; }
+.campaign-app .combat-room .combat-sheet-controls .combat-pool-builder .combat-pool-danger { color: #ffb6a3; }
+.pool-stepper {
+ display: grid;
+ grid-template-columns: 1fr minmax(22px,1.2fr) 1fr;
+ grid-template-rows: auto 34px;
+ gap: 2px;
+ color: var(--channel);
+ min-width: 0;
+}
+.pool-stepper > span {
+ grid-column: 1/-1;
+ display: flex;
+ align-items: baseline;
+ justify-content: space-between;
+ font: 600 12px/1.4 var(--sans);
+ text-transform: capitalize;
+}
+.pool-stepper small { color: #b5c8c5; text-transform: none; font-size: 11px; }
+.campaign-app .combat-room .combat-sheet-controls .pool-stepper :is(input[type=number], button) {
+ min-width: 0;
+ width: 100%;
+ height: 100%;
+ padding: 0;
+ background: #091819;
+ color: inherit;
+ border: 1px solid #acc5bf36;
+ border-radius: 3px;
+ text-align: center;
+ font: 600 16px/1 var(--sans);
+ appearance: textfield;
+}
+.campaign-app .combat-room .combat-sheet-controls .pool-stepper button { background: #223b3c; font-size: 18px; }
+.pool-stepper input::-webkit-inner-spin-button, .pool-stepper input::-webkit-outer-spin-button { appearance: none; }
+.campaign-app .combat-room .combat-sheet-controls .pool-stepper input:focus-visible { outline: 2px solid #ffe5ac; }
+.campaign-app .combat-room .combat-command-body .combat-action-row .combat-pool-toggle { padding-inline: 16px; }
+@media (min-width: 1000px) {
+ .campaign-app .combat-room .combat-tray-meta { gap: 7px; }
+ .campaign-app .combat-room .combat-dice-table .combat-dice-lane { position: relative; }
+ .campaign-app .combat-room .combat-arena-scroll > .combat-dice-table {
+  background: radial-gradient(ellipse at 55% 20%,#223a3e,#0d2024 92%);
+ }
+ .campaign-app .combat-room .combat-dice-table .combat-dice-lane:has(.dice-lane-empty) { background: #030f141f; }
+ .campaign-app .combat-room .combat-sheet-card > .combat-sheet-card-status { line-height: 1.45; }
+ .campaign-app .combat-room .combat-sheet-card:not(.ready) { padding-block: 6px; }
+ .campaign-app .combat-room .combat-sheet-profile h3 { text-wrap: balance; }
+ .campaign-app .combat-room .combat-tray-heading > span > strong { font-size: 13px; }
+ .campaign-app .combat-room .combat-dice-table .combat-tray-meta em { text-wrap: balance; text-align: right; }
+}
+@media (min-width: 1000px) and (max-width: 1170px) {
+ .campaign-app .combat-room .combat-dice-table .combat-tray-heading { padding-inline: 8px; }
+ .campaign-app .combat-room .combat-dice-table .combat-tray-meta em { font-size: 10px; }
+ .campaign-app .combat-room .combat-dice-table .combat-tray-meta .threat-level > span { display: none; }
+ .campaign-app .combat-room .combat-ledger .combat-token-area > h4 { justify-content: start; }
+}
+@media (min-width: 801px) and (max-width: 999px) {
+ .campaign-app .modal.player-driven-combat[open]:has(.combat-workbench) { width: 100vw; height: 100dvh; border-radius: 0; }
+ .campaign-app .player-driven-combat .combat-workbench { grid-template-columns: minmax(0,1fr) 375px; }
+ .campaign-app .player-driven-combat .combat-arena-scroll { padding: 8px; scrollbar-gutter: auto; }
+ .campaign-app .player-driven-combat .combat-ledger .combat-board { grid-template-columns: minmax(0,1fr); }
+ .campaign-app .player-driven-combat .combat-ledger .combat-board-key { display: none; }
+ .campaign-app .player-driven-combat .combat-dice-table .combat-tray-heading small { display: none; }
+ .campaign-app .player-driven-combat .combat-dice-table .combat-tray-meta { gap: 6px; }
+ .campaign-app .player-driven-combat .combat-dice-table .combat-tray-meta em { font-size: 10px; }
+ .campaign-app .player-driven-combat .combat-sheet-reference { display: flex; }
+ .campaign-app .player-driven-combat .combat-sheet-profile h3 { font-size: 16px; }
+ .campaign-app .player-driven-combat .combat-sheet-card-heading > span { display: none; }
+ .campaign-app .player-driven-combat .combat-sheet-controls .combat-standing { margin-block: 5px; }
+}
+@media (max-width: 999px) {
+ .campaign-app .combat-room .cinematic-scene .battle-fighter .battle-health { height: 4px; margin-bottom: 13px; }
+ .campaign-app .combat-room .cinematic-scene .battle-health > small { top: 6px; }
+ .campaign-app .combat-room .battle-emblem { top: 50%; width: 33px; }
+ .campaign-app .combat-room .combat-dice-table .dice-lane-count > small { font-size: 10px; }
+ /* Keep big rolls in view. Wrap whole dice once the targets would get too small. */
+ .campaign-app .combat-room .combat-dice-table .combat-dice-lane .dice-lane-roll:has(>:nth-child(4)) {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  overflow: visible;
+ }
+ .campaign-app .combat-room .combat-dice-table .combat-dice-lane .dice-lane-roll:has(>:nth-child(4)) .physical-d8 {
+  flex: 0 1 clamp(32px,calc(100cqw / var(--dice) - 2px),46px);
+  min-width: 32px;
+  --d8-height: clamp(29px,calc(97cqw / var(--dice)),46px);
+  --d8-top: calc(var(--d8-height) / 2 + 3px);
+  height: calc(var(--d8-height) + 22px);
+ }
+ .campaign-app .combat-room .combat-command-body .combat-action-row .combat-pool-toggle { padding-inline: 9px; }
+}
+@media (max-width: 490px) {
+ .campaign-app .combat-room .combat-dice-table .combat-dice-lane {
+  grid-template-columns: clamp(92px,27vw,125px) minmax(0,1fr) 36px;
+  column-gap: 2px;
+  padding-inline: 6px;
+ }
+ .campaign-app .combat-room .combat-dice-table .dice-lane-label :is(strong,small) { white-space: normal; }
+}
+@media (max-width: 800px) {
+ .campaign-app .combat-room .combat-sheet-controls .combat-pool-builder > div { gap: 5px; }
+ .campaign-app .combat-room .combat-sheet-controls .combat-pool-builder p { font-size: 10.5px; }
+ .campaign-app .combat-room .combat-sheet-controls .combat-pool-builder { margin-bottom: 3px; }
+ .campaign-app .combat-room .combat-dice-table .physical-d8.named .d8-tumble { scale: .8; }
+ .campaign-app .combat-room .combat-dice-table .physical-d8.named .d8-source { font-size: 9px !important; line-height: 10px; }
+ .campaign-app .combat-room .battle-scene.cinematic-scene { grid-template-rows: minmax(108px,auto) auto; }
+ .campaign-app .combat-room .combat-sheet-summary { min-height: 40px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+ .cinematic-scene .battle-emblem { animation: combat-mark-in .26s ease-out both; }
+ .combat-forecast .forecast-track i { transition: width .35s ease-out; }
+ .campaign-app .combat-room .combat-dice-table .dice-lane-count[data-scored] > b { animation: combat-score-in .36s ease-out both; }
+ .campaign-app .combat-room .combat-dice-table .physical-d8 { transition: background .16s,box-shadow .16s; }
+ .campaign-app .combat-room .combat-dice-table .physical-d8:enabled:is(:hover,.selected) { translate: none; }
+ .combat-dice-table .physical-d8 .d8-tumble:not(.rolling) { transition: translate .13s ease-out; }
+ .combat-dice-table .physical-d8:enabled:is(:hover,:focus-visible,.selected) .d8-tumble { translate: 0 -3px; }
+ .combat-dice-table .physical-d8:enabled:active .d8-tumble { translate: 0 1px; }
+ /* A short scuff on each of the two main contacts, paced by the actual throw. */
+ .physical-d8 .rolling .d8-contact::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--channel);
+  border-radius: 50%;
+  animation: dice-contact-ring var(--d8-toss) linear var(--die-delay) both;
+ }
+}
+@keyframes dice-contact-ring {
+ 0%,49.9%,77.9% { opacity: 0; transform: scale(.7); }
+ 50% { opacity: .65; transform: scale(.87); }
+ 66% { opacity: 0; transform: scale(1.45); }
+ 78% { opacity: .4; transform: scale(.84); }
+ 89%,100% { opacity: 0; transform: scale(1.2); }
+}
+@keyframes combat-mark-in { from { opacity: 0; transform: scale(.78); } }
+@keyframes combat-score-in { 0% { scale: .85; } 42% { scale: 1.2; } 100% { scale: 1; } }
+@media (prefers-reduced-motion:reduce) {
+ .campaign-app .combat-room .battle-scene *, .campaign-app .combat-room .battle-health > i { animation: none !important; transition: none !important; }
+}

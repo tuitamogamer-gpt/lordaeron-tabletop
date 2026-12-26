@@ -450,8 +450,11 @@ export function useGameAudio(p: ContentPack, state: GameView | undefined, staged
  const previous = useRef<GameView | undefined>(undefined);
  useEffect(() => {
   const unlock = () => audio.unlock(), visibility = () => audio.suspend(document.hidden);
-  // Every button of the table answers with a quiet click, under the sound of whatever it then does.
-  const click = (e: MouseEvent) => { if (pressable(e.target)) void audio.play('sfx', 'click'); };
+  const click = (e: MouseEvent) => {
+   if (!pressable(e.target)) return;
+   const paper = e.target instanceof Element && e.target.closest('button[data-paper]');
+   void audio.play('sfx', paper ? 'card' : 'click');
+  };
   window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
   document.addEventListener('visibilitychange', visibility); document.addEventListener('click', click, true);
   return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); document.removeEventListener('visibilitychange', visibility); document.removeEventListener('click', click, true); };

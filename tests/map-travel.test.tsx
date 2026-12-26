@@ -31,6 +31,51 @@ function Board({ state, send, initial = warrior }: { state: State; send: (c: Com
 }
 
 describe('Travel on the table', () => {
+ it('offers in-range faction quests and pins a destination without committing a move', () => {
+  const send = vi.fn();
+  render(<Board state={createGame(p, DEFAULT_SETUP)} send={send}/>);
+  expect(document.querySelectorAll('.hero-locator')).toHaveLength(1);
+  fireEvent.click(one('[data-action=travel]'));
+  const shortcuts = one('.quest-destinations');
+  expect(shortcuts.textContent).toContain('H06');
+  expect(shortcuts.textContent).not.toContain('H09'); // The Ruins of Alterac are too far.
+  expect(shortcuts.querySelector('[aria-label^="A"]')).toBeNull();
+  const shortcut = one('.quest-destinations [aria-label^="H06"]');
+  expect(shortcut.getAttribute('aria-label')).toContain('Challenge next');
+  fireEvent.click(shortcut);
+  expect(shortcut.getAttribute('aria-pressed')).toBe('true');
+  expect(one('.map-route-pin.forced').textContent).toBe('Balnir Farmstead');
+  expect(one<HTMLSelectElement>('.travel-place select').value).toBe('balnir');
+  expect(one('.travel-place option[value="balnir"]').textContent).toContain('H06 · Challenge next');
+  choose('agamand');
+  expect(shortcut.getAttribute('aria-pressed')).toBe('false');
+  expect(one('.map-route-pin').textContent).toBe('Agamand Mills');
+  fireEvent.click(one('.travel-cancel'));
+  expect(one('.map-route-pin')).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+ });
+ it('puts reachable quests first in the fullscreen finder and quotes powered travel before confirmation', () => {
+  media(false);
+  const state = createGame(p, DEFAULT_SETUP), send = vi.fn(), h = state.heroes[1], power = 'mage-teleport';
+  h.level = 3;
+  h.learned.push(power);
+  h.slots[1].card = power;
+  render(<Board state={state} send={send} initial={mage}/>);
+  fireEvent.click(one('[data-action=travel]'));
+  const finder = one<HTMLSelectElement>('.map-jump');
+  expect(finder.options).toHaveLength(p.regions.length);
+  expect(finder.querySelector('optgroup')?.label).toBe('Quests in range');
+  fireEvent.change(finder, { target: { value: 'balnir' } });
+  expect(one('.route-warning').textContent).toBe('Challenge next');
+  fireEvent.change(finder, { target: { value: 'agamand' } });
+  expect(one('.route-warning')).toBeNull();
+  fireEvent.change(one('[aria-label="Travel route"]'), { target: { value: '1' } });
+  expect(one('.map-route.teleport')).toBeTruthy();
+  expect(one('.destination-controls .gold-button').textContent).toContain('2 energy');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(one('.destination-controls .gold-button'));
+  expect(send).toHaveBeenCalledWith({ type: 'travel', hero: mage, power, path: ['stillwater', 'agamand'] });
+ });
  it('previews on hover, pins a real route on click, then cancels without committing', () => {
   const send = vi.fn();
   render(<Board state={createGame(p, DEFAULT_SETUP)} send={send}/>);
@@ -58,6 +103,11 @@ describe('Travel on the table', () => {
   expect(one('.tracked-quest').textContent).toBe('H06');
   expect(one('.world-view-label.quest-label').textContent).toContain('2 steps · 1 action');
   expect(document.querySelectorAll('.map-route .walking-route')).toHaveLength(2);
+  fireEvent.click(one('.rail-quests .quest-payoff button'));
+  expect(one<HTMLSelectElement>('.travel-place select').value).toBe('balnir');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(one('.travel-cancel'));
+  fireEvent.click(one('.rail-quest[aria-label^="Terror in the Fields"]'));
   fireEvent.click(one('[data-action=travel]'));
   expect(one<HTMLSelectElement>('.travel-place select').value).toBe('balnir');
   fireEvent.click(field('agamand'));

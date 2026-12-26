@@ -49,6 +49,7 @@ export function MapJourney({ journey, game, geo, lying, token }: {
  const [mountedAt] = useState(at);
  const previous = useRef(journey);
  const leg = legs[at - 1], path = leg?.path, start = leg?.start.scale, end = leg?.end.scale;
+ const flight = leg?.flight, direction = leg && Math.sign(leg.end.screen[0] - leg.start.screen[0]);
  const final = legs.at(-1)!.end;
  const blocked = game.enemies.some(e => e.region === final.location && e.color === 'blue')
   && !canLeaveBlue(pack, game.heroes.find(h => h.id === hero)!);
@@ -57,7 +58,9 @@ export function MapJourney({ journey, game, geo, lying, token }: {
   previous.current = journey;
   const node = token.current;
   if (!path || !node?.animate || before.steps !== steps || before.at + 1 !== at) return;
-  const duration = parseFloat(getComputedStyle(node).getPropertyValue('--walk-step')) || WALK_STEP_MS * .85;
+  const pace = getComputedStyle(node).getPropertyValue('--walk-step');
+  const duration = pace ? parseFloat(pace) : WALK_STEP_MS * .85;
+  if (!(duration > 0)) return;
   // Keep the portrait upright. Its own transform is already the correct resting position if cancelled or unsupported.
   if (typeof CSS !== 'undefined' && !CSS.supports('offset-path', 'path("M0,0 L1,1")')) return;
   const along = { offsetPath: `path("${path}")`, offsetRotate: '0deg', offsetAnchor: '0px 0px' };
@@ -67,10 +70,25 @@ export function MapJourney({ journey, game, geo, lying, token }: {
   const movement = node.animate(teleport ? [
    { ...lift, opacity: 1 }, { ...lift, offset: .33, opacity: 0, transform: 'scale(.5)' },
    { ...land, offset: .65, opacity: 0, transform: 'scale(.5)' }, { ...land, opacity: 1 },
-  ] : [lift, { ...along, offsetDistance: '50%', transform: `scale(${leg.flight ? 1.35 : 1.16})` }, land],
+  ] : [lift, land],
   { duration, easing: teleport ? 'ease-in-out' : 'cubic-bezier(.3,.05,.2,1)' });
-  return () => movement.cancel();
- }, [steps, at, path, start, end, token, teleport]);
+  if (teleport) return () => movement.cancel();
+
+  // Follow the ink at board height. Lift only the piece, then set its edge down before the next pickup.
+  const piece = node.querySelector('.portrait-token-piece')?.animate?.([
+   { transform: 'none', easing: 'ease-out' },
+   { offset: .32, transform: `translateY(${flight ? -25 : -13}px) rotate(${direction * 3}deg) scale(${flight ? 1.24 : 1.13})`, easing: 'ease-in' },
+   { offset: .81, transform: 'translateY(1px) scale(.97)', easing: 'ease-out' },
+   { transform: 'none' },
+  ], duration);
+  const shadow = node.querySelector('.portrait-token-ground')?.animate?.([
+   { opacity: lying ? .5 : 0, transform: 'none' },
+   { offset: .32, opacity: flight ? .19 : .32, transform: 'translateY(4px) scale(1.12)' },
+   { offset: .81, opacity: .64, transform: 'none' },
+   { opacity: lying ? .5 : 0, transform: 'none' },
+  ], duration);
+  return () => { movement.cancel(); piece?.cancel(); shadow?.cancel(); };
+ }, [steps, at, path, start, end, token, teleport, flight, direction, lying]);
 
  return <g className="map-journey" pointerEvents="none" aria-hidden="true" data-traveller={hero}>
   <polygon className={blocked ? 'journey-goal blocked' : 'journey-goal'} points={geo.byId[final.location].points.map(v => lying ? lie(v) : v).join(' ')} />

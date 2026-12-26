@@ -1,0 +1,198 @@
+/* The landscape extends behind the controls. Its focal point is at 71% across. */
+.campaign-app.at-home,
+.campaign-app.at-home.desktop-tabletop .campaign-main {
+ display:block; width:100%; max-width:none; height:auto; min-height:100dvh; padding:0; margin:0; overflow:visible; background:#08161a;
+}
+.at-home .realm {
+ --gold:#eace91; --mist:#e6eee8;
+ position:relative; isolation:isolate; display:grid; align-items:center; justify-items:center;
+ grid-template-columns:minmax(490px,49%) auto; grid-template-rows:1fr auto;
+ min-height:100vh; min-height:100dvh; padding-top:clamp(24px,5vh,68px);
+ color:var(--mist); text-align:center;
+}
+.kingdom-scene,.kingdom-scene::after,.kingdom-scene>* { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.kingdom-scene { z-index:-1; overflow:hidden; background:#08161a }
+.kingdom-scene>* { object-fit:cover; object-position:62% 40%; user-select:none }
+.kingdom-scene video { opacity:0; transition:opacity 1.2s }
+.kingdom-scene video.is-playing { opacity:1 }
+.kingdom-scene::after {
+ content:"";
+ background:
+  linear-gradient(0deg,#040f13db,transparent 15%),
+  radial-gradient(ellipse 36% 66% at 23% 51%,#030f16ba,#0614217a 58%,transparent 96%),
+  linear-gradient(90deg,#030e17a1 0%,#04131c56 30%,transparent 59%);
+ box-shadow:inset 0 0 7vw #020c1399;
+}
+.realm-menu { position:relative; grid-column:1; grid-row:1; width:100%; padding:12px 0 20px; animation:realm-arrive .65s ease-out }
+.realm-insignia { display:grid; justify-items:center; filter:drop-shadow(0 5px 7px #000b) }
+.realm-insignia img { width:clamp(118px,11.1vw,215px); margin:0 0 -4px; filter:drop-shadow(0 0 18px #ffbe532b) }
+.campaign-app .realm-insignia h1 {
+ margin:0; padding:0 8px; color:#ffdf94;
+ font:700 clamp(58px,6.12vw,140px)/1.12 Cinzel,Georgia,serif;
+ text-transform:uppercase; letter-spacing:.004em; text-shadow:none;
+ background:linear-gradient(#ffd072 6%,#fff1bd 33%,#ffe4a2 46%,#cb8b41 68%,#f6ca76 82%,#ffecb0 88%);
+ background-clip:text; -webkit-text-fill-color:transparent; -webkit-text-stroke:.5px #ffe5a6;
+ filter:drop-shadow(0 2px #663910) drop-shadow(0 3px 1px #000);
+}
+.campaign-app .realm-insignia p {
+ display:flex; align-items:center; gap:1.35em; margin:.4em 0 0; color:#f3d695;
+ font:600 clamp(10px,.82vw,16px)/1.3 Inter,sans-serif; letter-spacing:.33em; text-transform:uppercase;
+}
+.realm-insignia i { width:clamp(44px,5vw,105px); height:1px; background:linear-gradient(90deg,transparent,#e3b35e); position:relative }
+.realm-insignia i::after,.realm-modes::after {
+ content:""; width:5px; height:5px; background:#f4d493; position:absolute; right:0; top:-2px; transform:rotate(45deg);
+}
+.realm-insignia i:last-child { transform:rotate(180deg); margin-left:-.33em }
+.realm-options { width:clamp(298px,24vw,430px); margin:clamp(32px,5.6vh,76px) auto 0 }
+.realm button,.realm a { -webkit-tap-highlight-color:transparent }
+.realm-menu :is(button,a),.realm-tools button {
+ display:flex; align-items:center; justify-content:center; gap:12px; border:none; margin:0; padding:0;
+ color:#f8ebcf; cursor:pointer; background:transparent; text-decoration:none; text-shadow:0 2px 6px #000;
+ transition:color .2s,filter .2s,background-color .2s,transform .2s;
+}
+.realm .realm-start {
+ position:relative; width:100%; height:clamp(54px,6.7vh,74px); padding:0 14px;
+ font:700 clamp(18px,1.4vw,26px)/1.1 Cinzel,serif; letter-spacing:.055em; color:#2f1b09;
+ text-shadow:0 1px #ffeabb; text-transform:uppercase; border:1px solid #ffe198;
+ background:radial-gradient(ellipse at 50% 0,#ffe69a 0,transparent 77%),linear-gradient(#ffd486,#d59339 88%,#fee398);
+ box-shadow:inset 0 0 0 3px #ffdf8f,inset 0 0 0 4px #906023,inset 0 0 21px #a56429,0 0 0 2px #56350e,0 0 0 3px #cba868,0 6px 16px #000a,0 0 30px #ffc65a28;
+ border-radius:3px;
+}
+.realm-start::before,.realm-start::after {
+ content:""; position:absolute; left:-9px; width:15px; height:15px; transform:rotate(45deg); border:1px solid #704519;
+ background:linear-gradient(135deg,#ffd586,#8b5525); box-shadow:inset 0 0 0 3px #ffd786, 0 0 0 1px #f3c479;
+}
+.realm-start::after { left:auto; right:-9px }
+.realm-start:hover { filter:brightness(1.13) drop-shadow(0 0 10px #f5b74245); transform:translateY(-2px) }
+.realm-start:active { transform:translateY(1px); filter:brightness(.96) }
+.realm-hero { display:flex; align-items:center; margin:13px auto 0; justify-content:center; gap:5px }
+.realm-hero>div { display:flex; gap:10px; text-align:left; align-items:center; justify-content:center; min-width:196px; text-shadow:0 1px 4px #000 }
+.realm-hero img { object-fit:contain; filter:drop-shadow(0 3px 4px #000a); animation:realm-arrive .2s ease-out }
+.realm-hero strong,.realm-hero small {display:block; font:500 clamp(13px,.92vw,17px)/1.55 Inter,sans-serif; color:#f7eacc}
+.realm-hero small { font-size:clamp(11px,.8vw,14px); color:#c3cfcc }
+.realm-hero small span { text-transform:capitalize }
+.realm-hero i { display:inline-block; width:3px; height:3px; margin:0 5px 3px; background:#e8c279; transform:rotate(45deg) }
+.realm-hero button { width:40px; height:44px; color:#dec28a }
+.realm-modes { position:relative; display:grid; gap:3px; margin-top:clamp(14px,2.35vh,32px); padding-top:clamp(11px,1.85vh,27px) }
+.realm-modes::before {
+ content:""; height:1px; position:absolute; top:0; width:100%;
+ background:linear-gradient(90deg,transparent,#d4b775a3 44%,transparent 49% 51%,#d4b775a3 56%,transparent);
+}
+.realm-modes::after{right:calc(50% - 2.5px)}
+.realm-modes :is(button,a) {
+ display:grid; grid-template-columns:24px 1fr 24px; gap:12px; min-height:clamp(45px,5.4vh,63px); padding:0 clamp(20px,2vw,36px);
+ font:600 clamp(16px,1.18vw,23px)/1.3 Cinzel,Georgia,serif; letter-spacing:.02em; position:relative;
+}
+.realm-modes svg { width:20px; height:20px; color:#e8c27a; stroke-width:1.6 }
+.realm-modes a svg:last-child {width:15px; opacity:.73}
+.realm-modes :is(button,a)::before {
+ content:""; position:absolute; inset:0; opacity:0; z-index:-1;
+ background:linear-gradient(90deg,transparent,#27626888,transparent);
+ border-block:1px solid; border-image:linear-gradient(90deg,transparent,#c4a66a,transparent) 1;
+ transition:opacity .18s;
+}
+.realm-modes :is(button,a):is(:hover,:focus-visible)::before { opacity:1 }
+.realm-hero button:hover,.realm-modes :is(button,a):hover,.realm-tools button:hover { color:#ffdb8e; filter:brightness(1.15) }
+.realm .realm-tools {
+ grid-row:2; grid-column:1/3; justify-self:start; margin:0 0 max(14px,2.4vh) max(26px,3.4vw);
+ display:flex; align-items:center;
+}
+.realm-tools button { font:500 clamp(12px,.9vw,15px)/1.15 Inter,sans-serif; min-height:44px; gap:9px; color:#d5dfdc; white-space:nowrap }
+.realm-tools button+button::before {content:"";width:1px; height:14px; background:#dbbc7861; margin:0 clamp(8px,1.12vw,30px) 0 clamp(17px,1.8vw,39px)}
+.realm-tools svg { color:var(--gold) }
+.realm-utilities,.realm .scene-toggle { position:absolute; right:clamp(20px,2.45vw,52px) }
+.realm-utilities { top:clamp(18px,3.65vh,48px); display:flex; gap:10px }
+.realm .scene-toggle { bottom:max(18px,3vh) }
+.at-home .realm :is(.realm-icon,.sound-toggle) {
+ display:grid; place-items:center; border-radius:50%; width:40px; height:40px; min-height:40px; padding:0; cursor:pointer;
+ border:1px solid #dcc28b8c; color:#fce9ba; background:#08171cbe; box-shadow:0 2px 10px #0004,inset 0 0 0 3px #11282a70;
+ backdrop-filter:blur(6px);
+}
+.at-home .realm :is(.realm-icon,.sound-toggle):hover { background-color:#253735; border-color:#f0d59f }
+.realm .fullscreen-button span{position:absolute;top:100%;right:0;padding:6px;color:white;background:#08171c}
+.campaign-app .realm :is(button,a):focus-visible{outline:2px solid #fee49f;outline-offset:5px;border-radius:2px}
+.campaign-app .realm-guide { width:min(880px,94vw); text-align:left }
+.campaign-app .realm-guide p { font:14px/1.6 var(--sans); color:#d5dfdc; margin:0 0 20px }
+.campaign-app .realm-guide .welcome-roster { margin-bottom:20px }
+.realm-guide .welcome-steps { column-gap:20px }
+@keyframes realm-arrive { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+@media(min-aspect-ratio:2/1){
+ .kingdom-scene>* { object-fit:fill; width:auto; left:auto; right:0; mask-image:linear-gradient(90deg,transparent,#000 25%) }
+ .at-home .realm { grid-template-columns: min(50%,calc(100% - 98vh)) auto }
+}
+@media(max-height:670px) {
+ .at-home .realm { padding-top:14px }
+ .realm-insignia img { width:100px }
+ .campaign-app .realm-insignia h1 { font-size:min(6.5vw,68px) }
+ .realm-options { margin-top:26px }
+ .realm-modes { margin-top:12px; padding-top:8px; gap:0 }
+ .realm-hero { margin-top:8px }
+ .realm .realm-tools { margin-bottom:8px }
+}
+@media (max-width:900px) and (orientation:landscape) {
+ .at-home .realm { grid-template-columns:52% auto }
+ .realm-options { width:min(300px,44vw) }
+ .realm-modes :is(button,a) { font-size:14px; padding:0 7px }
+ .realm-hero>div { min-width:175px }
+ .realm-hero img { width:32px; height:32px }
+}
+@media (max-width:700px) and (orientation:portrait), (max-aspect-ratio:1/1) {
+ .at-home .realm { grid-template-columns:100%; padding-top:max(176px,30svh); align-items:end }
+ .kingdom-scene>* { height:65%; object-position:78% top; mask-image:linear-gradient(black 35%,transparent 100%) }
+ .kingdom-scene::after { background:linear-gradient(0deg,#061318 34%,#07161b70 58%,transparent 77%) }
+ .realm-insignia img { width:100px }
+ .campaign-app .realm-insignia h1 { font-size:min(11.65vw,84px) }
+ .realm-menu {padding-bottom:10px}
+ .realm-options { width:min(76vw,340px); margin-top:clamp(23px,4vh,42px) }
+ .realm-hero>div { min-width:172px }
+ .realm .realm-tools { grid-column:1; display:grid; grid-template-columns:1fr 1fr; width:min(90vw,385px); margin:4px auto max(12px,env(safe-area-inset-bottom)); border-top:1px solid #ecd9a633 }
+ .realm-tools button+button::before { display:none }
+ .realm-utilities { right:13px; top:14px; gap:6px }
+ .realm .scene-toggle { top:14px; bottom:auto; left:13px }
+ .realm-modes :is(button,a) { padding:0 12px; font-size:15px }
+ .realm-hero { margin-top:9px }
+ .realm-modes { margin-top:13px; padding-top:10px }
+}
+@media (max-width:375px) and (orientation:portrait), (max-height:740px) and (orientation:portrait) {
+ .at-home .realm { padding-top:clamp(100px,20svh,150px) }
+ .realm-menu { padding:0 }
+ .realm-insignia img { width:80px }
+ .campaign-app .realm-insignia p { font-size:9px; letter-spacing:.25em }
+ .realm-options { width:min(84vw,330px); margin-top:18px }
+ .realm .realm-start { height:45px; font-size:16px }
+ .realm-hero { gap:0; margin-top:6px }
+ .realm-hero>div { width:190px; gap:6px }
+ .realm-hero img { width:32px; height:32px }
+ .realm-hero strong { font-size:12px }
+ .realm-modes { padding-top:6px; margin-top:6px; gap:0 }
+ .realm-modes :is(button,a) { min-height:40px; font-size:14px; padding:0 8px; gap:5px }
+ .realm-tools button { min-height:37px; font-size:11px; gap:5px }
+ .realm .realm-tools { margin-bottom:max(5px,env(safe-area-inset-bottom)) }
+}
+@media(max-height:510px) and (orientation:landscape){
+ .at-home .realm { padding-top:6px }
+ .realm-menu{padding:0}
+ .realm-insignia img{display:none}
+ .campaign-app .realm-insignia h1{font-size:min(6vw,48px)}
+ .campaign-app .realm-insignia p{font-size:9px}
+ .realm-options{margin-top:16px}
+ .realm .realm-start{height:40px;font-size:15px}
+ .realm-hero{margin-top:4px}
+ .realm-modes{margin:4px 0 0;padding:5px 0 0}
+ .realm-modes :is(button,a){min-height:34px;font-size:14px}
+ .realm-tools button{font-size:11px;min-height:35px}
+ .realm .realm-tools{margin:0 0 6px 16px}
+ .realm .scene-toggle{bottom:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .realm .realm-menu,.realm .realm-hero img{animation:none}
+ .realm *{transition:none!important}
+}
+.campaign-app .motion-setting { justify-content:flex-start; cursor:pointer; gap:12px }
+.campaign-app .motion-setting span { display:grid; gap:4px }
+.campaign-app .motion-setting small { color:#afbfbc; line-height:1.4; font-size:12px }
+html[data-reduce-motion] *,html[data-reduce-motion] *::before,html[data-reduce-motion] *::after {
+ animation-duration:.01ms!important; animation-iteration-count:1!important;
+ animation-delay:0s!important; transition-duration:0s!important; scroll-behavior:auto!important;
+}

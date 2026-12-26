@@ -1,5 +1,17 @@
 # Lordaeron · WoW Board Game v0.7
 
+[Isječak partije bez zvuka, 27 s](screenshots/08-tabletop.mp4) · [Glavni meni](screenshots/05-menu.webp) · [Karte zadataka](screenshots/09-quests.webp) · [Trgovina](screenshots/10-market.webp) · [Planiranje puta](screenshots/06-travel.webp) · [Trening borbe](screenshots/07-training.webp)
+
+**Ulazak u igru** · Strelicama ispod **Quick start** izaberi jednog od šest junaka. Ostale vodi AI, a Horde počinje. **Set up a campaign** zadržava izabranog junaka i otvara izbor pravila, družine i Overlorda. U koraku **Characters** možeš nasumično složiti družinu, popuniti samo prazna mjesta ili poništiti taj izbor. Za zajedničku partiju otvori **Play online** na serveru koji podržava sobe.
+
+**Za stolom** · Izaberi zadatak u dnevniku i otvori **Plan travel**. Pregledaj rutu, trošak i upozorenje o obaveznoj borbi. Tek **Travel here** troši akciju. Na tastaturi putovanje otvara **1**, borbu **5**, a savjet **H**. Postavka **Reduce motion** važi i za mapu i za borbu. U lokalnoj partiji između odluka otvori **Settings → Title screen** za povratak u glavni meni. **Resume campaign** vraća te za isti sto. Pri ponovnom učitavanju stranice igra i dalje otvara aktivnu partiju.
+
+**Karte i žetoni** · U dnevniku pređi mišem preko naziva zadatka da zasvijetli njegov cilj na mapi. Isto možeš uraditi tipkom **Tab**. Pređi preko sličice za uvećanje ili je pritisni za detalje. U **Quests** možeš prebacivati između prikaza **Cards** i **List**. Pritisni lokaciju ispod karte za povratak na mapu. Dva žetona pored junaka pokazuju koliko mu je akcija ostalo.
+
+**Trgovina** · Otvori **Merchant** da pregledaš predmete i vidiš koliko bi ti zlata ostalo nakon kupovine. Na telefonu pomjeri red karata prstom. Predmete kupuješ i prodaješ u prijateljskom gradu preko **Town**.
+
+**Borba** · Ispod svake boje vidiš promašaje i uklonjene kockice. Broj pogodaka je desno. **Combat practice** otvara odvojenu vježbu. Izaberi prag pogotka, baci četiri kockice i odaberi koje ćeš ponovo baciti. Vježba ne mijenja sačuvanu partiju.
+
 Desktop adaptacija osnovne igre iz 2005. i službenog FAQ-a 1.4. React interfejs, zaseban TypeScript engine, lokalni hotseat, AI igrači i **online stolovi**: domaćin otvori sobu, podijeli link, a gosti se priključe sa svojih uređaja (igrači protiv igrača, 2 igrača protiv 2 bota, 3 igrača protiv 3 bota).
 
 [Otvori igru](https://lordaeron-tabletop.vercel.app)

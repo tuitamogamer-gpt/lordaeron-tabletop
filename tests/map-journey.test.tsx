@@ -62,6 +62,9 @@ describe('a live journey', () => {
   const token = container.querySelector<SVGGElement>('.portrait-map-token.hero.active')!;
   const cancel = vi.fn(), animate = vi.fn(() => ({ cancel }));
   Object.defineProperty(token, 'animate', { value: animate });
+  const stop = vi.fn(), lift = vi.fn(() => ({ cancel: stop })), shadow = vi.fn(() => ({ cancel: stop }));
+  Object.defineProperty(token.querySelector('.portrait-token-piece')!, 'animate', { value: lift });
+  Object.defineProperty(token.querySelector('.portrait-token-ground')!, 'animate', { value: shadow });
   const current = () => container.querySelector('[data-leg=current]');
   expect(current()).toBeNull();
   rerender(map({ hero, steps, at: 1 }));
@@ -72,14 +75,21 @@ describe('a live journey', () => {
    expect.objectContaining({ offsetPath: `path("${trace}")`, offsetDistance: '0%' }),
    expect.objectContaining({ offsetPath: `path("${trace}")`, offsetDistance: '100%' }),
   ]), expect.any(Object));
+  expect(lift).toHaveBeenCalledWith(expect.arrayContaining([
+   expect.objectContaining({ transform: expect.stringContaining('translateY(-') }),
+  ]), expect.any(Number));
+  expect(shadow).toHaveBeenCalledTimes(1);
   rerender(map({ hero, steps, at: 1 }));
   expect(animate).toHaveBeenCalledTimes(1);
+  expect(lift).toHaveBeenCalledTimes(1);
+  expect(shadow).toHaveBeenCalledTimes(1);
   rerender(map({ hero, steps, at: 2 }));
   expect(current()?.getAttribute('data-to')).toBe('agamand');
   expect(container.querySelectorAll('.journey-ink')).toHaveLength(2);
   rerender(map(undefined, starting));
   expect(container.querySelector('.map-journey')).toBeNull();
   expect(cancel).toHaveBeenCalledTimes(2);
+  expect(stop).toHaveBeenCalledTimes(4);
   rerender(map());
   expect(animate).toHaveBeenCalledTimes(2);
  });

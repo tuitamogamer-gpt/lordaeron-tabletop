@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { BASE_PACK as p } from '../data/base';
 import { character, faction } from '../rules/common';
 import type { GameView } from '../rules/view';
 import { SCANS } from './scan-assets';
+import { useReducedMotion } from './useReducedMotion';
 
 const TRACK = 30;
 const deckName: Record<string, string> = { triangle: 'triangle', square: 'square', circle: 'circle' };
@@ -11,12 +12,35 @@ const spaceText = (n: number) => p.track[n] === 'event' ? 'Event cards are drawn
 /** The turn track printed along the board: thirty faction turns, the Event and merchant spaces, and the hourglass marker. */
 export function TurnTrack({ state }: { state: Pick<GameView, 'turn' | 'lap' | 'faction' | 'variants'> }) {
  const lap = state.lap ?? 1, next = Array.from({ length: TRACK - state.turn }, (_, i) => state.turn + 1 + i).find(n => p.track[n] === 'event');
+ const current = useRef<HTMLLIElement>(null), previous = useRef({ turn: state.turn, lap });
+ const reduced = useReducedMotion();
+ useLayoutEffect(() => {
+  const before = previous.current;
+  previous.current = { turn: state.turn, lap };
+  // Animate only a forward tick. On mount, undo or a new lap, show the actual space immediately.
+  if (reduced || before.lap !== lap || before.turn + 1 !== state.turn) return;
+  const space = current.current, from = space?.previousElementSibling;
+  const marker = space?.querySelector('.board-turns-hourglass, .board-turns-marker');
+  if (!space || !from || !marker?.animate) return;
+  const pace = parseFloat(getComputedStyle(space).getPropertyValue('--walk-step'));
+  if (!(pace > 0)) return;
+  // The gap between spaces changes with the width of the board.
+  const dx = from.getBoundingClientRect().left - space.getBoundingClientRect().left;
+  if (!dx) return;
+  const tick = marker.animate([
+   { translate: `${dx}px 0`, scale: 1, easing: 'ease-out' },
+   { offset: .38, translate: `${dx * .55}px -5px`, scale: 1.09, easing: 'ease-in-out' },
+   { offset: .84, translate: '0 0', scale: .96 },
+   { translate: '0 0', scale: 1 },
+  ], Math.min(410, pace * .8));
+  return () => tick.cancel();
+ }, [state.turn, lap, reduced]);
  return <div className="board-turns" role="img" aria-label={`Turn track: turn ${state.turn} of ${TRACK}${lap > 1 ? `, lap ${lap}` : ''}. ${next ? `Next Event cards on turn ${next}.` : 'No further Event cards this lap.'}`}>
   <span className="board-turns-title">Turn<br/>track</span>
   <ol aria-hidden="true">
    {Array.from({ length: TRACK }, (_, i) => {
     const n = i + 1, icon = p.track[n];
-    return <li key={n} className={`${n === state.turn ? 'current' : n < state.turn ? 'past' : ''} ${icon ?? ''}`} title={`Turn ${n}: ${spaceText(n)}`}>
+    return <li key={n} ref={n === state.turn ? current : undefined} className={`${n === state.turn ? 'current' : n < state.turn ? 'past' : ''} ${icon ?? ''}`} title={`Turn ${n}: ${spaceText(n)}`}>
      <b>{n}</b>{icon && <i className={`board-turns-icon ${icon}`}/>}{n === state.turn && (SCANS.tokens.hourglass ? <img className={`board-turns-hourglass ${state.faction}`} src={SCANS.tokens.hourglass} alt="" draggable={false}/> : <span className={`board-turns-marker ${state.faction}`}/>)}
     </li>;
    })}

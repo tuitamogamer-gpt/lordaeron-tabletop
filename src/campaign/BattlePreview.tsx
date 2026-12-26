@@ -13,14 +13,15 @@ const drills = [
  { kind: 'ranged', color: 'blue', label: 'Ranged', icon: Crosshair, action: 'Fire', windup: 'Taking aim', result: 'Ranged strike' },
  { kind: 'defend', color: 'green', label: 'Guard', icon: Shield, action: 'Block', windup: 'Bracing for impact', result: 'Attack blocked' },
 ] as const;
-const target = 5;
-const hit = (die: Die) => die.value >= target;
+const targets = [2, 3, 4, 5, 6, 7, 8];
 const prepare = (color: Color): Die[] => Array.from({ length: 4 }, (_, id) =>
  ({ id, color, value: 0, removed: false, rerolled: false, spotted: false }));
 
 /** A self-contained drill. No campaign state, saved games or game random stream are involved. */
 export default function BattlePreview() {
  const [drill, setDrill] = useState<typeof drills[number]>(drills[0]);
+ const [target, setTarget] = useState(5);
+ const hit = (die: Die) => die.value >= target;
  const [dice, setDice] = useState(() => prepare(drills[0].color));
  const [selected, setSelected] = useState<number[]>([]);
  const [thrown, setThrown] = useState<number[]>([]);
@@ -71,12 +72,12 @@ export default function BattlePreview() {
  const title = rolling ? (rerolled ? 'Rerolling…' : 'Rolling…')
   : playing && !contact ? (failed ? 'Brace for impact' : drill.windup)
   : played ? outcome : rolled ? count : drill.kind === 'defend' ? 'Sword guard' : drill.result;
- const note = rolling ? 'Each die showing 5 or higher scores a hit.'
+ const note = rolling ? `Each die showing ${target} or higher scores a hit.`
   : playing && !contact ? (rolled ? count : 'Watch the move before trying it with dice.')
   : played ? (rolled ? `${count}. ${failed ? 'The opponent strikes back.' : 'Your move succeeds.'}` : 'Try the same move with a roll of your own.')
-  : canChoose ? 'Select dice to reroll once, or keep your roll. Misses start selected.'
+  : canChoose ? hits === dice.length ? 'Every die hit. Play the move to complete the round.' : 'Select dice to reroll once, or keep your roll. Misses start selected.'
   : rerolled ? 'Your roll is final. Play the exchange to see the outcome.'
-  : 'Roll a 5 or higher on any die to succeed. If all four miss, the opponent strikes back.';
+  : `Roll ${target === 8 ? 'an 8' : 'a ' + target + ' or higher'} on any die to succeed. If all four miss, the opponent strikes back.`;
  const fresh = !rolled || played;
 
  return <main className="battle-preview">
@@ -105,7 +106,18 @@ export default function BattlePreview() {
       </div>
      </div>
      <div className="practice-command">
-      <span className="practice-target"><Target size={15} aria-hidden />Target {target}+</span>
+      <div className="practice-odds">
+       <label className="practice-target"><Target size={15} aria-hidden />Target
+        <select aria-label="Practice hit target" disabled={busy || (rolled && !played)} value={target} onChange={e => {
+         setTarget(Number(e.target.value));
+         changeDrill(drill);
+        }}>{targets.map(value => <option key={value} value={value}>{value}+</option>)}</select>
+       </label>
+       <span className="practice-chance" title={`${9 - target} of the 8 faces score a hit`}>
+        <span aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} className={i + 1 >= target ? 'hit' : ''} />)}</span>
+        {(9 - target) * 12.5}% per die
+       </span>
+      </div>
       <div role="status" aria-atomic="true"><h2>{title}</h2><p>{note}</p></div>
       <div className="practice-actions">
        <button type="button" className="practice-primary" disabled={busy} onClick={() => fresh ? roll() : play()}>

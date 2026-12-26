@@ -14,14 +14,13 @@ const SHEET_SIZE = `${sheet.columns * 100}% ${sheet.rows * 100}%`;
 /** Deterministic, cosmetic throw. The result is never used to choose the trajectory.
  * The spin row tiles horizontally. Count whole Blender frames between impacts,
  * including when the die crosses either end of the sheet. */
-function throwStyle(die: Die, index: number) {
- const seed = die.id * 7 + index * 2 + (die.rerolled ? 11 : 0);
+function throwStyle(seed: number) {
  const direction = seed % 2 ? -1 : 1;
  const start = seed * 5 % sheet.spin, turns = 18 + seed % 5, rebound = 6 + seed % 3;
  const strike = start + direction * turns;
  return {
-  '--d8-rise': (34 + seed % 13) / 100,
-  '--d8-drift': direction * (8 + seed % 5) / 100,
+  '--d8-rise': (37 + seed % 18) / 100,
+  '--d8-drift': direction * (14 + seed % 8) / 100,
   '--d8-tilt': `${direction * (13 + seed % 9)}deg`,
   '--d8-launch-frame': frameAt(start, 1), '--d8-strike-frame': frameAt(strike, 1),
   '--d8-final-frame': frameAt(strike + direction * rebound, 1),
@@ -39,8 +38,11 @@ function throwStyle(die: Die, index: number) {
  * (Until 21 Nov 2026 the die was drawn from eight flat triangles turned in the browser. It was an octahedron, but it never
  * looked like a die: no rounded edges, no gloss, no shadow of its own.)
  */
-export default function D8({ die, hit = false, selected = false, selectionOrder, disabled = true, animate = true, index = 0, delay, source, onSelect }: {
+export default function D8({ die, hit = false, selected = false, selectionOrder, disabled = true, animate = true, index = 0, delay, source, omitted, highlighted, onSelect }: {
  die: Die; hit?: boolean; selected?: boolean; selectionOrder?: number; disabled?: boolean; index?: number; onSelect?: () => void;
+ /** Pool preview only, before the player confirms the roll. */
+ omitted?: 'Omitted' | 'Equipment';
+ highlighted?: boolean;
  /** Whether this die is in the throw that is now in the air: only then does it turn and land. */
  animate?: boolean;
  /** When this die comes to rest after the first of its throw (ms): dice dropped on a table do not land together. */
@@ -48,15 +50,20 @@ export default function D8({ die, hit = false, selected = false, selectionOrder,
  /** The card this die was taken for: named under the die until it is rolled, as each die on the table lies by its card. */
  source?: string;
 }) {
- const result = die.removed ? 'removed' : die.value ? hit ? 'hit' : 'miss' : 'ready';
- const label = disabled && animate && die.value > 0 && !die.removed ? `${die.color} D8 rolling` : `${die.color} D8 ${die.value || 'prepared'}, ${result}${die.rerolled ? ', rerolled' : ''}${die.spotted ? ', spotted' : ''}`;
- const named = !die.removed && !die.value && !!source, rolling = animate && !die.removed && die.value > 0;
+ const result = die.removed ? 'removed' : omitted ? 'omitted' : die.value ? hit ? 'hit' : 'miss' : 'ready';
+ const label = omitted ? `${die.color} D8 ${omitted === 'Equipment' ? 'removed by equipment' : 'omitted from roll'}`
+  : disabled && animate && die.value > 0 && !die.removed ? `${die.color} D8 rolling` : `${die.color} D8 ${die.value || 'prepared'}, ${result}${die.rerolled ? ', rerolled' : ''}${die.spotted ? ', spotted' : ''}`;
+ const named = !die.removed && !omitted && !die.value && !!source, rolling = animate && !die.removed && die.value > 0;
+ // Leave a slightly different angle on the felt, independent of the face and of later selections.
+ const seed = die.id * 7 + index * 2 + (die.rerolled ? 11 : 0);
  const style = {
   '--die-delay': `${delay ?? index % 7 * 20}ms`,
   '--d8-cx': sheet.centre[0], '--d8-cy': sheet.centre[1], '--d8-fill': sheet.body[1],
-  ...(rolling && throwStyle(die, index)),
+  '--d8-angle': `${die.value ? (seed + 2) % 13 - 6 : 0}deg`,
+  ...(rolling && throwStyle(seed)),
  } as CSSProperties;
  return <button type="button" className={`combat-d8 physical-d8 ${die.color} ${result} ${named ? 'named' : ''} ${selected ? 'selected' : ''}`} style={style}
+  data-highlighted={highlighted || undefined}
   aria-label={label} aria-description={`Die #${die.id}${source ? ` · from ${source}` : ''}${selected && selectionOrder ? ` · selection ${selectionOrder}` : ''}`} aria-pressed={selected} disabled={disabled || die.removed} onClick={onSelect} title={`${label}${source ? ` · from ${source}` : ''}`}>
   <span key={`${die.value}:${die.rerolled}`} className={`d8-tumble ${rolling ? 'rolling' : ''}`} aria-hidden="true">
    {rolling && <span className="d8-contact" />}
@@ -65,7 +72,7 @@ export default function D8({ die, hit = false, selected = false, selectionOrder,
     {rolling && <span className="d8-sprite d8-air" style={{ backgroundSize: SHEET_SIZE }} />}
    </span>
   </span>
-  <span className={`d8-result ${named ? 'd8-source' : ''}`} aria-hidden="true">{die.removed ? 'Removed' : die.value ? hit ? 'HIT' : 'MISS' : source ? sourceLines(source) : 'D8'}</span>
+  <span className={`d8-result ${named ? 'd8-source' : ''}`} aria-hidden="true">{die.removed ? <span>Removed</span> : omitted ?? (die.value ? hit ? 'HIT' : 'MISS' : source ? sourceLines(source) : 'D8')}</span>
   {(die.spotted || die.rerolled) && <span className="d8-mark" aria-hidden="true">{die.spotted ? '✦' : '↻'}</span>}
   {selected && selectionOrder && <span className="d8-selection-order" aria-hidden="true">{selectionOrder}</span>}
  </button>;

@@ -7,6 +7,7 @@ import { canLeaveBlue } from '../rules/movement';
 import type { GameView } from '../rules/view';
 import { activeEvent, plagued } from '../rules/world';
 import { creatureStacks } from './MapTokens';
+import type { QuestMarker } from './map-state';
 
 type Travel = Extract<Command, { type: 'travel' }>;
 export type TravelPlan = {
@@ -15,6 +16,57 @@ export type TravelPlan = {
  choose: (region?: string) => void;
  cancel: () => void;
 };
+
+/** Both maps quote the cost of the command being previewed, including a powered route. */
+export function travelEnergy(state: GameView, hero: Hero, move: Travel) {
+ const teleport = move.power && card(p, move.power).actionPower === 'teleport';
+ return (teleport ? move.path.length : 0) + (activeEvent(p, state, 'winds') && plagued(p, hero.location) ? 1 : 0);
+}
+
+/** The same destinations back the desktop picker and the fullscreen region finder.
+ * The flags come from active quest markers, never from unrevealed cards. */
+export function travelDestinations(state: GameView, hero: Hero, regions: Record<string, Region>, reachable: Map<string, number>, markers: QuestMarker[]) {
+ const faction = character(p, hero.id).faction;
+ const objectives = markers.filter(m => m.quest.faction === faction && reachable.has(m.region));
+ const forced = new Set(canLeaveBlue(p, hero) ? [] : state.enemies.filter(e => e.color === 'blue').map(e => e.region));
+ const ordered = Object.keys(regions).sort((a, b) => regions[a].name.localeCompare(regions[b].name));
+ return ordered.map(id => ({
+  id, name: regions[id].name, steps: reachable.get(id), here: hero.location === id,
+  objectives: objectives.filter(m => m.region === id), forced: forced.has(id),
+ }));
+}
+type Destinations = ReturnType<typeof travelDestinations>;
+
+export function RegionOptions({ places, all = false }: { places: Destinations; all?: boolean }) {
+ const group = (label: string, list: Destinations) => list.length ? <optgroup label={label}>
+  {list.map(({ id, name, steps, objectives, forced, here }) =>
+   <option key={id} value={id}>{name}{here && ' · You are here'}{steps && ` · ${steps} ${steps === 1 ? 'step' : 'steps'}`}
+    {objectives.map(m => ` · ${m.label}`)}{steps && forced && ' · Challenge next'}</option>)}
+ </optgroup> : null;
+ return <>
+  {group('Quests in range', places.filter(d => d.objectives.length))}
+  {group('In range', places.filter(d => d.steps && !d.objectives.length))}
+  {all && group('Other regions', places.filter(d => !d.steps))}
+ </>;
+}
+
+/** Replaces the printed key only while choosing a destination. A shortcut selects, never travels. */
+export function QuestDestinations({ places, plan }: { places: Destinations; plan: TravelPlan }) {
+ const targets = places.filter(d => d.objectives.length);
+ if (!targets.length) return null;
+ return <div className="quest-destinations" role="group" aria-label="Quests in range">
+  <span><Icon name="flag" size={13}/>Quests in range</span>
+  {targets.map(({ id, name, objectives, forced }) => {
+   const title = objectives.map(m => m.quest.name).join(', ');
+   const reference = objectives.map(m => m.label).join(' · ');
+   return <button key={id} aria-pressed={plan.target === id} onClick={() => plan.choose(id)}
+     title={`${title} · ${name}${forced ? ' · Challenge next' : ''}`}
+     aria-label={`${reference} · ${title} in ${name}${forced ? ' · Challenge next' : ''}`}>
+    <b>{reference}</b><span>{name}</span>{forced && <Icon name="swords" size={13}/>}
+   </button>;
+  })}
+ </div>;
+}
 
 /** The small board keeps the zoomable dialog. On a wide board a draft belongs only to the current hero and command. */
 export function useTableTravel(enabled: boolean, hero: string, revision: number): TravelPlan | undefined {
@@ -50,8 +102,8 @@ export function useTableTravel(enabled: boolean, hero: string, revision: number)
 }
 
 /** Select a legal destination or a different power without ever constructing a command from the UI. */
-export function TravelPicker({ plan, state, hero, regions, reachable, routes, move, chooseRoute, inspect, confirm }: {
- plan: TravelPlan; state: GameView; hero: Hero; regions: Record<string, Region>; reachable: Map<string, number>;
+export function TravelPicker({ plan, state, hero, regions, places, routes, move, chooseRoute, inspect, confirm }: {
+ plan: TravelPlan; state: GameView; hero: Hero; regions: Record<string, Region>; places: Destinations;
  routes: Travel[]; move?: Travel; chooseRoute: (index: number) => void; inspect: () => void; confirm: (move: Travel) => void;
 }) {
  const name = character(p, hero.id).name.split(' ')[0];
@@ -59,8 +111,7 @@ export function TravelPicker({ plan, state, hero, regions, reachable, routes, mo
  const byAir = stops.some((id, i) => i > 0 && !regions[stops[i - 1]].neighbors.includes(id));
  const route = stops.map(id => regions[id].name).join(' → ');
  const power = move?.power ? card(p, move.power) : undefined;
- const energy = (power?.actionPower === 'teleport' ? stops.length - 1 : 0)
-  + (activeEvent(p, state, 'winds') && plagued(p, hero.location) ? 1 : 0);
+ const energy = move ? travelEnergy(state, hero, move) : 0;
  const stacks = creatureStacks(state.enemies.filter(e => e.region === plan.target));
  const forced = stacks.some(s => s.color === 'blue') && !canLeaveBlue(p, hero);
  const threats = stacks.map(s => `${s.count} × ${p.creatures.find(c => c.id === s.creature)!.name} · ${s.color}`);
@@ -70,7 +121,6 @@ export function TravelPicker({ plan, state, hero, regions, reachable, routes, mo
   const event = p.events.find(e => e.id === active.id);
   if (event?.boss?.region === plan.target || (event?.script === 'plague' && active.tokens.includes(plan.target))) threats.push(event.name);
  }
- const names = [...reachable.keys()].sort((a, b) => regions[a].name.localeCompare(regions[b].name));
  const via = stops.slice(1, -1).map(id => regions[id].name).join(' → ');
  return <header className="travel-picker" role="group" aria-label="Plan travel">
   <button className="quiet-button travel-cancel" title="Cancel travel (Esc)" aria-label="Cancel travel" onClick={plan.cancel}>
@@ -79,7 +129,7 @@ export function TravelPicker({ plan, state, hero, regions, reachable, routes, mo
   <label className="travel-place">
    <select aria-label="Travel destination" autoFocus={!move} value={plan.target} onChange={e => plan.choose(e.target.value)}>
     <option value="">Choose a destination</option>
-    {names.map(id => <option key={id} value={id}>{regions[id].name} · {reachable.get(id)} {reachable.get(id) === 1 ? 'step' : 'steps'}</option>)}
+    <RegionOptions places={places}/>
    </select>
    <small title={route}>{name} · {power && routes.length === 1 && `${power.name} · `}{byAir ? 'Flight from' : 'From'} {regions[hero.location].name}{via && ` via ${via}`}</small>
   </label>

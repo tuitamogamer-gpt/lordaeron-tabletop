@@ -19,6 +19,7 @@ export type TakeBack = { hero: string; card: string; undo: () => void };
 type Props = {
  state: GameView; skills: AbilityCommand[]; dice: number[]; send: (command: Command) => void; busy: boolean;
  bots: string[]; takeBack?: TakeBack; children: ReactNode;
+ onInspectCard?: (id?: string) => void;
 };
 const first = (id: string) => character(p, id).name.split(' ')[0];
 /** More played powers than this are listed by name only. */
@@ -29,7 +30,7 @@ const BRIEF = 3;
  * why it waits. Below, docked together: the powers that can be played right now, each with its own Use button, and the
  * step's main action. A phone keeps that dock at the bottom of the screen.
  */
-export default function CombatCharacterSheet({ state, skills, dice, send, busy, bots, takeBack, children }: Props) {
+export default function CombatCharacterSheet({ state, skills, dice, send, busy, bots, takeBack, children, onInspectCard }: Props) {
  const b = state.battle!, activeId = b.active?.heroId;
  const heroIds = [...new Set([...b.participants, ...skills.map(command => command.hero)])];
  const preferredId = activeId && !bots.includes(activeId) ? activeId : skills[0]?.hero ?? activeId ?? heroIds.find(id => !bots.includes(id)) ?? heroIds[0] ?? lastEscapedHero(b);
@@ -78,7 +79,15 @@ export default function CombatCharacterSheet({ state, skills, dice, send, busy, 
     <div className="combat-sheet-card-heading"><h4>Powers & equipment</h4><span>{byTouch() ? 'Tap' : 'Hover or focus'} a card for its full rules</span></div>
     <div className="combat-sheet-card-grid">{resting.map(({ id, label }) => {
      const status = cardNote(p, state, h.id, id);
-     return <div className={`combat-sheet-card ${status.tone}`} key={`${h.id}:${id}`}><span className="combat-sheet-slot-label">{label}</span><CardThumbnail card={card(p, id)} footer="Preview full rules" /><strong className="combat-sheet-card-name">{card(p, id).name}</strong><small className="combat-sheet-card-status" title={status.text}><RulesText>{status.text}</RulesText></small></div>;
+     const feedsTray = h.id === activeId && b.active?.dice.some(die => die.source === id);
+     const highlight = () => onInspectCard?.(feedsTray ? id : undefined);
+     const clear = () => onInspectCard?.();
+     return <div className={`combat-sheet-card ${status.tone}`} key={`${h.id}:${id}`}
+      data-feeds-tray={feedsTray || undefined} onPointerEnter={highlight} onPointerLeave={clear} onFocus={highlight} onBlur={clear}>
+      <span className="combat-sheet-slot-label">{label}</span><CardThumbnail card={card(p, id)} footer="Preview full rules" />
+      <strong className="combat-sheet-card-name">{card(p, id).name}</strong>
+      <small className="combat-sheet-card-status" title={status.text}><RulesText>{status.text}</RulesText></small>
+     </div>;
     })}</div>
     {!resting.length && <p className="combat-no-powers">Every card on this sheet can be used now: they are listed below.</p>}
    </div>

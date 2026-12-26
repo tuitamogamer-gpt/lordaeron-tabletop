@@ -139,8 +139,26 @@ describe('the steps of the wizard', () => {
 });
 
 describe('the welcome page', () => {
+ it('starts the standard table with the selected hero and assigns only the other seats to AI', () => {
+  const start = vi.fn();
+  render(<Welcome onSetup={vi.fn()} onRules={vi.fn()} onSaves={vi.fn()} onStart={start}/>);
+  const previous = screen.getByRole('button', { name: 'Previous hero' });
+  fireEvent.click(previous);
+  const lead = DEFAULT_SETUP.roster.at(-1)!;
+  expect(screen.getByText(name(lead))).toBeTruthy();
+  fireEvent.keyDown(previous, { key:'ArrowRight' });
+  expect(screen.getByText(name(DEFAULT_SETUP.roster[0]))).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Next hero' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Quick start' }));
+  const [setup, hero, bots] = start.mock.calls[0];
+  expect(setup.variants.overlordOnly).toBe(false);
+  expect(setup.seed).toBeGreaterThan(0);
+  expect(hero).toBe(DEFAULT_SETUP.roster[1]);
+  expect(bots).toEqual(DEFAULT_SETUP.roster.filter(id => id !== hero));
+ });
  it('says what setting up asks, names the Overlords of the box and shows everyone in it', () => {
   const { container } = render(<Welcome onSetup={() => {}} onRules={() => {}} onSaves={() => {}}/>);
+  fireEvent.click(screen.getByRole('button', { name: 'How to play' }));
   expect(within(screen.getByRole('list', { name: 'Setting up a campaign' })).getAllByRole('listitem').map(li => li.querySelector('strong')!.textContent)).toEqual(['Set the table', 'Gather your party', 'Choose the Overlord']);
   expect(screen.getByText(/^Lord Kazzak, Nefarian or Kel’Thuzad: the first faction to defeat him wins\.$/)).toBeTruthy();
   for (const side of ['horde', 'alliance']) expect(container.querySelectorAll(`.welcome-cast > .${side} img`)).toHaveLength(p.characters.filter(c => c.faction === side).length);
@@ -150,24 +168,25 @@ describe('the welcome page', () => {
  it('begins the setup, opens the rules and opens the saved games', () => {
   const setup = vi.fn(), rules = vi.fn(), saves = vi.fn();
   render(<Welcome onSetup={setup} onRules={rules} onSaves={saves}/>);
-  fireEvent.click(screen.getByRole('button', { name: /^Set up a campaign/ })); fireEvent.click(screen.getByRole('button', { name: 'Read the rules' })); fireEvent.click(screen.getByRole('button', { name: 'Open a saved game' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Set up a campaign/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'How to play' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Read the rules' })); fireEvent.click(screen.getByRole('button', { name: 'Open a saved game' }));
   expect([setup, rules, saves].map(f => f.mock.calls.length)).toEqual([1, 1, 1]);
  });
 
- it('is what a first visit leaves when the setup is closed, and leads back into it, to the rules and to the saves', () => {
-  const { container } = render(<Campaign/>);
-  expect(screen.getByRole('dialog', { name: 'New campaign' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  expect(screen.getByRole('heading', { name: 'Your adventure begins here.' })).toBeTruthy();
-  // No campaign is laid out, so the heading has no turn to show.
-  expect(container.querySelector('.campaign-title')!.className).toContain('awaiting-setup');
+ it('opens on the title screen with campaign, save and guide shortcuts', () => {
+  render(<Campaign/>);
+  expect(screen.getByRole('heading', { name: 'Lordaeron' })).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Management' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^Set up a campaign/ }));
   expect(screen.getByRole('dialog', { name: 'New campaign' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   fireEvent.click(screen.getByRole('button', { name: 'Open a saved game' }));
   expect(screen.getByRole('dialog', { name: 'Your game' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'How to play' }));
   fireEvent.click(screen.getByRole('button', { name: 'Read the rules' }));
-  expect(screen.queryByRole('heading', { name: 'Your adventure begins here.' })).toBeNull();
+  expect(screen.queryByRole('navigation', { name: 'Play' })).toBeNull();
  });
 });

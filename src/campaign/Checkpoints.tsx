@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BASE_PACK } from '../data/base';
 import { importSession, MAX_SESSION_SIZE, type Session } from '../rules/session';
-import './checkpoints.css';
 
 type Props = {
  current: { session: Session; turn: number; bots: string[] } | null;

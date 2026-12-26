@@ -1,0 +1,192 @@
+/* The same wood continues underneath the board, open decks and quest cards. */
+.campaign-app.at-table,.workspace-quests {
+ --walnut:url('/assets/warcraft/walnut-table.webp');
+ --brass:#dfb473;
+}
+.campaign-app.at-table {
+ background:linear-gradient(#100e10bc,#130e0bd4),var(--walnut) center/cover #23170f;
+}
+.at-table.desktop-tabletop.campaign-app .command-table > .territorial-map.overview,
+.at-table .command-table .table-control-rail {
+ border-color:#a48654a1;
+ box-shadow:0 2px 0 #261809,0 6px 12px #0008,inset 0 1px #f7d18e33;
+}
+.at-table.desktop-tabletop .command-table > .campaign-map.overview .campaign-map-scroll {
+ background:radial-gradient(ellipse at 42% 40%,#291b0f14,#160f0a70 83%,#100c09b8),var(--walnut) center/100% 100% #382417;
+ box-shadow:inset 0 0 19px #0c07059c;
+}
+.at-table .command-table > .campaign-map.overview .board-turns {
+ background:linear-gradient(#1d1711bc,#110f0dde),var(--walnut) center/cover;
+ border-color:#d2a5606b;
+ box-shadow:inset 0 1px #f9e6b426;
+}
+.at-table.desktop-tabletop .command-table .table-control-rail .rail-quests {
+ background:linear-gradient(100deg,#171715c9,#121514ea),var(--walnut) center/cover;
+ box-shadow:inset 0 5px 18px #0004;
+}
+.at-table .command-table .rail-quests li .rail-quest {padding:7px 2px 7px 6px;gap:9px}
+.at-table .command-table .rail-quests li .quest-payoff {padding-left:44px}
+.at-table .territorial-map.overview .map-field.quest-peek {
+ fill:#ffc95e61;stroke:#ffe69d;stroke-width:5;stroke-dasharray:none;
+ filter:drop-shadow(0 0 4px #45270a);
+}
+.at-table .command-table .rail-quests .quest-thumbnail {
+ display:grid;place-items:center;align-self:stretch;
+ width:42px;min-height:48px;padding:4px;
+ border:0;background:none;box-shadow:none;cursor:zoom-in;
+}
+.quest-thumbnail img {
+ display:block;width:auto;height:41px;border-radius:2px;
+ transform:rotate(4deg);box-shadow:0 1px #8d6736,1px 3px 4px #000b;
+}
+.rail-quests li:nth-child(even) .quest-thumbnail img {transform:rotate(-3deg)}
+.rail-quests li:is(.selected,:focus-within,:hover) .quest-thumbnail img {
+ transform:translateY(-2px);outline:1px solid #ffdc8d;
+}
+.lifted-quest {
+ position:fixed;pointer-events:none;z-index:75;translate:0 -50%;
+}
+.lifted-quest img {
+ display:block;width:min(302px,40vh);height:auto;
+ border-radius:5%;box-shadow:0 1px 0 #ebcf97,0 3px 0 #573818,0 18px 44px 6px #000c;
+ transform:rotate(-1.5deg);transform-origin:right center;
+}
+@media(max-width:999px) { .lifted-quest {display:none} }
+
+/* Two reversible faction counters. The spent face remains identifiable without colour. */
+.at-table .command-table .active-character-summary .summary-actions {padding:1px 0 0 6px}
+.at-table .active-character-summary .action-discs {gap:3px;justify-content:center}
+.disc-well {
+ display:block;width:23px;height:23px;perspective:120px;
+ filter:drop-shadow(0 1px 0 #51371c) drop-shadow(0 2px 2px #0009);
+}
+.turn-disc,.disc-front,.disc-back {display:grid;place-items:center;width:100%;height:100%}
+.turn-disc {position:relative;transform-style:preserve-3d;transform:rotateY(0deg)}
+.disc-front,.disc-back {
+ position:absolute;inset:0;backface-visibility:hidden;
+ clip-path:polygon(24% 4%,76% 4%,100% 50%,76% 96%,24% 96%,0 50%);
+}
+.disc-front {background:#a8773e}
+.disc-front img {display:block;width:100%;height:100%;object-fit:contain}
+.disc-back {
+ transform:rotateY(180deg);background:linear-gradient(140deg,#75634c,#29231c 68%);
+ font:600 19px/1 var(--sans);color:#d4b897;text-shadow:0 -1px #000;
+}
+.turn-disc[data-spent=true] {transform:rotateY(180deg)}
+.at-table .compact-stat .resource-pile {
+ display:grid;position:relative;place-items:center;flex:none;width:26px;height:30px;
+}
+.at-table .compact-stat .resource-pile .game-icon {
+ grid-area:1/1;filter:drop-shadow(0 1px 1px #110c06);
+}
+.resource-pile .game-icon:nth-child(2) {translate:1px -3px;rotate:8deg}
+.resource-pile .game-icon:nth-child(3) {translate:-1px -6px;rotate:-7deg}
+.resource-pile[data-empty=true] {filter:grayscale(1);opacity:.46}
+@media(max-width:500px) { .disc-well {width:18px;height:18px} }
+
+/* Face-up cards, in deal order. The card and its map link are separate targets. */
+.quest-table-tools,.quest-table-tools [role=group],.quest-hand>header {display:flex;align-items:center;gap:10px}
+.quest-table-tools {justify-content:space-between;margin:0 0 16px;flex-wrap:wrap}
+.quest-table-tools h3,.quest-hand h3 {font:600 19px/1.3 var(--serif);margin:0;color:#f3d298}
+.quest-table-tools p {margin:4px 0 0;color:#c4c9bc;font:13px/1.5 var(--sans)}
+.quest-table-tools [role=group] {gap:0;border:1px solid #a68a59;border-radius:6px;overflow:hidden}
+.quest-table-tools button {
+ display:flex;align-items:center;gap:6px;padding:9px 14px;background:#161a16;
+ border:0;color:#e6dbbe;cursor:pointer;font:600 13px var(--sans);
+}
+.quest-table-tools button:is(:hover,:focus-visible) {color:#ffecba;background:#443724}
+.quest-table-tools button[aria-pressed=true] {background:#e9c689;color:#221708}
+.quest-spread {
+ display:grid;gap:20px;min-width:0;padding:clamp(10px,1.3vw,20px);
+ border:1px solid #a78a56;border-radius:7px;
+ background:linear-gradient(#140d08a1,#1c120cbb),var(--walnut) center/cover #352619;
+ box-shadow:inset 0 4px 18px #080504ab;
+}
+.quest-hand {min-width:0}
+.quest-hand+.quest-hand {border-top:1px solid #cea2627d;padding-top:16px}
+.quest-hand>header {margin-bottom:16px;min-height:44px}
+.quest-hand>header>:first-child {width:36px;height:36px;flex:none}
+.quest-hand h3 {text-shadow:0 2px 3px #000}
+.quest-hand h3 small {font:500 12px/1 var(--sans);color:#d6caba;display:block}
+.workspace-quests .quest-hand .quest-decks {
+ display:flex;gap:9px;width:auto;margin:0 0 0 auto;
+}
+.workspace-quests .quest-hand .quest-deck {
+ width:30px;min-width:0;height:44px;min-height:0;padding:0;border-radius:3px;opacity:1;
+ box-shadow:0 1px 0 #f4d4a1,0 3px 0 #6c512f,0 5px 4px #000b;
+}
+.workspace-quests .quest-hand .quest-deck b {font:600 15px var(--sans);text-shadow:0 1px 2px #000}
+.workspace-quests .quest-hand .quest-deck span {display:none}
+.face-up-quests {display:flex;gap:clamp(9px,1vw,17px);flex-wrap:wrap;justify-content:center}
+.face-up-quests article {
+ flex:1 1 125px;max-width:210px;min-width:0;display:flex;flex-direction:column;
+ align-items:stretch;text-align:center;--angle:-1.5deg;
+}
+.face-up-quests article:nth-child(even) {--angle:1deg}
+.face-up-quests article:nth-child(3n) {--angle:-.35deg}
+.face-up-quests button {display:flex;align-items:center;border:0;color:inherit;background:none;cursor:pointer}
+.face-up-quests .read-quest {flex-direction:column;padding:0;gap:11px;width:100%}
+.read-quest img {
+ display:block;width:94%;height:auto;border-radius:5%;transform:rotate(var(--angle));transform-origin:50% 85%;
+ box-shadow:0 1px 0 #edce92,0 2px 0 #84582c,0 5px 9px #070504ce;
+}
+.read-quest strong {font:600 14px/1.25 var(--sans);color:#fff1d6;text-shadow:0 1px 4px #000}
+.face-up-quests .quest-winnings {color:#ebc081;font:500 12px/1.45 var(--sans);margin:4px 0 10px}
+.face-up-quests .find-quest {
+ margin-top:auto;gap:6px;justify-content:center;padding:5px;min-height:44px;
+ font:500 12px/1.3 var(--sans);color:#eee7d6;background:#161811d9;border:1px solid #9a7e50;border-radius:5px;
+}
+.find-quest .quest-reference {flex:none}
+.face-up-quests :is(.tracked .find-quest,.find-quest:hover,.find-quest:focus-visible) {background:#583c20;border-color:#f1d089}
+.face-up-quests :is(.tracked,.read-quest:hover,.read-quest:focus-visible) img {outline:2px solid #f7d592;outline-offset:2px}
+/* Let the panel tabs scroll independently of the spread on small laptops. */
+@media(max-width:1200px) {
+ .campaign-app .workspace-modal>.workspace-toggles.inside {
+  display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;
+  scrollbar-color:#b5955e66 transparent;
+ }
+ .campaign-app .workspace-modal>.workspace-toggles.inside>button {flex:none;min-width:max-content}
+}
+@media(min-width:601px) and (max-width:1199px) {
+ .campaign-app .workspace-modal>.workspace-toggles.inside>button {padding-inline:8px}
+ .campaign-app .workspace-modal>.workspace-toggles.inside>button b {display:none}
+}
+@media(max-width:620px) {
+ .campaign-app .modal.workspace-modal {width:calc(100vw - 22px);max-height:calc(100dvh - 22px)}
+ .campaign-app .workspace-modal>.modal-head {padding:7px 12px;min-height:48px}
+ .workspace-modal>.modal-head .eyebrow {display:none}
+ .workspace-modal>.modal-head h2 {font-size:19px;margin:0}
+ .campaign-app .workspace-modal>.workspace-toggles.inside {padding:5px 10px;scrollbar-width:none}
+ .campaign-app .workspace-modal>.workspace-toggles.inside>button {padding:6px 9px}
+ .campaign-app .workspace-modal .workspace-quests {padding:12px 9px}
+ .quest-table-tools {gap:7px;margin:0 0 10px}
+ .quest-table-tools h3 {font-size:16px}
+ .quest-table-tools p {font-size:12px}
+ .quest-spread {padding:10px}
+ .quest-table-tools button {min-height:42px}
+ .quest-hand>header {gap:6px}
+ .quest-hand h3 {font-size:15px}
+ .quest-hand>header>:first-child {width:24px;height:24px}
+ .workspace-quests .quest-hand .quest-decks {gap:5px}
+ .face-up-quests article {flex-basis:calc(50% - 6px)}
+ .face-up-quests .find-quest {font-size:11px;gap:3px;padding:4px}
+}
+@media(max-height:480px) {
+ .campaign-app .workspace-modal>.modal-head {padding:5px 12px;min-height:42px}
+ .workspace-modal>.modal-head .eyebrow {display:none}
+ .campaign-app .workspace-modal>.workspace-toggles.inside {padding-block:4px}
+ .quest-table-tools {margin:0 0 8px}
+ .quest-table-tools p {display:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+ html:not([data-reduce-motion]) .turn-disc {transition:transform .4s cubic-bezier(.26,.03,.28,1.25)}
+ html:not([data-reduce-motion]) .quest-thumbnail img,
+ html:not([data-reduce-motion]) .read-quest img {transition:transform .19s ease-out,box-shadow .19s}
+ html:not([data-reduce-motion]) .lifted-quest img {animation:pick-up-card .18s .25s ease-out backwards}
+ html:not([data-reduce-motion]) .face-up-quests article {animation:deal-quest .27s calc(var(--deal) * 55ms) ease-out backwards}
+ html:not([data-reduce-motion]) .read-quest:is(:hover,:focus-visible) img {
+  transform:translateY(-6px) scale(1.026);box-shadow:0 2px 0 #865426,0 14px 18px #0009;
+ }
+}
+@keyframes pick-up-card {from {opacity:0;transform:translate(12px,4px) rotate(2deg) scale(.92)}}
+@keyframes deal-quest {from {opacity:.2;transform:translate(22px,-10px) rotate(3deg)}}

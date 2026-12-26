@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../components';
 import type { Battle, Faction } from '../rules/model';
 import { FactionCrest } from './Art';
-import type { ForecastLine } from './combat-forecast';
+import type { ForecastLine, RoundForecast } from './combat-forecast';
 import { AnimatedValue } from './feedback';
 import { factionLabel } from './parts';
 import { SCANS } from './scan-assets';
@@ -42,7 +42,7 @@ function Count({ count, label, kind }: { count: number; label: string; kind: str
  * Under the circles stands what the tokens come to (combat-forecast.ts): the opponents' attack less hits and armor, and the
  * party's damage against their Health. A player used to add this up himself from four badges.
  */
-export default function CombatArea({ battle, side, deadlyPvp = false, forecast }: { battle: Battle; side: Faction; deadlyPvp?: boolean; forecast?: { lines: ForecastLine[]; note: string } }) {
+export default function CombatArea({ battle, side, deadlyPvp = false, forecast }: { battle: Battle; side: Faction; deadlyPvp?: boolean; forecast?: { lines: ForecastLine[]; note: string; round?: RoundForecast } }) {
  const box = battle.boxes[side], name = factionLabel(side), pve = battle.kind === 'pve';
  const resolving = battle.stage === 'resolution';
  const note = battle.stage === 'over' ? 'Combat is complete. These tokens no longer affect the battle.'
@@ -79,11 +79,27 @@ export default function CombatArea({ battle, side, deadlyPvp = false, forecast }
    </dl>
   </div>
   {forecast && <div className="combat-forecast" role="group" aria-label="The round as it stands">
-   <dl>{forecast.lines.map(line => <div key={line.key} className={`${line.key} ${line.tone}`}><dt>{line.label}</dt><dd><span>{line.sum}</span><b>{line.result}</b></dd></div>)}</dl>
+   <dl>{forecast.lines.map(line => <div key={line.key} className={`${line.key} ${line.tone}`}>
+    <dt>{line.label}</dt>
+    <dd><span>{line.sum}</span><b>{line.result}</b>
+     {forecast.round && <ForecastTrack round={forecast.round} kind={line.key} />}
+    </dd>
+   </div>)}</dl>
    {forecast.note && <p>{forecast.note}</p>}
   </div>}
   <p className="combat-token-flow"><Icon name={resolving ? 'arrow' : 'help'} size={14} /><span>{note}</span></p>
   {/* The forecast's own line counts the wounds; without a forecast (a fight between the factions) they stand here. */}
   {battle.wounds[side] > 0 && !forecast && <div className="combat-wound-count"><Icon name="heart" /><strong>{battle.wounds[side]}</strong> {battle.wounds[side] === 1 ? 'wound' : 'wounds'} to assign</div>}
  </section>;
+}
+
+/** The bar reads the same settled forecast as the arithmetic directly above it. */
+function ForecastTrack({ round, kind }: { round: RoundForecast; kind: ForecastLine['key'] }) {
+ const incoming = kind === 'incoming';
+ if (kind === 'ranged' || (!incoming && round.wipe)) return null;
+ const total = incoming ? round.attack : round.health;
+ if (!total) return null;
+ const value = incoming ? round.wounds : round.damage;
+ const fill = Math.min(100, Math.max(0, 100 * value / total));
+ return <i className="forecast-track" aria-hidden="true"><i style={{ width: `${fill}%` }} /></i>;
 }

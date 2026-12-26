@@ -100,6 +100,19 @@ describe('combat room controls and dice', () => {
   // Rolling fewer dice than prepared is a rare choice: its inputs open on request.
   expect(screen.queryByRole('spinbutton', { name: 'Roll red dice' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Roll 3 D8' })).toBeTruthy();
+  expect(screen.getByLabelText('Melee / Defense: 2 dice prepared')).toBeTruthy();
+  const source = r.container.querySelector('.combat-sheet-card[data-feeds-tray]')!;
+  fireEvent.pointerEnter(source);
+  expect(r.container.querySelectorAll('.physical-d8[data-highlighted]')).toHaveLength(1);
+  fireEvent.pointerLeave(source);
+  expect(r.container.querySelector('.physical-d8[data-highlighted]')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Roll fewer dice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove one red die' }));
+  expect(screen.getByLabelText('Melee / Defense: 1 die prepared')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'red D8 omitted from roll' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reset pool' }));
+  expect(screen.getByLabelText('Melee / Defense: 2 dice prepared')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'red D8 omitted from roll' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Roll fewer dice' }));
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Roll red dice' }), { target: { value: '1' } });
   expect(send).not.toHaveBeenCalled();
@@ -207,6 +220,40 @@ describe('combat room controls and dice', () => {
   expect((screen.getByRole('button', { name: 'green D8 1, removed' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByLabelText('Ranged: 1 rolled hits')).toBeTruthy();
   expect(screen.getByLabelText('Armor: 0 rolled hits')).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Armor: 0 hits, 0 misses, 1 removed' })).toBeTruthy();
+ });
+ it('counts a mixed lane in die order and waits for the rerolled die before replacing the tally', () => {
+  const s = battle(), dice = s.battle!.active!.dice;
+  dice.forEach(d => { d.color = 'red'; });
+  dice[2].value = 8;
+  dice.push({ ...dice[1], id: 3, color: 'blue' });
+  const r = render(<Combat {...props(s)} />);
+  const marks = () => [...r.container.querySelectorAll('.red .dice-tally [data-mark]')].map(m => m.getAttribute('data-mark'));
+  expect(marks()).toEqual(['miss', 'hit', 'removed']);
+  expect(screen.getByRole('img', { name: 'Melee / Defense: 1 hit, 1 miss, 1 removed' })).toBeTruthy();
+  dice[0].value = 6; dice[0].rerolled = true;
+  r.rerender(<Combat {...props(s)} busy thrown={[0]} />);
+  expect(marks()).toEqual([]);
+  expect(screen.getByRole('img', { name: 'Ranged: 1 hit, 0 misses, 0 removed' })).toBeTruthy();
+  expect(r.container.querySelectorAll('.d8-tumble.rolling')).toHaveLength(1);
+  r.rerender(<Combat {...props(s)} />);
+  expect(marks()).toEqual(['hit', 'hit', 'removed']);
+  expect(screen.getByRole('img', { name: 'Melee / Defense: 2 hits, 0 misses, 1 removed' })).toBeTruthy();
+ });
+ it('keeps the new faces out of history until they land and uses the Drake rule in the report', () => {
+  const s = battle();
+  s.enemies[0].creature = 'drake';
+  const green = s.battle!.active!.dice[2];
+  green.removed = false;
+  green.value = 7;
+  const pr = props(s);
+  const r = render(<Combat {...pr} busy />);
+  expect(screen.queryByText(/Roll history/)).toBeNull();
+  r.rerender(<Combat {...pr} />);
+  expect(screen.getByText('Roll history · 1')).toBeTruthy();
+  expect(screen.getByLabelText('Armor: 0 rolled hits')).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Armor: 0 hits, 1 miss, 0 removed' })).toBeTruthy();
+  expect(within(screen.getByLabelText('Battle animation')).getByText('Grumbaz rolls 1 hit of 3 dice')).toBeTruthy();
  });
  it('selects only legal misses and sends one reroll with the selected IDs', () => {
   const s = battle(), pr = props(s); render(<Combat {...pr} />);
@@ -287,6 +334,7 @@ describe('combat room controls and dice', () => {
   const s = battle(); s.battle!.stage = 'tokens'; const pr = props(s), r = render(<Combat {...pr} />);
   const next = apply(p, s, { type: 'tokens' }); r.rerender(<Combat {...props(next)} />);
   expect(screen.getByText('LAST ROLL')).toBeTruthy();
+  expect(screen.queryByText('Awaiting dice')).toBeNull();
   expect(screen.getByRole('button', { name: 'blue D8 8, hit' })).toBeTruthy();
   expect(screen.getByLabelText('Horde ranged hits').textContent).toBe('1');
   expect(screen.getByLabelText('Horde attrition').textContent).toBe('2');

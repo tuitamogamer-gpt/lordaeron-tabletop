@@ -53,11 +53,13 @@ describe('combat dice pool preview agrees with the reducer', () => {
   expect(chosen.available).toEqual({ red: 4, blue: 3, green: 1 });
   expect(chosen.maximum).toEqual({ red: 0, blue: 1, green: 1 });
   expect(chosen.omit).toEqual({ red: 4, blue: 2, green: 0 });
+  expect([...chosen.omittedIds].sort()).toEqual([0, 1, 2, 3, 4, 5]);
   expect(chosen.kept).toEqual({ red: 0, blue: 1, green: 1 });
   const required = legalActions(p, s).find(command => command.type === 'roll');
   expect(required).toEqual({ type: 'roll', omit: chosen.omit });
   const rolled = apply(p, s, required!);
   expect(rolledPool(rolled)).toEqual(chosen.kept);
+  expect(rolled.battle!.active!.dice.some(die => chosen.omittedIds.has(die.id))).toBe(false);
   expect(rolled.battle!.active!.dice.filter(d => d.removed).map(d => d.id)).toEqual([7, 8, 9]);
   expect(rolled.battle!.active!.dice.filter(d => !d.removed)).toHaveLength(chosen.total);
  });

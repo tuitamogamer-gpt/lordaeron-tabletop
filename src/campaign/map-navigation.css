@@ -1,0 +1,265 @@
+/* Brass marks indicate the selected hero and the route being planned. */
+.territorial-map .hero-locator path:first-child {
+ fill:#fff1b2;
+ stroke:#2f1b08;
+ stroke-width:3;
+ stroke-linejoin:round;
+ filter:drop-shadow(0 3px 3px #120a03bb);
+}
+.territorial-map .hero-locator path:last-child {fill:#d78a26}
+.territorial-map .map-heroes .hero.active .portrait-token-active {
+ fill:#ffc04750;
+ stroke:#ffe598;
+ stroke-width:4;
+ stroke-dasharray:none;
+ filter:drop-shadow(0 0 4px #291905) drop-shadow(0 0 7px #efac47);
+}
+.territorial-map .map-heroes .hero.active .portrait-token-name {
+ font-size:13px;
+ fill:#ffe79f;
+ stroke:#1a1006;
+ stroke-width:4;
+}
+/* A printed counter has no SVG rim of its own to highlight. */
+.territorial-map .portrait-map-token:not([data-travelling]):is(:hover,:focus-visible) .portrait-token-shadow {
+ stroke:#fff1be;
+ stroke-width:5;
+ filter:drop-shadow(0 2px 3px #140b02);
+}
+.territorial-map:not(.raised) [data-travelling] .portrait-token-ground {
+ display:inline;
+ fill:#090603;
+ opacity:0;
+ filter:blur(1.5px);
+}
+.board-turns li.current {z-index:1}
+.board-turns li.current :is(.board-turns-hourglass,.board-turns-marker) {pointer-events:none}
+.board-turns li.current > img.board-turns-hourglass {
+ width:clamp(16px,125%,28px);
+ max-width:none;
+ height:auto;
+ aspect-ratio:1;
+ object-fit:cover;
+}
+.territorial-map .map-field-layer .map-field.reachable + .field-name {
+ fill:#fff9dc;
+ stroke:#19160f;
+ stroke-width:3.5;
+}
+.territorial-map .map-field-layer .step-counter circle {
+ fill:#133633;
+ stroke:#a7ead7;
+ stroke-width:2;
+}
+.territorial-map .map-field-layer .step-counter text {font-size:13px;fill:#f4fff1}
+.territorial-map.planning .map-field-layer .step-counter circle {fill:#ffe2a0;stroke:#382611}
+.territorial-map.planning .map-field-layer .step-counter text {fill:#32220e}
+.territorial-map.planning .map-field-layer .map-field:not(.reachable,.selected) {fill:#03101591}
+.territorial-map.planning .map-field-layer .map-field:not(.reachable,.selected) ~ :is(.field-name,.map-services) {opacity:.56}
+.territorial-map.planning .map-field-layer .map-field.reachable {stroke:#ffe3a38f;stroke-width:2.5}
+.territorial-map.planning .map-field-layer .map-field.reachable.selected {
+ fill:#ffdb6859;
+ stroke:#ffedac;
+ stroke-width:6;
+ stroke-dasharray:none;
+ filter:drop-shadow(0 1px 3px #402900);
+}
+.territorial-map .map-route path.route-bed {
+ fill:none;
+ stroke:#221506da;
+ stroke-width:10;
+ stroke-dasharray:none;
+ filter:none;
+}
+.territorial-map .map-route path.walking-route {stroke:#ffe29e;stroke-dasharray:9 8;stroke-width:5}
+.territorial-map .map-route path.flight-route {stroke:#c5ecff;stroke-dasharray:4 8;stroke-width:5}
+.territorial-map .map-route.teleport path.walking-route {stroke:#e7bdff}
+.territorial-map .map-route text {font-size:16px}
+.territorial-map .map-route circle {stroke-width:2.8}
+.territorial-map .map-route-pin {
+ --pin:#ffe3a0;
+ position:absolute;
+ z-index:3;
+ display:flex;
+ align-items:center;
+ gap:6px;
+ max-width:calc(100% - 14px);
+ padding:6px 10px;
+ transform:translateX(-50%);
+ border:1px solid var(--pin);
+ border-radius:4px;
+ color:var(--pin);
+ background:linear-gradient(#203334,#0a171b);
+ box-shadow:0 3px 9px #0009, inset 0 0 0 2px #111b1e;
+ pointer-events:none;
+ font:600 13px/1.25 var(--sans);
+}
+.territorial-map .map-route-pin.forced {--pin:#b8e5ff}
+.territorial-map .map-route-pin[data-side=top] {transform:translate(-50%,-100%)}
+.territorial-map .map-route-pin::after {
+ content:"";
+ position:absolute;
+ left:calc(50% + var(--pointer-x));
+ top:100%;
+ transform:translateX(-50%);
+ border:7px solid transparent;
+ border-top-color:var(--pin);
+}
+.territorial-map .map-route-pin[data-side=bottom]::after {top:auto;bottom:100%;transform:translateX(-50%) rotate(180deg)}
+
+/* The key retains its height while the in-range quests replace its contents.
+ * No target under the cursor moves when the first click opens the picker. */
+.territorial-map.planning .map-legend {position:relative}
+.territorial-map.planning .map-legend:has(.quest-destinations) > .legend-group {visibility:hidden}
+.territorial-map .quest-destinations {
+ position:absolute;
+ inset:0;
+ display:flex;
+ gap:4px;
+ align-items:stretch;
+ justify-content:safe center;
+ overflow-x:auto;
+ scrollbar-width:thin;
+ padding-inline:6px;
+ background:linear-gradient(90deg,#17292b,#0c1a1f);
+ white-space:nowrap;
+}
+.territorial-map .quest-destinations > :is(span,button) {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:6px;
+ padding:0 8px;
+ color:#c8dcd5;
+ font:500 11px/1.2 var(--sans);
+}
+.territorial-map .quest-destinations > span {color:#e5c387;flex:none}
+.territorial-map .quest-destinations button {
+ min-width:78px;
+ border-inline:1px solid #c8ae7529;
+ background:#94dbc00b;
+}
+.territorial-map .quest-destinations button span {overflow:hidden;text-overflow:ellipsis}
+.territorial-map .quest-destinations button :is(b,svg) {flex:none}
+@media(max-width:1220px) {
+ .territorial-map .quest-destinations > :is(span,button) {gap:4px;padding-inline:5px}
+}
+.territorial-map .quest-destinations button b {color:#ffde98;font-weight:600}
+.territorial-map .quest-destinations button svg {color:#a0dcff}
+.territorial-map .quest-destinations button:is(:hover,:focus-visible,[aria-pressed=true]) {
+ color:#fff3d2;
+ background:#e4b95828;
+ box-shadow:inset 0 -2px #f6ce83;
+ outline-offset:-2px;
+}
+
+.territorial-map.overview .map-viewport {display:contents}
+.territorial-map.interacting .map-viewport {position:relative;display:flex;flex:1 1 0;min-height:0}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting,
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-legend,
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-travel-detail {
+ background:#0e1c20;
+ color:#c1d0cd;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .campaign-map-scroll {
+ background:radial-gradient(ellipse,#253a38,#101e22 72%);
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting :is(.map-toolbar,.campaign-destination) {
+ background:linear-gradient(110deg,#192c2f,#112023 54%,#122226);
+ border-color:#c8ae7552;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-toolbar .map-jump {
+ background:#0e1b1e;
+ border:1px solid #ad9258a1;
+ font-size:12px;
+ color:#ffe7b5;
+ text-overflow:ellipsis;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .campaign-destination .region-places {
+ max-height:58px;
+ overflow:auto;
+ font:500 11px/1.25 var(--sans);
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .region-places .stands-chip {white-space:normal}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .campaign-destination .gold-button {
+ min-height:44px;
+ border-radius:5px;
+ font-size:13px!important;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .campaign-destination .gold-button small {
+ font-size:11px;
+ font-weight:500;
+ opacity:1;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-region-details {
+ right:12px;
+ bottom:12px;
+ width:min(410px,42vw);
+ max-height:calc(100% - 24px);
+ background:linear-gradient(145deg,#1b3032fa,#09171bfc);
+ border-color:#c8ae7585;
+ box-shadow:0 10px 28px #0009;
+ cursor:auto;
+ overscroll-behavior:contain;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-region-details > header {
+ position:sticky;
+ top:0;
+ z-index:1;
+ background:#1b2c2f;
+ padding:6px 12px;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-gesture-hint {
+ background:#0b181bc7;
+ color:#eed9ad;
+ font-size:10px;
+ letter-spacing:.4px;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-travel-detail .route-warning {color:#a8deff;font-weight:600}
+.campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-travel-detail .route-arrival.forced {
+ color:#c4e7ff;
+ border-color:#79b7e688;
+ background:#23415c99;
+}
+@media(max-width:960px), (max-height:530px) {
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-gesture-hint,
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-travel-detail .route-arrival {display:none}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-travel-detail {
+  max-height:64px;
+  font-size:11px;
+  gap:4px 7px;
+  padding-inline:10px;
+ }
+}
+@media(max-width:760px) {
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-region-details {width:calc(100% - 24px);max-height:70%}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-toolbar > div {justify-content:space-between}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-toolbar .map-jump {width:clamp(105px,31vw,160px)}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .destination-controls {gap:6px}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .destination-controls .region-details-toggle {min-height:44px}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .destination-controls select {order:-1;flex-basis:100%}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .destination-controls .gold-button {flex:1}
+}
+@media(max-width:380px) {
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-toolbar .map-interact kbd {display:none}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-toolbar .map-zoom {min-width:30px}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .destination-controls .gold-button {min-width:130px}
+}
+@media(max-height:530px) {
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .map-legend {display:none}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .campaign-destination .eyebrow {display:none}
+ .campaign-app.map-fullscreen-dialog .territorial-map.interacting .campaign-destination .region-places {max-height:34px}
+}
+@media(prefers-reduced-motion:no-preference) {
+ .territorial-map .hero-locator {animation:map-locate .55s ease-out}
+ .territorial-map .map-route-pin {animation:map-help-appear .16s ease-out}
+ .territorial-map .map-route .walking-route {animation:map-trail .78s linear infinite}
+ .territorial-map .map-route .flight-route {animation:map-flight .69s linear infinite}
+ @keyframes map-trail {to {stroke-dashoffset:-17}}
+ @keyframes map-flight {to {stroke-dashoffset:-12}}
+ @keyframes map-locate {
+  from {opacity:0;transform:translateY(-20px)}
+  68% {opacity:1;transform:translateY(3px)}
+  to {transform:translateY(0)}
+ }
+}

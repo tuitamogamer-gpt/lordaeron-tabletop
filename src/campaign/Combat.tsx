@@ -1,9 +1,9 @@
+import { useReducedMotion } from './useReducedMotion';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Icon, Modal } from '../components';
 import { BASE_PACK as p } from '../data/base';
 import { capacity, card, character, faction } from '../rules/common';
 import { stats } from '../rules/combat';
-import { immune } from '../rules/effects';
 import { commandLabel } from '../rules/legal';
 import type { Attack, BattleStage, Color, Command, Die, Pool } from '../rules/model';
 import type { GameView } from '../rules/view';
@@ -15,7 +15,7 @@ import CombatCharacterSheet, { type TakeBack } from './CombatCharacterSheet';
 import CombatLoadout from './CombatLoadout';
 import { combatPool } from './combat-pool';
 import { carryWords, effectWords, forecastLines, forecastNote, forecastSentence, roundForecast, versus } from './combat-forecast';
-import { armorWords, outcome, outcomeNext, woundChoices, woundWords } from './combat-report';
+import { armorWords, outcome, outcomeNext, rollScoring, woundChoices, woundWords } from './combat-report';
 import { attackPreview, diceWords } from './combat-readiness';
 import D8 from './D8';
 import RulesText from './RulesText';
@@ -52,6 +52,21 @@ const guidance: Record<BattleStage, string> = {
 };
 const advanceLabels: Partial<Record<BattleStage, string>> = { 'after-pool': 'Continue to rerolls', reroll: 'Keep results', 'after-tokens': 'Finish this attack', defense: 'Resolve ranged & defense', resolution: 'Resolve melee + attrition', 'round-end': 'Start next round' };
 const diceCount = (count: number) => `${count} ${count === 1 ? 'die' : 'dice'}`;
+/** Keep the markers in tray order so that a reroll updates the same spot.
+ * These are rolled hits, before abilities change what goes on the combat board. */
+type RollMark = 'removed' | 'hit' | 'miss';
+function RollTally({ marks, hits, title }: { marks: RollMark[]; hits: number; title: string }) {
+ const removed = marks.filter(mark => mark === 'removed').length;
+ const misses = marks.length - hits - removed;
+ const label = `${title}: ${hits} ${hits === 1 ? 'hit' : 'hits'}, ${misses} ${misses === 1 ? 'miss' : 'misses'}, ${removed} removed`;
+ return <span className="dice-tally" role="img" aria-label={label} title={label}>
+  <span className="dice-tally-marks">{marks.map((mark, i) => <i key={i} data-mark={mark} />)}</span>
+  <span className="dice-tally-note">
+   {hits === marks.length ? 'All hit' : <>{misses > 0 && <span>{misses} {misses === 1 ? 'miss' : 'misses'}</span>}
+    {removed > 0 && <span>{removed} removed</span>}</>}
+  </span>
+ </span>;
+}
 const DICE_STEPS: BattleStage[] = ['pool', 'penalty', 'after-pool', 'reroll', 'after-reroll', 'tokens', 'after-tokens'];
 const BOARD_STEPS: BattleStage[] = ['defense', 'wounds', 'resolution', 'round-end'];
 type RollRecord = { round: number; attack: Attack };
@@ -90,6 +105,8 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const [omit, setOmit] = useState<Pool>({ red: 0, blue: 0, green: 0 });
  // Rolling fewer dice than prepared is a rare choice: its controls stay folded until asked for.
  const [poolOpen,setPoolOpen]=useState(false);
+ const reduceMotion = useReducedMotion();
+ const [inspectedCard, inspectCard] = useState<string>();
  const [history, setHistory] = useState<RollRecord[]>([]);
  const tray=useRef<HTMLElement>(null),board=useRef<HTMLDivElement>(null),arena=useRef<HTMLDivElement>(null);
  // What the round came to before the dice now in the air were thrown: shown until they have landed.
@@ -97,26 +114,27 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const attackKey = a ? `${b!.round}:${JSON.stringify(a)}` : '';
  const availableDiceKey = a?.dice.filter(d => !d.removed).map(d => d.id).join(',') ?? '';
  const selectedIds = selected.filter(id => a?.dice.some(d => d.id === id && !d.removed));
- useEffect(() => { setSelected([]); setOmit({ red: 0, blue: 0, green: 0 });setPoolOpen(false); }, [b?.stage, a?.heroId, b?.round]);
+ useEffect(() => { setSelected([]); setOmit({ red: 0, blue: 0, green: 0 });setPoolOpen(false); inspectCard(undefined); }, [b?.stage, a?.heroId, b?.round]);
  const showClash = !busy && !!presentation?.cue && !lightCue(presentation.cue);
  // A phone shows only part of the table above the docked sheet: bring the part this step is about into view.
  useEffect(() => {
   if (!b || typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width:800px)').matches) return;
   const target = showClash ? arena.current?.querySelector('.battle-scene')
    : DICE_STEPS.includes(b.stage) ? tray.current : BOARD_STEPS.includes(b.stage) ? board.current : undefined;
-  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+  const behavior = reduceMotion ? 'instant' : 'smooth';
   if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest', behavior });
   else arena.current?.scrollTo?.({ top: 0, behavior });
- }, [b?.stage, a?.heroId, b?.round, open, selected.length > 0, showClash]);
+ }, [b?.stage, a?.heroId, b?.round, open, selected.length > 0, showClash, reduceMotion]);
  useEffect(() => {
   const available = new Set(availableDiceKey ? availableDiceKey.split(',').map(Number) : []);
   setSelected(ids => ids.every(id => available.has(id)) ? ids : ids.filter(id => available.has(id)));
  }, [availableDiceKey]);
  useEffect(() => {
   if (!b) { setHistory([]); return; }
-  if (!a?.dice.some(d => d.value)) return;
+  // Do not reveal the new faces through the history panel while the dice tumble.
+  if (busy || !a?.dice.some(d => d.value)) return;
   setHistory(old => [...old.filter(r => r.round !== b.round || r.attack.heroId !== a.heroId), { round: b.round, attack: structuredClone(a) }].slice(-30));
- }, [attackKey, !!b]);
+ }, [attackKey, !!b, busy]);
  const close = () => onClose ? onClose() : setMinimized(true);
  if (!open) return null;
  if (minimized && !onClose) return <button className="combat-reopen gold-button" onClick={() => setMinimized(false)}><Icon name="swords" />Combat</button>;
@@ -154,10 +172,8 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const attack = enemyStats.reduce((n, s) => n + s.attack, 0), health = enemyStats.reduce((n, s) => n + s.health, 0);
  const latest = history.filter(r => r.round === b.round).at(-1);
  const shown = a ?? latest?.attack;
- const shownHero = state.heroes.find(h => h.id === shown?.heroId);
- const greenEightOnly = creature?.rule === 'drake' && shownHero && !immune(p, shownHero, 'drake');
+ const { hit, greenEightOnly } = rollScoring(p, state, shown);
  const rerollsBlocked = creature?.rule === 'ghoul';
- const hit = (d: Die) => !d.removed && d.value >= (shown?.threat ?? 9) && !(d.color === 'green' && greenEightOnly && d.value !== 8);
  const selectedDice = a?.dice.filter(d => selectedIds.includes(d.id)) ?? [];
  // The order in which the dice of this throw come to rest: all of them on a roll, only the dice rolled again on a reroll.
  const thrown = tossed ?? (() => { const dice = shown?.dice.filter(d => !d.removed && d.value > 0) ?? [], again = dice.filter(d => d.rerolled); return (again.length ? again : dice).map(d => d.id); })();
@@ -176,6 +192,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const rollCommand:Command|undefined=roll&&pool?Object.values(pool.omit).some(Boolean)?{type:'roll',omit:pool.omit}:{type:'roll'}:undefined;
  const powerCount=new Set(skills.map(c=>`${c.hero}:${c.card}`)).size;
  const impaired=!!activeHero&&(activeHero.stun||activeHero.curse)>0,poolShown=poolOpen||impaired||!!pool&&Object.values(pool.omit).some(Boolean);
+ const preparing = !busy && b.stage === 'pool' && pool;
  const sourceName=(d:Die)=>d.source?p.cards.find(c=>c.id===d.source)?.name:undefined;
  // A step with one way forward and nothing else to decide shows that way as the main action.
  const onlyStep=choices.length===1&&!roll&&!usable('reroll')&&!usable('penalty');
@@ -215,18 +232,42 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
    <div className="combat-arena">
     <div className="combat-arena-scroll" ref={arena}>
     <ol className="combat-timeline" aria-label="Combat sequence">{combatSteps.map((label, i) => <li key={label} className={`${i === step ? 'current' : ''} ${i < step ? 'complete' : ''}`} aria-current={i === step ? 'step' : undefined}><span>{i < step ? <Icon name="check" size={13} /> : `0${i + 1}`}</span><b>{b.kind !== 'pve' && i === 2 ? 'Armor & ranged' : label}</b></li>)}</ol>
-    <CombatScene state={state} busy={busy} presentation={presentation} live={live} intro={intro && presentation?.bossEntry} />
+    <CombatScene state={state} busy={busy} presentation={presentation} live={live} intro={intro && presentation?.bossEntry} enemyHealth={health} />
     <section className="combat-dice-table" aria-label="Dice tray" aria-busy={locked} ref={tray}>
      <div className="combat-tray-heading"><span>{shown ? <><HeroPortrait id={shown.heroId} small /><strong>{character(p, shown.heroId).name.split(' ')[0]}</strong><small>{a ? bots.includes(a.heroId) ? 'BOT ROLL' : 'PLAYER ROLL' : 'LAST ROLL'}</small></> : <><Icon name="spark" /><strong>Ready for the next attacker</strong></>}</span><span className="combat-tray-meta">{threat !== undefined && <ThreatLevel value={threat} compact greenEightOnly={!!greenEightOnly} />}<em>{a&&pool&&b.stage==='pool'?`${pool.total} SELECTED · ${Object.values(pool.available).reduce((sum,n)=>sum+n,0)} AVAILABLE`:shown ? `${shown.dice.filter(d => !d.removed).length} D8 ${a ? 'IN PLAY' : 'ROLLED'}` : 'D8 DICE'}</em></span></div>
      {channels.map(channel => {
-      const dice = shown?.dice.filter(d => d.color === channel.color) ?? [], hits = dice.filter(hit).length;
-      return <div key={channel.color} className={`combat-dice-lane ${channel.color}`}><div className="dice-lane-label"><Icon name={channel.icon} size={19} /><strong>{channel.title}</strong><small>{b.kind === 'pve' ? channel.brief : channel.pvpBrief}</small></div><div className="dice-lane-roll" style={{ '--dice': dice.length } as CSSProperties}>{dice.length ? dice.map((d, i) => <D8 key={`${shown!.heroId}:${b.round}:${d.id}`} die={d} hit={hit(d)} index={i} delay={landing(d)} selected={!!a && selectedIds.includes(d.id)} selectionOrder={selectedIds.indexOf(d.id) + 1 || undefined} source={sourceName(d)} disabled={locked || !a || !selectable(d)} animate={!!a && busy && thrown.includes(d.id)} onSelect={() => setSelected(ids => ids.includes(d.id) ? ids.filter(id => id !== d.id) : [...ids, d.id])} />) : <span className="dice-lane-empty">{a ? `No ${channel.color} dice prepared` : 'Awaiting dice'}</span>}</div><div className="dice-lane-count" aria-label={`${channel.title}: ${busy ? 'rolling' : hits} rolled hits`}><b>{busy ? '…' : <AnimatedValue value={hits} />}</b><small>HITS</small></div></div>;
+      const dice = shown?.dice.filter(d => d.color === channel.color) ?? [];
+      const marks: RollMark[] = dice.map(d => d.removed ? 'removed' : hit(d) ? 'hit' : 'miss');
+      const count = preparing ? preparing.kept[channel.color] : marks.filter(mark => mark === 'hit').length;
+      // A reroll leaves the other colors alone. If we missed the command, wait for the whole throw.
+      const rolling = busy && (!tossed?.length || dice.some(d => tossed.includes(d.id)));
+      const countLabel = preparing ? `${diceCount(count)} prepared` : rolling ? 'rolling' : `${count} rolled hits`;
+      const brief = b.kind === 'pve' ? channel.brief : channel.pvpBrief;
+      const scored = !rolling && !preparing && dice.length > 0 && dice.every(d => d.removed || d.value > 0);
+      return <div key={channel.color} className={`combat-dice-lane ${channel.color}`}>
+       <div className="dice-lane-label"><Icon name={channel.icon} size={19} /><strong title={brief}>{channel.title}</strong>
+        {scored ? <RollTally marks={marks} hits={count} title={channel.title} /> : <small>{brief}</small>}
+       </div>
+       <div className="dice-lane-roll" style={{ '--dice': dice.length } as CSSProperties}>
+        {dice.length ? dice.map((d, i) => <D8 key={`${shown!.heroId}:${b.round}:${d.id}`} die={d} hit={marks[i] === 'hit'} index={i} delay={landing(d)}
+         selected={!!a && selectedIds.includes(d.id)} selectionOrder={selectedIds.indexOf(d.id) + 1 || undefined} source={sourceName(d)}
+         omitted={!preparing ? undefined : preparing.omittedIds.has(d.id) ? 'Omitted' : preparing.penalties.includes(d.id) ? 'Equipment' : undefined}
+         highlighted={!!inspectedCard && inspectedCard === d.source && !busy}
+         disabled={locked || !a || !selectable(d)} animate={!!a && busy && thrown.includes(d.id)}
+         onSelect={() => setSelected(ids => ids.includes(d.id) ? ids.filter(id => id !== d.id) : [...ids, d.id])} />)
+         : <span className="dice-lane-empty">{!shown ? 'Awaiting dice' : preparing ? `No ${channel.color} dice prepared` : `No ${channel.color} dice`}</span>}
+       </div>
+       <div className="dice-lane-count" aria-label={`${channel.title}: ${countLabel}`} data-scored={scored && count > 0 || undefined}>
+        <b>{rolling ? '…' : <AnimatedValue key={preparing ? 'ready' : 'hits'} value={count} />}</b>
+        <small>{preparing ? 'D8' : !rolling && count === 1 ? 'HIT' : 'HITS'}</small>
+       </div>
+      </div>;
      })}
      <div className="combat-tray-note"><span><Icon name="target" size={13} />{shown ? `${shown.threat}+ scores a hit${greenEightOnly ? ' · green needs 8' : ''}` : 'One success = one hit'}</span><span>{a ? `${rerollsBlocked?'Normal rerolls blocked by Ghoul':`Rerolls ${Math.max(0, a.reroll)}`} · Attrition ${Math.max(0, a.attrition)}${activeHero?.curse ? ` · Curse −${activeHero.curse} on both` : ''}` : 'Hits are counted automatically'}</span></div>
     </section>
    <aside className="combat-ledger" aria-label="Battle totals">
     <div className={`combat-board-row ${duel ? 'versus' : ''}`} ref={board}>{(['horde', 'alliance'] as const).filter(f => b.kind !== 'pve' || f === b.first).map(f => {
-     return <CombatArea key={f} battle={b} side={f} deadlyPvp={state.variants?.deadlyPvp} forecast={forecast && f === forecast.side ? { lines: forecastLines(forecast), note: forecastNote(p, forecast) || carryWords(forecast) } : undefined} />;
+     return <CombatArea key={f} battle={b} side={f} deadlyPvp={state.variants?.deadlyPvp} forecast={forecast && f === forecast.side ? { round: forecast, lines: forecastLines(forecast), note: forecastNote(p, forecast) || carryWords(forecast) } : undefined} />;
     })}</div>
     {duelTokens && duel && <p className="combat-versus" role="status"><Icon name="swords" size={13} /><span>Melee + attrition: <b>Horde {duel.strike.horde}</b> · <b>Alliance {duel.strike.alliance}</b></span><em>{duelStands}</em></p>}
     <div className="combat-party"><h4>In this battle</h4>{b.participants.map(id => {
@@ -241,10 +282,27 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
    </div>
     <section className="combat-decisions" aria-label="Combat decisions" aria-busy={locked}>
      <div className="combat-decision-heading"><h4>Character sheet</h4><span>{botResponsePending?'Your reaction':b.stage==='over'?'Review the outcome':actingBot?'Bot turn':busy?'Rolling':presentation?.busy?'Battle in motion':autoStep?'Continues by itself':!legal.length?'Watching':'Your decision'}{powerCount?` · ${powerCount} ${powerCount===1?'power':'powers'} to use`:''}</span></div>
-     <CombatCharacterSheet state={state} skills={skills} dice={selectedIds} send={send} busy={locked} bots={bots} takeBack={takeBack}>
+     <CombatCharacterSheet state={state} skills={skills} dice={selectedIds} send={send} busy={locked} bots={bots} takeBack={takeBack} onInspectCard={inspectCard}>
      <div className="combat-phase-note"><div key={`${b.round}:${b.stage}`} className="phase-copy"><span className="sheet-eyebrow">{b.stage === 'over' ? 'BATTLE COMPLETE' : actingBot ? 'BOT TURN' : 'CURRENT STEP'}</span><h4>{b.stage==='over'?(b.winner==='draw'?'Draw':b.kind==='pve'?(b.winner===b.first?'Victory':'Defeat'):`${factionLabel(b.winner??'')} victory`):busy?'Rolling':fallen.length?`${fallenNames.join(' and ')} ${fallen.length>1?'have':'has'} fallen`:b.stage==='after-reroll'&&(b.kind!=='pve'||!effect)?'After rerolls':phaseLabel[b.stage]}</h4><p>{phaseGuidance}</p></div><span className={`combat-live-status ${automationPending || locked ? 'running' : ''}`} role="status"><i />{stateText}</span></div>
      <div className="combat-command-body">
-     {a&&pool&&b.stage==='pool'&&roll&&poolShown&&<fieldset className="combat-pool-builder" disabled={locked}><legend>Choose your dice pool</legend><div>{channels.map(({color})=><label className={color} key={color}><span>{color}</span><input aria-label={`Roll ${color} dice`} type="number" min={0} max={pool.maximum[color]} value={pool.kept[color]} onChange={e=>setOmit(v=>({...v,[color]:pool.available[color]-Math.max(0,Math.min(pool.maximum[color],Math.floor(Number(e.target.value)||0)))}))}/><small>of {pool.available[color]}</small></label>)}</div><p><strong>{pool.total} D8 selected</strong> · Rerolls {Math.max(0,a.reroll)} · Attrition {Math.max(0,a.attrition)}</p>{!!pool.penalties.length&&<p>{pool.penalties.length} dice removed by equipment before this pool.</p>}{activeHero&&(activeHero.stun||activeHero.curse)>0&&(pool.total<activeHero.stun*2?<p className="combat-pool-danger" role="status">Stun requires {activeHero.stun*2} dice. Confirming this pool defeats {character(p,activeHero.id).name.split(' ')[0]} immediately.</p>:<p>Stun / Curse: choose {Math.min(pool.total,activeHero.stun*2+activeHero.curse)} dice to remove before rolling.</p>)}</fieldset>}
+     {a && pool && b.stage === 'pool' && roll && poolShown && <fieldset className="combat-pool-builder" disabled={locked}>
+      <legend>Choose your dice pool</legend>
+      <div>{channels.map(({color}) => {
+       const value = pool.kept[color], max = pool.maximum[color];
+       const adjust = (n: number) => setOmit(v => ({ ...v, [color]: pool.available[color] - Math.max(0, Math.min(max, Math.floor(n) || 0)) }));
+       return <div className={`pool-stepper ${color}`} key={color}>
+        <span>{color} <small>of {pool.available[color]}</small></span>
+        <button type="button" disabled={!value} aria-label={`Remove one ${color} die`} onClick={() => adjust(value - 1)}>−</button>
+        <input aria-label={`Roll ${color} dice`} type="number" min={0} max={max} value={value} onChange={e => adjust(Number(e.target.value))} />
+        <button type="button" disabled={value >= max} aria-label={`Add one ${color} die`} onClick={() => adjust(value + 1)}>+</button>
+       </div>;
+      })}</div>
+      <p><strong>{pool.total} D8 selected</strong> · Rerolls {Math.max(0,a.reroll)} · Attrition {Math.max(0,a.attrition)}</p>
+      {!!pool.penalties.length && <p>{diceCount(pool.penalties.length)} removed by equipment before this pool.</p>}
+      {activeHero && impaired && (pool.total < activeHero.stun*2
+       ? <p className="combat-pool-danger" role="status">Stun requires {activeHero.stun*2} dice. Confirming this pool defeats {character(p,activeHero.id).name.split(' ')[0]} immediately.</p>
+       : <p>Stun / Curse: choose {Math.min(pool.total,activeHero.stun*2+activeHero.curse)} dice to remove before rolling.</p>)}
+     </fieldset>}
      {(forecast || duelTokens || spoken) && <p className={`combat-standing ${spoken ? 'spoken' : ''}`} aria-hidden="true"><Icon name={duel ? 'swords' : 'target'} size={13} /><span>{spoken || (forecast ? forecastSentence(forecast) : `Melee + attrition: Horde ${duel!.strike.horde} · Alliance ${duel!.strike.alliance} · ${duelStands}`)}</span></p>}
      {fallen.length > 0 && <p className="combat-warning" role="alert"><Icon name="heart" size={14} /><span><b>{fallenNames.join(' and ')} {fallen.length > 1 ? 'have' : 'has'} fallen.</b> Heal now with a power, or choose where {fallen.length > 1 ? 'each returns' : `${fallenNames[0]} returns`}: a fallen character leaves this fight.{waiting ? ` ${waiting} more ${waiting === 1 ? 'wound waits' : 'wounds wait'} to be assigned.` : ''}</span></p>}
      {result && <div className="combat-outcome" role="status" aria-label="Combat outcome"><strong>{result.title}</strong><ul>{result.lines.map(line => <li key={line}>{line}</li>)}</ul><p>{outcomeNext(p, state)}</p></div>}
@@ -258,6 +316,9 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
      <div className={`combat-action-row${usable('reroll') ? ' combat-reroll-row' : ''}`}>
       {rollCommand && <button className="gold-button combat-roll-button" disabled={locked} onClick={() => send(rollCommand)}><Icon name="spark" />{activeHero&&(activeHero.stun||activeHero.curse)>0?'Confirm pool · ':'Roll '}{pool?.total} D8 <Icon name="arrow" size={16} /></button>}
       {rollCommand&&!poolShown&&<button type="button" className="quiet-button combat-pool-toggle" disabled={locked} onClick={()=>setPoolOpen(true)}>Roll fewer dice</button>}
+      {rollCommand && poolShown && (poolOpen || Object.values(omit).some(Boolean)) &&
+       <button type="button" className="quiet-button combat-pool-toggle" disabled={locked}
+        onClick={() => { setOmit({ red: 0, blue: 0, green: 0 }); setPoolOpen(false); }}>Reset pool</button>}
       {botResponsePending&&<button className="gold-button" disabled={locked||!onPassHumanWindow} onClick={onPassHumanWindow}>Pass · continue bot turn</button>}
       {usable('reroll') && <><button className="gold-button" disabled={!canReroll || locked} onClick={() => { send({ type: 'reroll', dice: selectedIds }); setSelected([]); }}><Icon name="reset" />Reroll selected ({selectedIds.length})</button><button className="quiet-button" disabled={locked || !misses.length} title={misses.length ? undefined : 'No miss is left that can be rolled again'} onClick={() => setSelected(misses.slice(0, Math.max(0, a!.reroll)).map(d => d.id))}>Select misses</button></>}
       {extraRerolls.map(r => { const choice = trayChoice(r, selectedIds); return <button key={`${r.card}:${r.ability}`} className="gold-button combat-extra-reroll" disabled={!choice || locked} title={choice ? `${r.name}: these dice are rolled again, and may still be rerolled` : `Select ${trayLimit(r)} in the tray`} onClick={() => { if (choice) { send(choice); setSelected([]); } }}><Icon name="reset" />{r.name} · reroll selected ({selectedIds.length})<small>does not spend a reroll</small></button>; })}

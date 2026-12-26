@@ -37,7 +37,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 /** The host opens a room from the first screen and reads its code off the invite link. */
 async function openRoom() {
  render(<Campaign/>);
- fireEvent.click(screen.getByRole('radio', { name: /^Multiplayer/ }));
+ fireEvent.click(screen.getByRole('button', { name: 'Play online' }));
  fireEvent.change(screen.getByPlaceholderText('How the others will see you'), { target: { value: 'Ana' } });
  fireEvent.click(screen.getByRole('button', { name: /Create the room/ }));
  const link = await screen.findByLabelText('Invite link') as HTMLInputElement;
@@ -48,6 +48,7 @@ const seat = (id: string) => screen.getByRole('button', { name: new RegExp(`^${n
 describe('the first choice: one device or multiplayer', () => {
  it('offers both, with the single-player setup as it was', () => {
   render(<Campaign/>);
+  fireEvent.click(screen.getByRole('button', { name: 'Set up a campaign' }));
   expect(screen.getByRole('radio', { name: /^Single player/ }).getAttribute('aria-checked')).toBe('true');
   expect(screen.getByRole('navigation', { name: 'Setup steps' })).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: /^Multiplayer/ }));
@@ -57,7 +58,7 @@ describe('the first choice: one device or multiplayer', () => {
  });
  it('gives three players three seats against three bots, and both factions to players against players', () => {
   render(<Campaign/>);
-  fireEvent.click(screen.getByRole('radio', { name: /^Multiplayer/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play online' }));
   const selects = () => screen.getAllByRole('combobox').filter(s => /character/.test(s.getAttribute('aria-label') ?? '')).length;
   expect(selects()).toBe(4);
   fireEvent.click(screen.getByRole('radio', { name: /^3 players vs 3 bots/ }));
@@ -103,8 +104,9 @@ describe('an online table', () => {
   fireEvent.click(screen.getByRole('button', { name: /Begin the campaign/ }));
   fireEvent.click(await screen.findByText(`ONLINE · ${room}`));
   fireEvent.click(screen.getByRole('button', { name: 'Leave this table' }));
-  expect(await screen.findByText('Your adventure begins here.')).toBeTruthy();
-  expect(screen.getByText('LOCAL GAME')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Lordaeron' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Quick start' })).toBeTruthy();
+  expect(screen.queryByText(/ONLINE ·/)).toBeNull();
  });
  it('shows a guest what the host sees of the bots: one thinking, then its move with the reason', async () => {
   // The table announces what happens, as it does by default outside the tests.

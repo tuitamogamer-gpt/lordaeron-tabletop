@@ -49,3 +49,7 @@ export const LYING_BOX = (() => {
  return { x, y, width: Math.ceil(nearRight[0]) + 1 - x, height: Math.ceil(nearRight[1]) + 1 - y };
 })();
 export const FLAT_RELIEF = '/assets/warcraft/lordaeron-relief-v3.webp', LYING_RELIEF = '/assets/warcraft/lordaeron-relief-v3-lying.webp';
+export const RAISED_KEY = 'lordaeron-board-raised';
+export function loadRaised() {
+ try { return localStorage.getItem(RAISED_KEY) !== 'flat'; } catch { return true; }
+}

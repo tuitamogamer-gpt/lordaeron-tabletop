@@ -8,6 +8,8 @@ import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import App from './Campaign';
 import AppErrorBoundary, { announceUpdate, reloadForUpdate } from './campaign/AppErrorBoundary';
+import './campaign/map-navigation.css';
+import './campaign/checkpoints.css';
 import './styles.css';
 import './campaign/styles.css';
 import './campaign/design-system.css';
@@ -65,12 +67,27 @@ import './campaign/battle-motion.css';
 import './campaign/combat-room.css';
 import './campaign/play-table.css';
 import './campaign/action-dialogs.css';
+import './campaign/party-setup.css';
+import './campaign/kingdom.css';
+import './campaign/market-table.css';
+import './campaign/table-feel.css';
+import './campaign/combat-feedback.css';
 import './campaign/clean-layout.css';
+import { useReducedMotion } from './campaign/useReducedMotion';
+
+function MotionPreference() {
+ const reduced = useReducedMotion();
+ React.useLayoutEffect(() => {
+  document.documentElement.toggleAttribute('data-reduce-motion', reduced);
+ }, [reduced]);
+ return null;
+}
 
 const practice = new URLSearchParams(window.location.search).get('preview') === 'combat';
 const BattlePreview = React.lazy(() => import('./campaign/BattlePreview'));
 // After a deployment, an open tab can ask for code chunks the server no longer has; reload once and resume from the autosave.
 window.addEventListener('vite:preloadError',event=>{if(reloadForUpdate()){event.preventDefault();announceUpdate();}});
 createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary>
+ <MotionPreference/>
  {practice ? <React.Suspense fallback={<div role="status">Preparing combat…</div>}><BattlePreview /></React.Suspense> : <App />}
 </AppErrorBoundary></React.StrictMode>);

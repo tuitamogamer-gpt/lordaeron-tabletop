@@ -180,6 +180,7 @@ describe('at the table, with a faction of one’s own', () => {
   localStorage.setItem('lordaeron-pace-v1', 'off'); localStorage.setItem('lordaeron-bots-auto-v1', 'on');
   planner.plan.mockResolvedValue(undefined); planner.counsel.mockResolvedValue([]);
   await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Set up a campaign' }));
   set(); next(); next(); next();
   await act(async () => { begin(); });
   await wait(600);

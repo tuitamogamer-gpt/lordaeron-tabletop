@@ -1,40 +1,110 @@
-import { BASE_PACK as p } from '../data/base';
-import { Icon } from '../components';
-import { FactionCrest } from './Art';
+import { useId, useState } from 'react';
+import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Dices, FolderOpen, Map, ScrollText, Settings2, Swords, Users } from 'lucide-react';
+import { BASE_PACK as p, DEFAULT_SETUP } from '../data/base';
+import { character, RULES_REVISION } from '../rules/common';
+import type { Setup } from '../rules/model';
+import { Modal } from '../components';
 import { counterOf } from './scan-assets';
+import { SoundToggle } from './audio';
+import KingdomScene from './KingdomScene';
+import FullscreenButton from './FullscreenButton';
 
-const SIDES = ['horde', 'alliance'] as const;
-/** "Lord Kazzak, Nefarian or Kel’Thuzad": the Overlords of the box, as a sentence names them. */
-const overlords = p.overlords.map(o => o.name), named = `${overlords.slice(0, -1).join(', ')} or ${overlords.at(-1)}`;
+const party = DEFAULT_SETUP.roster.map(id => character(p, id));
+const overlords = p.overlords.map(o => o.name);
+const named = `${overlords.slice(0, -1).join(', ')} or ${overlords.at(-1)}`;
+const boss = p.overlords.find(o => o.id === DEFAULT_SETUP.overlord)!;
 
-/**
- * The page a player lands on while no campaign is laid out: what setting one up asks, where to begin, and who is in the box.
- * The setup itself opens over it on a first visit; this is what stays when that is closed.
- */
-export function Welcome({ onSetup, onRules, onSaves, onOnline }: { onSetup: () => void; onRules: () => void; onSaves: () => void; /** Open a table for friends, or join one: the multiplayer game. */ onOnline?: () => void }) {
- return <section className="campaign-welcome" aria-labelledby="welcome-title">
-  <div className="welcome-intro">
-   <div className="welcome-crests" aria-hidden="true"><FactionCrest faction="horde"/><i/><FactionCrest faction="alliance"/></div>
-   <span className="sheet-eyebrow">A WAR OF TWO FACTIONS</span>
-   <h2 id="welcome-title">Your adventure begins here.</h2>
-   <p>Lead the Horde or the Alliance. Complete quests, grow stronger and hunt down the Overlord.</p>
-   <div className="welcome-actions">
-    <button className="gold-button" onClick={onSetup}>Set up a campaign <Icon name="arrow"/></button>
-    {onOnline && <button className="quiet-button welcome-online" onClick={onOnline}><Icon name="users" size={16}/>Play online with friends</button>}
+interface WelcomeProps {
+ onSetup: () => void;
+ onRules: () => void;
+ onSaves: () => void;
+ onOnline?: () => void;
+ startingHero?: string;
+ onChooseHero?: (id: string) => void;
+ onStart?: (setup: Setup, human: string, bots: string[]) => void;
+ onResume?: () => void;
+ onLibrary?: () => void;
+ onHeroes?: () => void;
+ covered?: boolean;
+}
+
+function QuickStart({ onStart, startingHero, onChooseHero }: Pick<WelcomeProps, 'startingHero' | 'onChooseHero'> & { onStart: NonNullable<WelcomeProps['onStart']> }) {
+ const id = useId();
+ const [seat, setSeat] = useState(() => Math.max(0, party.findIndex(hero => hero.id === startingHero)));
+ const hero = party[seat];
+ function choose(offset: number) {
+  const next = (seat + offset + party.length) % party.length;
+  setSeat(next);
+  onChooseHero?.(party[next].id);
+ }
+ function play() {
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  const setup = { ...DEFAULT_SETUP, seed, variants: { rules: RULES_REVISION, overlordOnly: false } };
+  onStart(setup, hero.id, setup.roster.filter(id => id !== hero.id));
+ }
+ return <div className="realm-quick">
+  <button className="realm-start" onClick={play} aria-describedby={id}><Swords aria-hidden="true" size={23}/>Quick start</button>
+  <div className="realm-hero" role="group" aria-label="Quick start hero" onKeyDown={e => {
+   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+   e.preventDefault();
+   choose(e.key === 'ArrowRight' ? 1 : -1);
+  }}>
+   <button aria-label="Previous hero" onClick={() => choose(-1)}><ChevronLeft size={18}/></button>
+   <div id={id} aria-live="polite" aria-atomic="true">
+    <img key={hero.id} src={counterOf(hero.id)} alt="" width="38" height="38"/>
+    <div><strong>{hero.name}</strong><small><span>{hero.faction} {hero.classId}</span> <i/> 3 vs 3</small></div>
+    <span className="setup-sr">Five AI heroes. Defeat {boss.name} before the final battle after turn 30. Horde moves first.</span>
    </div>
-   <div className="welcome-tools">
-    <button onClick={onRules}><Icon name="book" size={15}/>Read the rules</button>
-    <button onClick={onSaves}><Icon name="upload" size={15}/>Open a saved game</button>
+   <button aria-label="Next hero" onClick={() => choose(1)}><ChevronRight size={18}/></button>
+  </div>
+ </div>;
+}
+
+export function Welcome({ onSetup, onRules, onSaves, onOnline, onStart, onLibrary, onHeroes, onResume, startingHero, onChooseHero, covered = false }: WelcomeProps) {
+ const [guide, setGuide] = useState(false);
+ return <section className="realm" aria-labelledby="realm-title">
+  <KingdomScene covered={covered || guide}/>
+  <div className="realm-utilities">
+   <SoundToggle/>
+   <FullscreenButton/>
+   <button className="realm-icon" onClick={onSaves} aria-label="Settings" title="Settings and saves"><Settings2 size={19}/></button>
+  </div>
+  <div className="realm-menu">
+   <header className="realm-insignia">
+    <img src="/icons/kingdom.svg" alt="" draggable={false}/>
+    <h1 id="realm-title">Lordaeron</h1>
+    <p><i/>A war of two factions<i/></p>
+   </header>
+   <nav className="realm-options" aria-label="Play">
+    {onResume ? <button className="realm-start" onClick={onResume}><Map aria-hidden="true" size={22}/>Resume campaign</button> : onStart && <QuickStart onStart={onStart} startingHero={startingHero} onChooseHero={onChooseHero}/>}
+    <div className="realm-modes">
+     <button onClick={onSetup}><ScrollText aria-hidden="true"/>Set up a campaign</button>
+     {onOnline && <button onClick={onOnline}><Users aria-hidden="true"/>Play online</button>}
+     <a href="?preview=combat" target="_blank" rel="noopener"><Dices aria-hidden="true"/>Combat practice<ArrowUpRight aria-hidden="true"/></a>
+    </div>
+   </nav>
+  </div>
+  <nav className="realm-tools" aria-label="Game reference and saves">
+   <button onClick={onSaves}><FolderOpen size={17} aria-hidden="true"/>Open a saved game</button>
+   <button onClick={() => setGuide(true)}><BookOpen size={17} aria-hidden="true"/>How to play</button>
+   {onLibrary && <button onClick={onLibrary}>Card library</button>}
+   {onHeroes && <button onClick={onHeroes}>Heroes</button>}
+  </nav>
+  {guide && <Modal title="How to play" className="realm-guide" onClose={() => setGuide(false)}>
+   <div className="dialog-content">
+    <p>Lead the Horde or the Alliance. Complete quests to earn experience, equip your heroes and defeat the Overlord before your rivals do.</p>
+    <ol className="welcome-steps" aria-label="Setting up a campaign">
+     <li><b>1</b><strong>Set the table</strong><span>Choose four or six characters. Control one hero, one faction or the whole table.</span></li>
+     <li><b>2</b><strong>Gather your party</strong><span>Choose two or three heroes per faction. Each class can appear only once.</span></li>
+     <li><b>3</b><strong>Choose the Overlord</strong><span>{named}: the first faction to defeat him wins.</span></li>
+    </ol>
+    <div className="welcome-roster">
+     <div className="welcome-cast" aria-hidden="true">{['horde', 'alliance'].map(side => <span key={side} className={side}>{p.characters.filter(c => c.faction === side).map(c => <img key={c.id} src={counterOf(c.id)} alt="" draggable={false}/>)}</span>)}</div>
+     <small className="welcome-count">{p.characters.length} characters · {new Set(p.characters.map(c => c.classId)).size} classes · {p.overlords.length} Overlords · 30 turns</small>
+    </div>
+    <p><strong>Your first turn</strong> · Each hero has two actions. Pick a nearby quest from your journal and travel to its region. Use Challenge there to fight, or choose Hint for advice. After turn 30, surviving factions face each other if the Overlord still stands.</p>
+    <button className="gold-button" onClick={() => { setGuide(false); onRules(); }}>Read the rules</button>
    </div>
-  </div>
-  <ol className="welcome-steps" aria-label="Setting up a campaign">
-   <li><b>1</b><strong>Set the table</strong><span>Choose four or six characters. Play a hero, a faction or the whole table.</span></li>
-   <li><b>2</b><strong>Gather your party</strong><span>Two or three heroes for each faction, every one of a different class.</span></li>
-   <li><b>3</b><strong>Choose the Overlord</strong><span>{named}: the first faction to defeat him wins.</span></li>
-  </ol>
-  <div className="welcome-roster">
-   <div className="welcome-cast" aria-hidden="true">{SIDES.map(side => <span key={side} className={side}>{p.characters.filter(c => c.faction === side).map(c => <img key={c.id} src={counterOf(c.id)} alt="" draggable={false}/>)}</span>)}</div>
-   <small className="welcome-count">{p.characters.length} characters · {new Set(p.characters.map(c => c.classId)).size} classes · {p.overlords.length} Overlords · 30 turns</small>
-  </div>
+  </Modal>}
  </section>;
 }

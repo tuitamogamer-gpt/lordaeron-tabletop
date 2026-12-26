@@ -15,6 +15,24 @@ function stage() {
 }
 
 describe('combat practice', () => {
+ it('shows per-die odds and locks the chosen target until the roll is resolved', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  vi.spyOn(Math, 'random').mockReturnValue(.75);
+  render(<BattlePreview />);
+  const target = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Practice hit target' });
+  expect(screen.getByText('50% per die')).toBeTruthy();
+  fireEvent.change(target, { target: { value: '8' } });
+  expect(screen.getByText('12.5% per die')).toBeTruthy();
+  click('Roll 4 dice');
+  expect(target.disabled).toBe(true);
+  expect(screen.getAllByRole('button', { name: 'red D8 7, miss' })).toHaveLength(4);
+  click('Resolve');
+  expect(target.disabled).toBe(false);
+  fireEvent.change(target, { target: { value: '6' } });
+  expect(screen.getAllByRole('button', { name: 'red D8 prepared, ready' })).toHaveLength(4);
+  click('Roll 4 dice');
+  expect(screen.getAllByRole('button', { name: 'red D8 7, hit' })).toHaveLength(4);
+ });
  it('lets the player choose a move and watch a full exchange without rolling', () => {
   render(<BattlePreview />);
   expect(screen.getByRole('link', { name: 'Back to game' }).getAttribute('href')).toBe('./');

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { beforeEach,afterEach,describe,it,expect,vi } from 'vitest';
-import { cleanup,fireEvent,render,screen,within } from '@testing-library/react';
+import { act,cleanup,fireEvent,render,screen,within } from '@testing-library/react';
 import Campaign from '../src/Campaign';
 import CampaignSetup, { setupErrors } from '../src/campaign/CampaignSetup';
 import CharacterSheet, { startingHero } from '../src/campaign/CharacterSheet';
@@ -23,7 +23,10 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 const next=()=>fireEvent.click(screen.getByRole('button',{name:/^Continue/}));
 describe('guided campaign setup',()=>{
  it('opens for a fresh browser and does not save a placeholder campaign',()=>{
-  render(<Campaign/>);expect(screen.getByRole('dialog',{name:'New campaign'})).toBeTruthy();
+  render(<Campaign/>);
+  expect(screen.getByRole('button',{name:'Quick start'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Set up a campaign'}));
+  expect(screen.getByRole('dialog',{name:'New campaign'})).toBeTruthy();
   expect(localStorage.getItem('lordaeron-base-save-v7')).toBeNull();
   expect(screen.queryByRole('region',{name:'Map of Lordaeron'})).toBeNull();
  });
@@ -81,6 +84,46 @@ describe('on-demand game panels',()=>{
   expect(within(journal).getByRole('button',{name:`${q.name}: show on map`})).toBeTruthy();
   fireEvent.click(within(journal).getByRole('button',{name:`Open ${q.name}`}));
   expect(screen.getByRole('dialog',{name:q.name})).toBeTruthy();
+ });
+ it('previews a journal objective without displacing the selected region or spending an action',()=>{
+  const initial=createGame(p,DEFAULT_SETUP),send=vi.fn();
+  const {container}=render(<Table initial={initial} send={send}/>);
+  const current=()=>container.querySelector('.map-field.selected')?.getAttribute('data-region');
+  const previous=current(),entry=container.querySelector<HTMLButtonElement>('.rail-quest')!;
+  act(()=>entry.focus());
+  expect(container.querySelector('.quest-peek')).toBeTruthy();
+  expect(current()).toBe(previous);
+  act(()=>entry.blur());
+  expect(container.querySelector('.quest-peek')).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+ });
+ it('deals both factions in order, changes layout and locates the chosen card without committing a move',()=>{
+  const initial=createGame(p,DEFAULT_SETUP),send=vi.fn(),{container}=render(<Table initial={initial} send={send}/>);
+  fireEvent.click(screen.getByRole('button',{name:'All quests'}));
+  for(const side of ['horde','alliance']){
+   const cards=container.querySelectorAll(`.quest-hand.${side} .read-quest`);
+   const expected=initial.quests.map(id=>p.quests.find(q=>q.id===id)!).filter(q=>q.faction===side);
+   expect(Array.from(cards,c=>c.getAttribute('aria-label'))).toEqual(expected.map(q=>`Quest details: ${q.name}`));
+  }
+  const panel=screen.getByRole('dialog',{name:'Quests'});
+  fireEvent.click(within(panel).getByRole('button',{name:'List'}));
+  expect(panel.querySelectorAll('.table-quest')).toHaveLength(initial.quests.length);
+  fireEvent.click(within(panel).getByRole('button',{name:'Cards'}));
+  fireEvent.click(panel.querySelector('.quest-hand.horde .find-quest')!);
+  expect(panel.isConnected).toBe(false);
+  expect(container.querySelector('.rail-quest[aria-pressed=true]')).toBeTruthy();
+  expect(container.querySelector('.map-field.selected.quest-target')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+ });
+ it('keeps both action tokens on the table and turns over only those spent',()=>{
+  const initial=createGame(p,DEFAULT_SETUP);
+  const {container,rerender}=render(<Table initial={initial}/>);
+  for(const left of [2,1,0]){
+   initial.heroes[0].actions=left;
+   rerender(<Table initial={initial}/>);
+   expect(container.querySelectorAll('.turn-disc')).toHaveLength(2);
+   expect(container.querySelectorAll('.turn-disc[data-spent=true]')).toHaveLength(2-left);
+  }
  });
  it('offers a direct handover from AI to the player for the selected character',()=>{
   const initial=createGame(p,DEFAULT_SETUP),takeControl=vi.fn(),id=initial.heroes[0].id;render(<Table initial={initial} bots={[id]} takeControl={takeControl}/>);

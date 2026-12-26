@@ -1,0 +1,124 @@
+/* Face-up items stay in the order dealt, on both sides of the Town action. */
+.workspace-merchant .market-heading {
+ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+ gap:8px 18px; padding:4px 2px 16px;
+}
+.workspace-merchant .market-heading h3 {margin:0 0 4px}
+.workspace-merchant .market-heading p {margin:0; font-size:13px}
+.workspace-merchant .merchant-status {margin:0; gap:24px; flex-wrap:wrap}
+.workspace-merchant .market-purse {
+ display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 9px;
+ color:#f4d498; font:600 14px var(--serif);
+}
+.market-purse .game-icon {grid-row:1/3}
+.market-purse small {font:500 12px var(--sans); color:#c2cebd}
+.workspace-merchant .market-heading .shop-availability {width:100%; color:#edc88e}
+.workspace-merchant .loadout-pagination {
+ display:flex; align-items:center; justify-content:space-between; margin:0 0 10px;
+ font:500 13px var(--sans); color:#dfcdac;
+}
+
+.workspace-modal .merchant-stock.market-row,
+.campaign-app dialog.town-modal .town-flow>.town-card-grid.market-row {
+ --table-edge:#91714280;
+ display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
+ gap:clamp(7px,1vw,16px); padding:14px 12px 12px; margin:0; list-style:none;
+ background:
+  radial-gradient(ellipse at 50% -20%,#201b15a1,#110f0cdb 95%),
+  url('/assets/warcraft/walnut-table.webp') center/cover #211911;
+ border:1px solid var(--table-edge); border-radius:7px;
+ box-shadow:inset 0 0 32px #040705a6, inset 0 1px #ffde9b1c, 0 1px #d7b88c12;
+}
+.market-item {display:grid; gap:7px; min-width:0; text-align:center}
+.market-item .card-thumbnail {
+ height:auto; aspect-ratio:2/3; max-height:clamp(210px,calc(100dvh - 390px),342px);
+ justify-self:center;
+}
+.market-row .card-thumbnail .card-portrait-face {filter:drop-shadow(1px 5px 4px #0009)}
+.market-item .town-fit {font:500 12px/1.35 var(--sans); color:#b7cfb6; text-wrap:balance}
+.market-item .town-fit:is(.none,.level) {color:#c3b498}
+.market-row .market-price {
+ display:flex; align-items:center; justify-content:space-between; gap:4px; width:100%;
+ font:600 13px/1.2 var(--sans); color:#f3d290; font-variant-numeric:tabular-nums;
+}
+.market-price strong {display:flex; align-items:center; gap:5px; white-space:nowrap; font-weight:600}
+.market-price small {font:500 12px/1.2 var(--sans); color:#a8dfbb; white-space:nowrap}
+.market-price[data-short=true] small {color:#f0ac92}
+.market-item .market-price {padding:6px; border-block:1px solid #e5bf7529}
+.market-item:focus-within .market-price {border-color:#caa76a}
+.workspace-merchant .item-deck-counts {
+ flex-wrap:wrap; justify-content:center; gap:8px clamp(20px,4vw,65px);
+ margin:0; padding:12px 0 2px; border:0;
+}
+.workspace-merchant .item-deck-counts>span {gap:9px; font-size:12px}
+.workspace-merchant .item-deck-counts strong {font-size:16px}
+.workspace-merchant .item-deck-counts b {font-size:19px}
+.workspace-merchant .market-empty {text-align:center; padding:24px 0; color:#cfbf9f}
+
+.campaign-app dialog.town-modal .town-flow .market-row .town-card-entry>button.quiet-button {
+ padding:7px 8px; min-height:40px; margin:0;
+}
+.campaign-app dialog.town-modal .town-flow .market-row .town-card-entry>button.quiet-button:disabled {
+ color:inherit; opacity:1; filter:none; border-color:#8c725055; background:#151a19;
+}
+.market-row button:disabled .market-price strong {color:#cbbea3}
+.market-row button:disabled .market-price .game-icon {filter:saturate(.6)}
+.town-modal .market-price strong {gap:4px}
+.town-modal .market-row .market-price {font-size:12px}
+.town-modal .market-price small {font-size:11px}
+
+@media (min-width:981px) {
+ .campaign-app dialog.town-modal .town-flow>.town-card-grid.market-row {grid-template-rows:minmax(252px,1fr)}
+}
+@media (min-width:981px) and (max-width:1180px) {
+ .town-modal .market-price .game-icon {display:none}
+ .town-modal .market-row .market-price {justify-content:center; gap:8px}
+}
+@media (max-width:980px) {
+ .workspace-modal .workspace-merchant {padding:14px}
+ .workspace-merchant .merchant-status {width:100%; gap:10px}
+ .workspace-merchant .market-heading h3 {font-size:20px}
+ .workspace-modal .merchant-stock.market-row,
+ .campaign-app dialog.town-modal .town-flow>.town-card-grid.market-row {
+  grid-template-columns:none; grid-template-rows:auto; grid-auto-flow:column;
+  grid-auto-columns:clamp(158px,50vw,204px); grid-auto-rows:auto; align-content:safe center;
+  overflow:auto; scroll-snap-type:x proximity; scroll-padding-inline:12px;
+  overscroll-behavior-inline:contain; scrollbar-width:thin; scrollbar-color:#987644 #0f1716;
+ }
+ .market-row>li,.market-row>.town-card-entry {scroll-snap-align:start}
+ .market-item .card-thumbnail {max-height:290px}
+ .campaign-app dialog.town-modal .town-flow>.town-card-grid.market-row:has(.town-empty-shelf) {
+  grid-auto-flow:row; grid-template-columns:1fr;
+ }
+ .campaign-app dialog.town-modal .town-flow .market-row .town-card-entry {
+  height:clamp(240px,calc(100dvh - 382px),407px);
+ }
+ .campaign-app dialog.town-modal .town-flow .market-row .town-card-entry>button.quiet-button {padding-inline:5px}
+ .workspace-merchant .item-deck-counts {justify-content:space-around}
+}
+@media (max-width:545px) {
+ .workspace-merchant .merchant-status .gold-button {width:100%; justify-content:center}
+ .market-item .card-thumbnail {max-height:clamp(204px,calc(100dvh - 590px),290px)}
+ .workspace-merchant .item-deck-counts {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 14px}
+ .workspace-merchant .item-deck-counts>span {font-size:11px; gap:6px}
+ .workspace-merchant .item-deck-counts strong {margin-left:auto}
+}
+
+@media (prefers-reduced-motion:no-preference) {
+ .market-row>:is(li,.town-card-entry) {animation:market-lay-down .25s cubic-bezier(.23,.8,.3,1) backwards}
+ .market-row>:nth-child(2) {animation-delay:32ms}
+ .market-row>:nth-child(3) {animation-delay:64ms}
+ .market-row>:nth-child(4) {animation-delay:96ms}
+ .market-row>:nth-child(5) {animation-delay:128ms}
+ .market-row>:nth-child(6) {animation-delay:160ms}
+ .market-row .card-thumbnail {transition:translate .16s ease-out, box-shadow .16s, border-color .16s}
+ .market-row .card-thumbnail:focus-visible {translate:0 -5px}
+ @media (hover:hover) {
+  .market-row .card-thumbnail:hover {translate:0 -5px}
+ }
+ .market-row .card-thumbnail:active {translate:0 -1px}
+}
+@keyframes market-lay-down {
+ from {opacity:0; transform:translate(12px,-8px) rotate(1.25deg)}
+ to {opacity:1; transform:none}
+}

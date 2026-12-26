@@ -1,0 +1,226 @@
+/* Follow the journey from the title landscape to the council room as the draft begins. */
+.campaign-app .setup-opening .setup-rail {
+ background:
+  linear-gradient(180deg, #06171eef, #07141a50 23%, transparent 48%, #031115dd 77%, #061417),
+  url('/assets/chronicle/approach.webp') 84% 46% / cover;
+}
+@media (max-width: 900px) {
+ .campaign-app .setup-opening .setup-rail {
+  background:
+   linear-gradient(90deg, #031115fa, #061419aa 52%, transparent),
+   url('/assets/chronicle/approach.webp') 74% 46% / cover;
+ }
+}
+
+/* The same gold seal marks a selected rule, seat or party size. */
+.campaign-app .setup-flow :is(.table-size-options, .setup-control-options, .setup-ending) > button {
+ position: relative;
+}
+.campaign-app .setup-flow :is(.table-size-options, .setup-control-options, .setup-ending) > :is([aria-pressed=true], [aria-checked=true]) {
+ border-color: #e1b866;
+ background: linear-gradient(140deg, #5943247a, #33341e55), #142423;
+ box-shadow: inset 0 0 18px #d7aa5712;
+}
+.campaign-app .setup-flow :is(.table-size-options, .setup-control-options, .setup-ending) > :is([aria-pressed=true], [aria-checked=true])::after {
+ content: "";
+ position: absolute;
+ width: 16px;
+ height: 16px;
+ top: -5px;
+ right: -4px;
+ border-radius: 50%;
+ background: #efcb7f url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m4 8 3 3 5-6' fill='none' stroke='%232a2112' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7'/%3E%3C/svg%3E") center/cover;
+ box-shadow: 0 1px 4px #000a;
+}
+.campaign-app .setup-flow .setup-table-grid { padding: 6px; }
+.campaign-app .setup-flow .setup-control-party img { width: clamp(12px, 5.1cqw, 22px); }
+.campaign-app .setup-flow .setup-switch > input:checked { background: #9e793a; }
+.campaign-app .setup-flow .setup-stage-content :is(button, input, select):focus-visible {
+ outline: 2px solid #f9e4ac;
+ outline-offset: 2px;
+}
+.campaign-app .setup-flow .setup-steps > button:focus-visible { outline-offset: -2px; }
+.campaign-app .setup-flow .setup-footer > a {
+ display: inline-flex;
+ align-items: center;
+ gap: 6px;
+ min-height: 36px;
+ color: #cfbc92;
+ text-decoration: none;
+}
+.campaign-app .setup-flow .setup-footer > a:hover { color: #ffe6a9; }
+.campaign-app .setup-flow .setup-footer > a > svg { color: #e2b973; }
+
+/* Draft controls stay in reach when the list of heroes scrolls. */
+.setup-stage-1 .setup-stage-heading {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) auto;
+ column-gap: 12px;
+ align-items: center;
+}
+.setup-stage-1 .setup-stage-heading p { grid-column: 1 / -1; }
+.setup-stage-1 .draft-actions {
+ grid-column: 2;
+ grid-row: 1 / 3;
+ display: flex;
+ gap: 6px;
+}
+.campaign-app .setup-flow :is(.draft-actions, .seed-picker) button {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 8px;
+ min-height: 37px;
+ padding: 7px 11px;
+ color: #efdcad;
+ background: #162c2e;
+ border: 1px solid #91784d;
+ border-radius: 5px;
+ font: 600 12px/1.3 var(--sans);
+}
+.campaign-app .setup-flow :is(.draft-actions, .seed-picker) button:hover { background: #253f3d; border-color: #f0c57b; }
+.campaign-app .setup-flow :is(.draft-actions, .seed-picker) button svg { color: #eac373; }
+.campaign-app .setup-flow .draft-factions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.campaign-app .setup-flow .draft-factions > section { container-type: inline-size; min-width: 0; background-color: #0c191a; }
+.campaign-app .setup-flow .draft-factions > section > header { border-radius: 7px 7px 0 0; }
+.campaign-app .setup-flow .draft-factions > section:first-child > header { background: linear-gradient(90deg, #722d2180, #37181812), #171915; }
+.campaign-app .setup-flow .draft-factions > section:last-child > header { background: linear-gradient(90deg, #214b7580, #162b4212), #111d20; }
+.campaign-app .setup-flow .draft-factions > section > div { grid-template-columns: 1fr; }
+@container (min-width: 423px) {
+ .campaign-app .setup-flow .draft-factions > section > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.campaign-app .setup-flow .draft-factions button { gap: 8px; }
+.campaign-app .setup-flow .draft-factions button small { gap: 6px; }
+.campaign-app .setup-flow .draft-factions button strong { overflow-wrap: anywhere; }
+.campaign-app .setup-flow .draft-factions button:disabled { border-style: solid; border-color: #66858436; }
+.campaign-app .setup-flow .draft-factions button[aria-pressed=true] { background: linear-gradient(110deg, #44351e, #222f28); }
+.campaign-app .setup-flow .draft-factions button.yours { box-shadow: 0 0 0 1px #ffdc8f, 0 0 16px #e7b75f38; }
+.campaign-app .setup-flow .draft-factions button:not(:disabled)[aria-pressed=false] { border: 1px dashed #72bbb0; background: #133333; }
+.campaign-app .setup-flow .draft-factions button:not(:disabled)[aria-pressed=false]:hover { border-style: solid; background: #204542; }
+.campaign-app .setup-flow .draft-factions button em { color: #ffcab7; }
+.campaign-app .setup-flow .setup-draft-footer > p { color: #c2cbbb; }
+.campaign-app .setup-flow .setup-draft-footer .setting-row select {
+ background: #102628;
+ min-height: 40px;
+ cursor: pointer;
+}
+.campaign-app .setup-flow .setup-page .boss-selection > button.selected { box-shadow: inset 0 -10px 34px #d3a34c18; }
+.campaign-app .setup-flow .setup-page .boss-selection .boss-stats > span { background: #0818189e; }
+.campaign-app .setup-flow .setup-page .boss-selection .boss-stats b { font-variant-numeric: tabular-nums; }
+.campaign-app .setup-flow .setup-stage-3 .setup-review-panel { padding-inline: 2px; }
+.campaign-app .setup-flow .setup-shuffle-copy .seed-picker {
+ display: flex;
+ gap: 12px;
+ align-items: end;
+ flex-wrap: wrap;
+ margin: 18px 0 8px;
+}
+.campaign-app .setup-flow .setup-shuffle-copy .seed-label {
+ display: grid;
+ gap: 7px;
+ flex: 1 1 165px;
+ margin: 0;
+}
+.campaign-app .setup-flow .setup-shuffle-copy .seed-label input { width: 100%; min-width: 0; max-width: none; min-height: 40px; font-variant-numeric: tabular-nums; }
+.campaign-app .setup-flow .seed-picker button { min-height: 40px; }
+
+/* Treat the art and the rule as one choice, even when the layout changes. */
+@media (prefers-reduced-motion: no-preference) {
+ .setup-flow .setup-quick-player, .setup-flow .setup-boss-rule > div { animation: party-appear 240ms ease-out; }
+ .setup-flow .draft-factions button[aria-pressed=true] > svg { animation: party-confirm 260ms ease-out; }
+ .campaign-app .setup-flow .setup-page .boss-selection .boss-portrait { transition: transform 420ms, filter 300ms; }
+ .campaign-app .setup-flow .setup-page .boss-selection > button:is(:hover, :focus-visible) .boss-portrait { transform: scale(1.04); filter: none; }
+}
+@keyframes party-appear { from { opacity: .55; transform: translateY(5px); } }
+@keyframes party-confirm { 0% { transform: scale(.45); } 60% { transform: scale(1.13); } }
+
+@media (min-width: 901px) and (max-width: 1180px) {
+ .campaign-app .setup-flow .setup-rail { padding-inline: 12px; }
+ .campaign-app .setup-flow:not(.setup-opening) .setup-rail-brand strong { font-size: 26px; }
+ .campaign-app .setup-flow .setup-page { padding-inline: 17px; }
+ .campaign-app .setup-flow .setup-summary { grid-template-columns: 1fr 1fr; }
+ .campaign-app .setup-flow .setup-checklist { grid-template-columns: 1fr 1fr; }
+ .campaign-app .setup-flow .setup-page .boss-selection { gap: 8px; }
+ .campaign-app .setup-flow .setup-page .boss-selection .boss-stats { margin-inline: 5px; gap: 3px; letter-spacing: 0; }
+ .campaign-app .setup-flow .setup-page .boss-selection strong { font-size: 18px; margin-inline: 6px; }
+ .campaign-app .setup-flow .setup-control-options { gap: 6px; }
+ .campaign-app .setup-flow .setup-control-party { gap: 3px; }
+ .campaign-app .setup-flow .setup-control-party > span + span { padding-left: 3px; }
+ .campaign-app .setup-flow .table-size-options > button { padding-inline: 4px; }
+}
+@media (max-width: 700px) {
+ .campaign-app .setup-flow .setup-stage-heading .sheet-eyebrow { display: none; }
+ .campaign-app .setup-flow .setup-footer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+ }
+ .campaign-app .setup-flow .setup-footer > button { width: auto; padding-inline: 12px; min-height: 42px; white-space: nowrap; }
+ .campaign-app .setup-flow .setup-footer > a { width: 38px; margin: 0; justify-content: center; min-height: 40px; }
+ .campaign-app .setup-flow .setup-footer > a > svg { width: 18px; height: 18px; }
+ .campaign-app .setup-flow .setup-footer > a > span { display: none; }
+ .campaign-app .setup-flow .setup-footer > a:last-of-type { margin-right: auto; }
+ .campaign-app .setup-flow .setup-stage-1 .setup-stage-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+ .campaign-app .setup-flow .setup-stage-1 .setup-stage-heading :is(h3, p) { margin: 0; }
+ .campaign-app .setup-flow .setup-stage-1 .draft-actions { order: 1; }
+ .campaign-app .setup-flow .setup-stage-1 .draft-actions button { min-height: 36px; }
+ .campaign-app .setup-flow .setup-stage-1 .setup-draft-footer { gap: 6px 10px; padding-top: 7px; }
+ .campaign-app .setup-flow .setup-table-grid { padding-inline: 4px; }
+ .campaign-app .setup-flow .setup-page .boss-selection .boss-stats { gap: 4px; margin-inline: 8px; }
+}
+@media (max-width: 600px) {
+ .campaign-app .setup-flow .draft-factions { grid-template-columns: 1fr; }
+ .campaign-app .setup-flow .draft-factions > section > header { position: sticky; top: 0; z-index: 1; }
+ .campaign-app .setup-flow .draft-factions button { scroll-margin-block: 58px 8px; }
+ .campaign-app .setup-flow .setup-page .boss-selection > button {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  align-items: center;
+  padding: 0;
+  text-align: left;
+ }
+ .campaign-app .setup-flow .setup-page .boss-selection .boss-portrait { grid-row: 1 / 3; height: 100%; min-height: 90px; mask-image: linear-gradient(90deg, #000 78%, transparent); }
+ .campaign-app .setup-flow .setup-page .boss-selection strong { margin: 9px 8px 5px; }
+ .campaign-app .setup-flow .setup-page .boss-selection .boss-stats { margin-bottom: 8px; }
+ .campaign-app .setup-flow .setup-page .boss-selection .setup-boss-selected { inset: auto auto 5px 5px; }
+}
+@media (max-width: 374px) {
+ .campaign-app .setup-flow .setup-steps > button { min-width: 0; }
+ .campaign-app .setup-flow .setup-steps > button strong { font: 500 10px/1.3 var(--sans); }
+ .campaign-app .setup-flow .table-size-options strong { font-size: 15px; }
+ .campaign-app .setup-flow .setup-footer > button { padding-inline: 8px; }
+ .campaign-app .setup-flow .setup-footer > button svg { display: none; }
+ .campaign-app .setup-flow .setup-page .boss-selection .boss-stats { letter-spacing: 0; }
+ .campaign-app .setup-flow .setup-review-tabs > button { padding-inline: 8px; }
+ .campaign-app .setup-flow .setup-checklist { grid-template-columns: 1fr; }
+}
+/* In landscape and at large text sizes nested panes can shrink to zero.
+   Scroll each entire step instead, always keeping Back and Continue visible. */
+@media (max-height: 680px) {
+ .campaign-app .setup-flow { min-height: 0; }
+ .campaign-app .setup-flow .setup-rail { overflow-y: auto; }
+ .campaign-app .setup-flow .setup-page { display: block; overflow-y: auto; overscroll-behavior: contain; }
+ .campaign-app .setup-flow .setup-page :is(.setup-stage-content, .setup-review-panels, .setup-review-panel:not([hidden])) {
+  display: block;
+  height: auto;
+  overflow: visible;
+ }
+ .campaign-app .setup-flow .setup-page .draft-factions { overflow: visible; }
+ .campaign-app .setup-flow .setup-page .setup-draft-footer { position: static; }
+ .campaign-app .setup-flow .setup-page .setup-save-note { padding-bottom: 6px; }
+ .campaign-app .setup-flow .setup-page .setup-shuffle-copy { margin-block: 12px; }
+}
+@media (max-height: 570px) and (max-width: 900px) {
+ .campaign-app .setup-modal > .modal-head { min-height: 44px; padding-block: 4px; }
+ .campaign-app .setup-modal > .play-mode { height: 44px; }
+ .campaign-app .setup-flow .setup-rail { padding-block: 4px; }
+ .campaign-app .setup-flow .setup-steps > button { justify-content: center; }
+ .campaign-app .setup-flow .setup-steps > button > b { flex: none; }
+ .campaign-app .setup-flow .setup-page { padding-top: 10px; }
+ .campaign-app .setup-flow .setup-footer { padding-block: 6px; }
+ .campaign-app .setup-opening .setup-page { overflow: visible; }
+}
+@media (max-height: 570px) and (min-width: 500px) and (max-width: 900px) {
+ .campaign-app .setup-flow .setup-steps > button { flex-direction: row; }
+}

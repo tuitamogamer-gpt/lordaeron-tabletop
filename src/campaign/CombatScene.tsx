@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Crosshair, Flame, Heart, HeartCrack, PawPrint, Shield, Skull, Swords } from 'lucide-react';
+import { Crosshair, Dices, Flame, Heart, HeartCrack, PawPrint, Shield, Skull, Swords, Trophy } from 'lucide-react';
 import { BASE_PACK as p } from '../data/base';
 import { capacity, character, faction, other } from '../rules/common';
 import { eventBoss } from '../rules/world';
@@ -46,8 +46,18 @@ function Impact({ state, cue }: { state: GameView; cue: CombatCue }) {
  </>;
 }
 
-export default function CombatScene({ state, busy, presentation, live = 0, intro = false }: {
+function BattleMeter({ value, total, title, enemy = false }: { value: number; total: number; title: string; enemy?: boolean }) {
+ const fraction = Math.max(0, Math.min(1, value / Math.max(1, total)));
+ return <span className={`battle-health${enemy ? ' enemy-health' : ''}`} title={title} aria-label={title}>
+  <i style={{ width: `${fraction * 100}%` }} />
+  {total > 1 && total <= 12 && <span aria-hidden="true" className="battle-ticks" style={{ backgroundSize: `${100 / total}% 100%` }} />}
+  <small>{value} HP</small>
+ </span>;
+}
+
+export default function CombatScene({ state, busy, presentation, live = 0, intro = false, enemyHealth }: {
  state: GameView; live?: number; busy: boolean; presentation?: CombatPresentation; intro?: boolean;
+ enemyHealth?: number;
 }) {
  const b = state.battle!, cue = busy ? undefined : presentation?.cue, phase = cue ? presentation!.phase : 'idle';
  const kind = busy ? 'rolling' : cue?.kind ?? 'ready', revealed = phase === 'impact' || phase === 'recovery';
@@ -69,6 +79,10 @@ export default function CombatScene({ state, busy, presentation, live = 0, intro
  const heroId = actor ?? (friends.length === 1 ? friends[0] : !b.participants.length ? lastEscapedHero(b) : undefined);
  const hero = state.heroes.find(h => h.id === heroId);
  const opponent = !pve && rivals.length === 1 ? rivals[0] : undefined;
+ const opponentHero = opponent && state.heroes.find(h => h.id === opponent);
+ const damage = b.boxes[b.first].damage;
+ const Emblem = busy ? Dices : over ? b.winner === 'draw' ? Swords : won || !pve ? Trophy : Skull
+  : b.stage === 'wounds' ? HeartCrack : b.stage === 'defense' ? Shield : Swords;
  const enemy = (phase !== 'recovery' && cue?.target) || state.enemies.find(e => b.enemies.includes(e.id)) || b.killed?.at(-1);
  const creature = p.creatures.find(c => c.id === enemy?.creature), boss = p.overlords.find(o => o.id === b.boss) ?? p.events.find(e => e.id === b.boss && e.boss);
 
@@ -90,6 +104,7 @@ export default function CombatScene({ state, busy, presentation, live = 0, intro
   <div className={`duel-stage ${b.boss ? 'citadel' : ''}`} aria-hidden="true" data-move={kind} data-beat={phase}>
    {!b.boss && <img key={b.region} className="duel-landscape" alt="" src={landscapeFor(b.region)} onError={e => { e.currentTarget.hidden = true; }} />}
    {intro && b.boss && <video className="duel-sky" muted autoPlay playsInline poster="/assets/chronicle/citadel.webp" src="/assets/chronicle/citadel.mp4" />}
+   {!cue && <span className="battle-emblem" key={busy ? 'toss' : b.stage}><Emblem strokeWidth={1.65} /></span>}
   </div>
   <div className={`battle-fighter hero ${guarding ? 'guarding' : ''} ${leftHit && revealed ? 'struck' : ''}`}>
    <div className="battle-portrait-ring">
@@ -97,13 +112,16 @@ export default function CombatScene({ state, busy, presentation, live = 0, intro
     {guarding && <i className="battle-shield" aria-hidden="true"><Shield size={32} /></i>}
    </div>
    <span>{hero ? name(hero.id) : factionLabel(left)}</span>
-   {hero && !b.defeated.includes(hero.id) && <span className="battle-health"><i style={{ width: `${Math.max(0, Math.min(100, hero.health / capacity(p, hero).health * 100))}%` }} /><small>{hero.health} HP</small></span>}
+   {hero && !b.defeated.includes(hero.id) && <BattleMeter value={hero.health} total={capacity(p, hero).health} title={`${name(hero.id)} has ${hero.health} health left`} />}
   </div>
   <div className={`battle-fighter enemy ${rightHit && revealed ? 'struck' : ''}`}>
    <EnemyInfo state={state}><div className="battle-portrait-ring" data-figure={enemy?.color}>
     {opponent ? <HeroPortrait id={opponent} small /> : boss ? <BossPortrait id={boss.id} /> : creature ? <CreatureGlyph type={creature.rule} name={creature.name} /> : <FactionCrest faction={right} />}
    </div></EnemyInfo>
    <span>{opponent ? name(opponent) : boss?.name ?? creature?.name ?? factionLabel(right)}</span>
+   {opponentHero && <BattleMeter value={opponentHero.health} total={capacity(p, opponentHero).health} title={`${name(opponentHero.id)} has ${opponentHero.health} health left`} />}
+   {pve && !over && !!enemyHealth && <BattleMeter enemy value={Math.max(0, enemyHealth - damage)} total={enemyHealth}
+    title={`${enemyHealth} total enemy health less ${damage} damage already banked`} />}
   </div>
   {cue && <div key={cue.key} className="battle-exchange" aria-hidden="true">
    {phase === 'action' && outgoing && !attrition && <i className="battle-flight outbound" />}

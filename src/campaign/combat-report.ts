@@ -2,7 +2,8 @@
 // take a wound and what it leaves him with, what a faction's armor cancels, and what a finished fight came to.
 import { capacity, card, character, faction, other } from '../rules/common';
 import { activeEvent } from '../rules/world';
-import type { Battle, Command, ContentPack, Faction } from '../rules/model';
+import { immune } from '../rules/effects';
+import type { Attack, Battle, Command, ContentPack, Die, Faction } from '../rules/model';
 import type { GameView } from '../rules/view';
 import { effectWords, forecastSentence, type RoundForecast } from './combat-forecast';
 import { rewardText } from './event-text';
@@ -11,6 +12,17 @@ const first = (p: ContentPack, id: string) => character(p, id).name.split(' ')[0
 const side = (f: Faction) => f === 'horde' ? 'Horde' : 'Alliance';
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const listed = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/** Use the same threshold in the tray, reroll helper and battlefield report. */
+export function rollScoring(p: ContentPack, view: GameView, attack?: Attack) {
+ const hero = view.heroes.find(h => h.id === attack?.heroId);
+ const enemy = view.enemies.find(e => e.id === view.battle?.enemies[0]) ?? view.battle?.killed?.[0];
+ const drake = p.creatures.some(c => c.id === enemy?.creature && c.rule === 'drake');
+ const greenEightOnly = drake && !!hero && !immune(p, hero, 'drake');
+ const hit = (die: Die) => !die.removed && die.value >= (attack?.threat ?? 9)
+  && (!greenEightOnly || die.color !== 'green' || die.value === 8);
+ return { hit, greenEightOnly };
+}
 
 export type WoundChoice = {
  command: Extract<Command, { type: 'wound' }>; hero: string; side: Faction;
@@ -108,7 +120,7 @@ export function sceneWords(p: ContentPack, view: GameView, f?: RoundForecast): {
    return { heading: `${name} gives up ${count(lost, 'die', 'dice')}`, detail: [h?.stun ? `Stun ${h.stun}: two dice each` : '', h?.curse ? `Curse ${h.curse}: one die each, and −${h.curse} to rerolls and attrition` : ''].filter(Boolean).join(' · ') };
   }
   case 'after-pool': case 'reroll': case 'after-reroll': {
-   const dice = a?.dice.filter(d => !d.removed) ?? [], hits = dice.filter(d => d.value >= (a?.threat ?? 9)).length;
+   const dice = a?.dice.filter(d => !d.removed) ?? [], hits = dice.filter(rollScoring(p, view, a).hit).length;
    return { heading: `${name} rolls ${count(hits, 'hit')} of ${count(dice.length, 'die', 'dice')}`, detail: effect ? `${f!.foe}: ${effect}` : standing };
   }
   case 'tokens': case 'after-tokens': return { heading: `${name} places the hits`, detail: standing };
