@@ -1,13 +1,9 @@
 import { BASE_PACK as pack, DEFAULT_SETUP } from '../data/base';
 import { createGame } from '../rules/game';
 import { importSession, newSession } from '../rules/session';
+import { BOTS_KEY, PREVIOUS_BOTS_KEY, PREVIOUS_SAVE_KEY, RECOVERY_SAVE_KEY, SAVE_KEY } from './save-keys';
 
-export const SAVE_KEY = 'lordaeron-base-save-v7';
-export const PREVIOUS_SAVE_KEY = `${SAVE_KEY}-before-new`;
-export const RECOVERY_SAVE_KEY = `${SAVE_KEY}-recovery`;
-export const BOTS_KEY = 'lordaeron-base-bots-v3';
-
-export const PREVIOUS_BOTS_KEY = `${PREVIOUS_SAVE_KEY}-bots`;
+export * from './save-keys';
 
 // The active session is written last. A quota error must not turn a swap
 // between two campaigns into two copies of the same campaign.

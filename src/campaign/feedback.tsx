@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components';
 import { BASE_PACK as p } from '../data/base';
+import { challengeGroup } from '../rules/encounters';
 import { worldAttack } from '../rules/world';
 import type { GameView } from '../rules/view';
 import type { Command } from '../rules/model';
@@ -61,7 +62,7 @@ export function distinctChallenges(state: GameView, commands: Extract<Command, {
 export function challengeProfile(state: GameView, command: Extract<Command, { type: 'challenge' }>) {
  const target = state.enemies.find(e => e.id === command.target);
  if (!target) { const profile = encounterProfile(state, command.target, command.region); return profile ? { ...profile, count: 1 } : undefined; }
- const enemies = state.enemies.filter(e => e.region === target.region && e.creature === target.creature && (e.color === 'blue') === (target.color === 'blue') && e.faction === target.faction);
+ const enemies = challengeGroup(state.enemies, target);
  const profiles = enemies.map(e => encounterProfile(state, e.id)!);
  return { count: enemies.length, threat: Math.max(...profiles.map(s => s.threat)), attack: profiles.reduce((n, s) => n + s.attack, 0), health: profiles.reduce((n, s) => n + s.health, 0) };
 }

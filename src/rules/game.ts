@@ -5,6 +5,7 @@ import { battleEvents, bid, checkWars, drawEvents, endFactionTurn, eventChoice, 
 import { bagSize, equipped, manage, receiveItem, rest, townOperations, train, unequip } from './inventory.js';
 import { canLeaveBlue, independents, respawnRegions, travel } from './movement.js';
 import { drawQuest, finalAttacker, nextItem, rewards } from './rewards.js';
+import { challengeGroup, completedQuests, questPrize } from './encounters.js';
 import { claimReward } from './reward-engine.js';
 import { activeEvent, plagued, worldEvent } from './world.js';
 import type { Command, ContentPack, Hero, ItemDeck, Setup, State, Tier } from './model.js';
@@ -70,10 +71,10 @@ function finishRewards(p: ContentPack, s: State) {
 function nextQuestReward(p: ContentPack, s: State): boolean {
  const b = s.battle;
  if (!b || b.kind !== 'pve' || b.winner !== b.first) return false;
- const q = p.quests.find(q => s.quests.includes(q.id) && (q.faction === b.first||!!activeEvent(p,s,'subterfuge')) && !s.enemies.some(e => e.quest === q.id));
+ const [q] = completedQuests(p, s, b.first);
  if (!q) return false;
  s.quests = s.quests.filter(id => id !== q.id); s.completed.push(q.id);
- const stolen=q.faction!==b.first,reward=stolen?{...q.reward,xp:Math.max(0,q.reward.xp-1)}:q.reward;
+ const stolen=q.faction!==b.first,reward=questPrize(q,b.first);
  if(stolen)note(s,`${factionName(b.first)} completes the ${q.faction==='horde'?'Horde':'Alliance'} quest ${q.name} under Subterfuge, for 1 XP less. ${factionName(q.faction)} replaces it with a new quest from a deck of its choice.`);
  rewards(p, s, b.participants, living(s, b), reward, q);if(stolen){s.reward!.replacementFaction=q.faction;removeWorld(s,activeEvent(p,s,'subterfuge')!.id);} s.phase = 'reward'; return true;
 }
@@ -171,7 +172,7 @@ export function apply(pack: ContentPack, state: State, command: Command): State 
    else if(p.events.some(e=>e.id===c.target&&e.boss)){const e=p.events.find(e=>e.id===c.target)!,w=worldEvent(s,e.id);assert(!independent.length&&w&&!w.cleared&&e.boss?.region===h.location&&(!e.boss.perFaction||!w.attempts.includes(s.faction)),"This boss is currently unavailable.");w.attempts.push(s.faction);boss=e.id;}
    else {
     const e = s.enemies.find(e => e.id === c.target); assert(e && e.region === h.location && (!e.faction || e.faction === s.faction || !!activeEvent(p,s,'subterfuge')) && (!independent.length || e.color === 'blue'), "This opponent is unavailable.");
-    enemies = s.enemies.filter(a => a.region === h.location && a.creature === e.creature && (a.color === 'blue') === (e.color === 'blue') && a.faction === e.faction).map(e => e.id);
+    enemies = challengeGroup(s.enemies, e).map(e => e.id);
    }
    ids.forEach(id => hero(s, id).actions--);delete s.pendingPortal;beginBattle(s, defenders.length ? 'pvp' : 'pve', [...ids, ...defenders], enemies, s.faction, h.location, boss);
    {const first=s.enemies.find(e=>e.id===enemies[0]),creature=p.creatures.find(v=>v.id===first?.creature)?.name??'creature',foe=defenders.length?listed(defenders.map(id=>character(p,id).name)):boss?p.overlords.find(o=>o.id===boss)?.name??p.events.find(e=>e.id===boss)?.name??'a boss':enemies.length>1?`${enemies.length} × ${creature}`:creature;

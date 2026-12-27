@@ -1,0 +1,42 @@
+.campaign-app .combat-room .tray-odds-button {
+ display:inline-flex;align-items:center;gap:4px;min-height:27px;margin:-3px 0;padding:1px 4px;
+ background:none;border:0;color:#ebd598;cursor:pointer;font:500 12px/1.2 var(--sans);
+}
+.tray-odds-button b {font-variant-numeric:tabular-nums}
+.campaign-app .combat-room .tray-odds-button:hover {color:#ffefbd;text-decoration:underline;text-underline-offset:3px}
+.campaign-app .combat-room .tray-odds-button:focus-visible {outline:2px solid #ffe2a0;outline-offset:-2px}
+.campaign-app .combat-room .reroll-risk {color:#ffb390}
+.campaign-app .combat-room dialog.modal.roll-odds-modal {
+ width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow-y:auto;
+ background:linear-gradient(#192d30,#112125);color:#e0ece4;text-align:left;
+}
+.campaign-app .combat-room .roll-odds-modal>.modal-head {padding:12px 18px;min-height:54px}
+.campaign-app .combat-room .roll-odds-modal h2 {font-size:22px}
+.odds-content {padding:18px;display:flex;flex-direction:column;gap:12px;font:13px/1.5 var(--sans)}
+.odds-content .odds-pool {display:flex;align-items:center;gap:4px 15px;flex-wrap:wrap}
+.odds-content .odds-pool strong {color:#f8dfae;font:600 15px var(--sans)}
+.campaign-app .odds-content p {font:12px/1.55 var(--sans);color:#c3d4cf;margin:0}
+.odds-content p b {color:#ffbf89}
+.odds-main {display:flex;align-items:center;gap:14px;border-block:1px solid #ddcdab36;padding:12px 0}
+.odds-main strong {font:600 28px var(--sans);color:#94e5cb}
+.odds-main[data-loss] strong, .odds-comparison>div:first-child dd {color:#ffb390}
+.odds-comparison {display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid #ddcdab36;padding:10px 0;margin:0;text-align:center}
+.odds-comparison dt {font-size:12px;color:#c3d4cf}
+.odds-comparison dd {margin:2px 0 0;font:600 18px/1.3 var(--sans);font-variant-numeric:tabular-nums}
+.odds-comparison>div:last-child dd {color:#94e5cb}
+.odds-distribution {display:grid;gap:6px;margin:0;padding:0;font-variant-numeric:tabular-nums;list-style:none}
+.odds-distribution li {display:grid;align-items:center;grid-template-columns:55px 1fr 65px;gap:6px}
+.odds-distribution b {justify-self:end;font-weight:600}
+.odds-track {display:block;background:#0e1c1f;overflow:hidden;border-radius:3px;height:10px}
+.odds-track>i {display:block;min-width:1px;height:100%;background:#6cacaa;border-radius:inherit}
+.odds-distribution li[data-likely] {color:#ffe1a2}
+.odds-distribution li[data-likely] i {background:linear-gradient(90deg,#b78950,#f5d38d)}
+@media(max-width:800px){
+ .campaign-app .combat-room .combat-tray-note:has(.tray-odds-button) {height:auto;gap:4px;align-items:center;padding:1px 8px}
+ .campaign-app .combat-room .tray-odds-button {min-height:34px;margin:0;flex-shrink:0}
+ .campaign-app .combat-room .combat-tray-note:has(.tray-odds-button)>span {text-align:right}
+}
+@media(max-width:375px){
+ .campaign-app .combat-room .tray-odds-button {font-size:11px;gap:2px;padding-inline:0}
+ .odds-content {padding:13px}
+}

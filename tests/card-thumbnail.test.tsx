@@ -118,6 +118,20 @@ describe('compact card previews',()=>{
   expect(inspect).not.toHaveBeenCalled();
  });
 
+ it('does not cover a selectable card with a focus preview between a press and its click',()=>{
+  const choose=vi.fn();
+  render(<CardThumbnail card={card(p,'mage-fireball')} onClick={choose} actionLabel="Select Fireball"/>);
+  const trigger=screen.getByRole('button',{name:'Select Fireball'});
+  fireEvent.pointerDown(trigger,{pointerType:'touch'});
+  fireEvent.focus(trigger);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.click(trigger);
+  expect(choose).toHaveBeenCalledOnce();
+  fireEvent.blur(trigger);
+  fireEvent.focus(trigger);
+  expect(screen.getByRole('tooltip')).toBeTruthy();
+ });
+
  it('dismisses a touch preview with an outside press even when focus does not move',()=>{
   render(<><CardThumbnail card={card(p,'mage-fireball')}/><div>Table background</div></>);
   const trigger=screen.getByRole('button',{name:'Preview Fireball'});

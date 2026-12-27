@@ -110,17 +110,17 @@
  .campaign-app .combat-room .combat-arena-scroll>.combat-warning{grid-row:6}
 }
 
-/* Two or three characters: name and vitals on one line of the tab. Four share one row with the vitals under the name; five or
-   six take two rows. (Four tabs used to run off the side of the sheet behind a scroll bar.) */
-.combat-sheet-heroes>button{flex:1 1 0;min-width:0}
-.combat-sheet-heroes>button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.combat-sheet-heroes:has(>button:nth-child(4))>button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px;row-gap:1px;align-items:center}
-.combat-sheet-heroes:has(>button:nth-child(4))>button>:first-child{grid-column:1;grid-row:1/3}
-.combat-sheet-heroes:has(>button:nth-child(4))>button>span{grid-column:2;grid-row:1}
-.combat-sheet-heroes:has(>button:nth-child(4))>button>.combat-sheet-hero-vitals{grid-column:2;grid-row:2;margin-left:0;padding-left:0;justify-self:start}
-.combat-sheet-heroes:has(>button:nth-child(4))>button>i{grid-column:3;grid-row:1/3}
-.combat-sheet-heroes:has(>button:nth-child(5)){flex-wrap:wrap;overflow-x:visible}
-.combat-sheet-heroes:has(>button:nth-child(5))>button{flex:1 1 30%}
+/* Leave room for names, even in the narrow reference panel. The active sheet scrolls vertically. */
+.combat-sheet-heroes{flex-wrap:wrap;overflow:visible}
+.combat-sheet-heroes>button{
+ flex:1 1 122px;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);
+ column-gap:6px;row-gap:3px;align-items:center;
+}
+.combat-sheet-heroes:has(>button:nth-child(4):last-child)>button{flex-basis:45%}
+.combat-sheet-heroes>button>:first-child{grid-column:1;grid-row:1/3}
+.combat-sheet-heroes>button>span:not(.portrait){grid-column:2;grid-row:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.combat-sheet-heroes>button>.combat-sheet-hero-vitals{grid-column:2;grid-row:2;margin-left:0;padding-left:0;justify-self:start}
+.combat-sheet-heroes>button>i{position:absolute;top:5px;right:5px}
 
 /* ---------- 19. 11. 2026: what an audit of the fight as a player sees it found ---------- */
 /* A character without Health: the notice stands above the buttons that answer it, not under the dice. */

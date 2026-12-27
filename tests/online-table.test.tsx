@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { character, faction } from '../src/rules/common';
 import { defaultRoster, type ServerMessage, type TableConfig } from '../src/multiplayer/online';
-import { invitedRoom } from '../src/multiplayer/useOnline';
+import { invitedRoom, pageBuild } from '../src/multiplayer/useOnline';
 import { SAVE_KEY } from '../src/campaign/saves';
 import { Hub, type Peer } from '../server/hub';
 import { MemoryStore } from '../server/store';
@@ -34,13 +34,16 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+// A socket response mounts the lobby before showModal makes its controls accessible.
+const inviteLink = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Invite link' });
+
 /** The host opens a room from the first screen and reads its code off the invite link. */
 async function openRoom() {
  render(<Campaign/>);
  fireEvent.click(screen.getByRole('button', { name: 'Play online' }));
  fireEvent.change(screen.getByPlaceholderText('How the others will see you'), { target: { value: 'Ana' } });
  fireEvent.click(screen.getByRole('button', { name: /Create the room/ }));
- const link = await screen.findByLabelText('Invite link') as HTMLInputElement;
+ const link = await inviteLink();
  return invitedRoom(new URL(link.value).search)!;
 }
 const seat = (id: string) => screen.getByRole('button', { name: new RegExp(`^${name(id)}`) });
@@ -69,6 +72,13 @@ describe('the first choice: one device or multiplayer', () => {
 });
 
 describe('an online table', () => {
+ it('compares the same entry file as the server even when the campaign loads separately', () => {
+  const doc = document.implementation.createHTMLDocument();
+  doc.head.innerHTML = '<link rel="modulepreload" href="/assets/index-other.js"><script type="module" src="/assets/main-campaign.js"></script>';
+  expect(pageBuild(doc)).toBeUndefined();
+  doc.head.insertAdjacentHTML('beforeend', '<script type="module" crossorigin src="/assets/index-A_b-C123.js?v=2"></script>');
+  expect(pageBuild(doc)).toBe('index-A_b-C123.js');
+ });
  it('is opened by the host, joined by a guest with the link, and played by both', async () => {
   const room = await openRoom(), guest = player();
   expect(room).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
@@ -118,7 +128,7 @@ describe('an online table', () => {
   render(<Campaign/>);
   fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Boris' } });
   fireEvent.click(screen.getByRole('button', { name: /Join the room/ }));
-  await screen.findByLabelText('Invite link');
+  await inviteLink();
   // The host plays one Horde character, the guest one of the Alliance; each has a bot beside him. The host's browser plays the bots.
   await hub.receive(host, { t: 'seats', seats: [horde[0]] });
   fireEvent.click(seat(alliance[0]));
@@ -149,7 +159,7 @@ describe('an online table', () => {
   fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Boris' } });
   fireEvent.click(screen.getByRole('button', { name: /Join the room/ }));
   // In the lobby every seat is open to players, and the host is there.
-  await screen.findByLabelText('Invite link');
+  await inviteLink();
   expect(host.last('room')!.room.members.map(m => m.name)).toEqual(['Ana', 'Boris']);
   expect((seat(alliance[0]) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(seat(alliance[0]));

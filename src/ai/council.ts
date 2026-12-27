@@ -3,7 +3,7 @@ import type { ContentPack } from '../rules/model.js';
 import type { GameView } from '../rules/view.js';
 import { ORDER_MODES, PREPARE, targetKey, warPost, type OrderMode, type Orders } from './orders.js';
 import type { Difficulty } from './planner.js';
-import { createStrategy, routeDistance, type Objective, type Plan } from './strategy.js';
+import { createStrategy, riskOf, routeDistance, type Objective, type Plan } from './strategy.js';
 
 /** What a bot would do under one agreement, in a line the council can show, and where on the map that is. */
 export interface Proposal { mode: OrderMode; text: string; region?: string; risk?: 'low' | 'moderate' | 'high'; party: string[]; score: number;
@@ -33,7 +33,7 @@ const first = (p: ContentPack, id: string) => character(p, id).name.split(' ')[0
 const listed = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 /** How far in Travel actions: each moves a character up to two regions. */
 const away = (n: number) => n ? `${n} Travel away` : 'already there';
-const riskOf = (win: number) => win > .8 ? 'low' : win > .5 ? 'moderate' : 'high';
+
 /** An objective at the head of a line: the quest by its name, a creature or a boss as it is called. */
 const titled = (o: Objective) => o.quest ? `Quest “${o.label}”` : o.clue ? 'A clue to Kazzak' : o.bounty ? `${o.label[0].toUpperCase()}${o.label.slice(1)}` : o.label;
 const fought = (plan: Plan) => !plan.objective.war && !plan.objective.escort && !plan.objective.clue;

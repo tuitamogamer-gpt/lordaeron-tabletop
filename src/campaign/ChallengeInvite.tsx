@@ -3,6 +3,7 @@ import { BASE_PACK as p } from '../data/base';
 import { Icon } from '../components';
 import { character, listed } from '../rules/common';
 import type { GameView } from '../rules/view';
+import ChallengeBriefing from './ChallengeBriefing';
 import { challengeName } from './ChallengeDialog';
 import { CreatureGlyph } from './design-system';
 import { regionName } from './event-text';
@@ -24,6 +25,7 @@ export default function ChallengeInvite({ state, command, reason, bots, onJoin, 
   <div className="invite-ask"><HeroPortrait id={command.hero} /><p><strong>{first(command.hero)}</strong> is about to challenge <strong>{foeName(p, state, command)}</strong> in {where} and asks <strong>{listed(players.map(first))}</strong> to join the fight.{others.length > 0 && ` ${listed(others.map(first))} ${others.length > 1 ? 'come' : 'comes'} along too.`}</p></div>
   <div className="invite-target">{creature ? <CreatureGlyph type={creature.rule} /> : <Icon name="swords" size={30} />}<div><strong>{title}</strong>
    {profile && <span className="challenge-stats"><ThreatLevel value={profile.threat} compact /><span><Icon name="swords" size={13} />{profile.attack} attack</span><span><Icon name="heart" size={13} />{profile.health} health</span></span>}</div></div>
+  <ChallengeBriefing state={state} command={command}/>
   <p className="challenge-advice"><Icon name="compass" size={15} />{reason}</p>
   <p className="invite-cost">Joining spends one action of {listed(cost)}. If you decline, {first(command.hero)} decides again without {players.length > 1 ? 'them' : first(players[0])} and does not ask again this turn.</p>
   <div className="invite-actions"><button type="button" className="gold-button" onClick={onJoin}>Join the fight<Icon name="arrow" size={15} /></button><button type="button" className="quiet-button" onClick={onDecline}>Not this time</button></div>

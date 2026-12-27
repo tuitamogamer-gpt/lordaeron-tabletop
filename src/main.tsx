@@ -1,13 +1,3 @@
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import '@fontsource/cinzel/400.css';
-import '@fontsource/cinzel/600.css';
-import '@fontsource/cinzel/700.css';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import App from './Campaign';
-import AppErrorBoundary, { announceUpdate, reloadForUpdate } from './campaign/AppErrorBoundary';
 import './campaign/map-navigation.css';
 import './campaign/checkpoints.css';
 import './styles.css';
@@ -74,22 +64,10 @@ import './campaign/table-feel.css';
 import './campaign/combat-feedback.css';
 import './campaign/chronicle.css';
 import './campaign/quest-guide.css';
+import './campaign/encounter.css';
+import './campaign/roll-odds.css';
+import './campaign/aftermath.css';
 import './campaign/clean-layout.css';
-import { useReducedMotion } from './campaign/useReducedMotion';
 
-function MotionPreference() {
- const reduced = useReducedMotion();
- React.useLayoutEffect(() => {
-  document.documentElement.toggleAttribute('data-reduce-motion', reduced);
- }, [reduced]);
- return null;
-}
-
-const practice = new URLSearchParams(window.location.search).get('preview') === 'combat';
-const BattlePreview = React.lazy(() => import('./campaign/BattlePreview'));
-// After a deployment, an open tab can ask for code chunks the server no longer has; reload once and resume from the autosave.
-window.addEventListener('vite:preloadError',event=>{if(reloadForUpdate()){event.preventDefault();announceUpdate();}});
-createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary>
- <MotionPreference/>
- {practice ? <React.Suspense fallback={<div role="status">Preparing combat…</div>}><BattlePreview /></React.Suspense> : <App />}
-</AppErrorBoundary></React.StrictMode>);
+// The campaign's layered styles are applied in this order only at the game table.
+export { default } from './Campaign';

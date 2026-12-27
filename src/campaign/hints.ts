@@ -1,6 +1,7 @@
 // The move advisor: on request, the planner that plays the AI characters weighs the player's own legal actions and explains its choice.
 // It sees what the player may see (the player's view of the state), and nothing happens until the player takes the suggestion.
 import { card, character, listed } from '../rules/common';
+import { challengeGroup } from '../rules/encounters';
 import type { Command, ContentPack } from '../rules/model';
 import type { GameView } from '../rules/view';
 
@@ -18,7 +19,7 @@ const regionName = (p: ContentPack, id: string) => p.regions.find(r => r.id === 
 /** Whom a challenge fights, as a sentence would name them: “the Wraith”, “the 2 Crusaders”, “Kel’Thuzad”, “the enemy characters”. */
 export function foeName(p: ContentPack, state: Pick<GameView, 'enemies'>, c: Extract<Command, { type: 'challenge' }>): string {
  const enemy = state.enemies.find(e => e.id === c.target), creature = p.creatures.find(v => v.id === enemy?.creature);
- const group = enemy ? state.enemies.filter(e => e.region === enemy.region && e.creature === enemy.creature && (e.color === 'blue') === (enemy.color === 'blue') && e.faction === enemy.faction).length : 0;
+ const group = enemy ? challengeGroup(state.enemies, enemy).length : 0;
  return c.target === 'pvp' ? 'the enemy characters' : creature ? group > 1 ? `the ${group} ${creature.name}s` : `the ${creature.name}` : p.overlords.find(o => o.id === c.target)?.name ?? p.events.find(e => e.id === c.target)?.name ?? 'the boss';
 }
 

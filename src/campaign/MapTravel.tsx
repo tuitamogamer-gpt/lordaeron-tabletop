@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../components';
 import { BASE_PACK as p } from '../data/base';
-import { card, character } from '../rules/common';
+import { card, character, listed } from '../rules/common';
 import type { Command, Hero, Region } from '../rules/model';
 import { canLeaveBlue } from '../rules/movement';
 import type { GameView } from '../rules/view';
 import { activeEvent, plagued } from '../rules/world';
 import { creatureStacks } from './MapTokens';
 import type { QuestMarker } from './map-state';
+import { travelRiskLabel, type TravelOutlook } from './travel-outlook';
 
 type Travel = Extract<Command, { type: 'travel' }>;
 export type TravelPlan = {
@@ -101,9 +102,22 @@ export function useTableTravel(enabled: boolean, hero: string, revision: number)
  };
 }
 
+export function ArrivalReport({ outlook }: { outlook: TravelOutlook }) {
+ return <div className="arrival-report">
+  <strong>After travel · {outlook.actions || 'No'} {outlook.actions === 1 ? 'action' : 'actions'} left</strong>
+  {outlook.fights.map(f => <div key={f.id} data-risk={f.solo}>
+   <b>{f.name} · {f.solo} solo risk</b>
+   <span>Estimated wounds alone · {f.wounds.toFixed(1)}</span>
+   {f.party && <span>With {listed(outlook.allies)} · {f.party} risk</span>}
+  </div>)}
+  {!outlook.actions && <span>This hero will need another turn to start a challenge.</span>}
+ </div>;
+}
+
 /** Select a legal destination or a different power without ever constructing a command from the UI. */
-export function TravelPicker({ plan, state, hero, regions, places, routes, move, chooseRoute, inspect, confirm }: {
+export function TravelPicker({ plan, state, hero, regions, places, routes, move, chooseRoute, inspect, confirm, outlook }: {
  plan: TravelPlan; state: GameView; hero: Hero; regions: Record<string, Region>; places: Destinations;
+ outlook?: TravelOutlook;
  routes: Travel[]; move?: Travel; chooseRoute: (index: number) => void; inspect: () => void; confirm: (move: Travel) => void;
 }) {
  const name = character(p, hero.id).name.split(' ')[0];
@@ -136,10 +150,13 @@ export function TravelPicker({ plan, state, hero, regions, places, routes, move,
   {routes.length > 1 && <select className="travel-options" aria-label="Travel route" value={move ? routes.indexOf(move) : 0} onChange={e => chooseRoute(Number(e.target.value))}>
    {routes.map((r, i) => <option key={i} value={i}>{r.power ? card(p, r.power).name : 'Travel'} · {r.path.map(id => regions[id].name).join(' → ')}</option>)}
   </select>}
-  <output className={`travel-arrival ${forced ? 'forced' : ''}`} aria-live="polite" title={threats.join(' · ')}>
+  <output className={`travel-arrival ${forced ? 'forced' : ''}`} aria-live="polite"
+   title={[...threats, ...(outlook ? [travelRiskLabel(outlook)] : [])].join(' · ')}>
    <Icon name={forced ? 'swords' : threats.length ? 'shield' : move ? 'pin' : 'compass'} size={18}/>
    <span>{!move ? 'Pick a highlighted region' : threats.length ? threats.join(' · ') : 'No creatures'}
-    {forced && <strong>Challenge next</strong>}
+    {(forced || outlook) && <strong>{forced && 'Challenge next'}{forced && outlook && ' · '}
+     {outlook && <em className="arrival-risk" data-risk={outlook.fights.length === 1 ? outlook.fights[0].solo : undefined}>{travelRiskLabel(outlook)}</em>}
+    </strong>}
    </span>
   </output>
   <button className="icon-button" title="Region details in fullscreen (F)" aria-label="Open fullscreen map" onClick={inspect}><Icon name="expand" size={16}/></button>

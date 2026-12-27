@@ -28,7 +28,7 @@ export function drawQuest(p: ContentPack, s: State, f: Faction, tier: Tier): boo
  for (let i = 0; i < attempts; i++) { const id = deck.shift()!, q = p.quests.find(q => q.id === id)!; if (spawnQuest(p, s, q)) return true; deck.push(id); }
  return false;
 }
-export function stronger(p: ContentPack, s: State): Faction[] {
+export function stronger(p: ContentPack, s: Pick<State, 'heroes'>): Faction[] {
  const total = (f: Faction) => s.heroes.filter(h => faction(p, h.id) === f).reduce((n, h) => n + h.xp, 0);
  const difference = total('horde') - total('alliance'); return difference === 0 ? ['horde', 'alliance'] : [difference > 0 ? 'horde' : 'alliance'];
 }

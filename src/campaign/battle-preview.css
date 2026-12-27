@@ -1,4 +1,12 @@
-/* Keep the practice room independent of the campaign's dialog layout. */
+/* This screen also runs directly, without first opening the game table. */
+@import '../styles.css';
+@import './combat.css';
+@import './ui-polish.css';
+@import './dice.css';
+@import './battle-motion.css';
+@import './combat-feedback.css';
+@import './clean-layout.css';
+
 main.battle-preview {
  --serif: Cinzel, Georgia, serif;
  --sans: Inter, system-ui, sans-serif;
@@ -49,6 +57,7 @@ main.battle-preview {
 }
 .practice-arena {
  position: relative;
+ width: 100%;
  aspect-ratio: 7 / 3;
  min-height: 150px;
  overflow: hidden;
@@ -171,6 +180,26 @@ main.battle-preview {
 .practice-chance > span { display: flex; gap: 3px; }
 .practice-chance i { flex: 1 1 9px; height: 5px; background: #415358; border-radius: 1px; }
 .practice-chance .hit { background: #90dbbf; }
+.practice-goal {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px;
+ margin-top:12px;
+ padding-top:12px;
+ border-top:1px solid #c1b1843d;
+}
+.practice-probability {
+ display:grid;
+ grid-template-columns:1fr auto;
+ align-items:baseline;
+ gap:4px 7px;
+ color:#c4d8d7;
+ font:500 11px/1.3 var(--sans);
+}
+.practice-probability b { font-size:14px; font-variant-numeric:tabular-nums; color:#f7db9f; }
+.practice-probability-track { grid-column:1/-1; background:#3b4f50; border-radius:2px; overflow:hidden; }
+.practice-probability-track i { height:4px; display:block; background:#91d8b9; }
 .practice-command h2 { margin: 6px 0; font: 600 clamp(20px,2.5vw,27px)/1.2 var(--serif); }
 .practice-command p { min-height: 3em; color: #bbc9ca; font-size: 13px; }
 .practice-actions { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
@@ -201,10 +230,20 @@ main.battle-preview {
  .practice-note { font-size: 11px; }
 }
 @media (min-width:751px) and (max-height:770px) {
+ main.battle-preview { padding-block:12px; }
+ .practice-heading { margin-bottom:10px; }
+ .practice-heading h1 { font-size:30px; }
+ .practice-arena { max-height:max(180px,calc(100svh - 365px)); }
  .practice-controls { padding-block: 15px; }
  .practice-command h2 { font-size: 23px; }
  .practice-actions { margin-top: 11px; }
  .practice-note { margin-top: 12px; }
+}
+@media (max-width:400px), (min-width:751px) and (max-width:815px) {
+ .practice-goal .practice-target { letter-spacing:.04em; font-size:10px; gap:4px; }
+ .practice-goal .practice-target select { padding-inline:4px; }
+ .practice-probability { gap:4px; text-align:right; }
+ .practice-probability b { font-size:12px; }
 }
 @media (prefers-reduced-motion:no-preference) {
  .practice-chance > span > i { transition: background-color .2s; }
@@ -214,4 +253,43 @@ main.battle-preview {
  .practice-drills button, .practice-actions button { padding-inline: 2px; font-size: 11px; }
  .practice-dice { gap: 6px; }
  .practice-dice .combat-d8.physical-d8 { --d8-height: 44px; }
+}
+@media (max-width:750px) and (max-height:780px) {
+ main.battle-preview { padding-block:8px 14px; }
+ .practice-heading { margin-bottom:6px; }
+ .practice-controls { padding-block:12px; }
+ .practice-dice { margin-top:8px; }
+ .practice-goal { margin-top:6px; padding-top:8px; }
+ .practice-command { margin-top:10px; }
+ .practice-command h2 { font-size:18px; }
+ .practice-command p { font-size:12px; }
+ .practice-actions, .practice-note { margin-top:10px; }
+}
+@media (max-width:365px) and (max-height:630px) {
+ .practice-arena { min-height:120px; }
+ .practice-heading a { min-height:36px; }
+}
+/* On a landscape phone keep the dice, the outcome and the action on the same screen. */
+@media (min-width:550px) and (max-height:520px) {
+ main.battle-preview { padding:4px 12px; }
+ .practice-table { max-width:900px; }
+ .practice-heading { margin-bottom:4px; }
+ .practice-heading h1 { font-size:20px; }
+ .practice-heading a { min-height:34px; }
+ .practice-arena { min-height:84px; max-height:calc(100svh - 275px); }
+ .practice-controls { grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); padding-block:10px; }
+ .practice-pool, .practice-command { padding-inline:clamp(9px,2vw,20px); }
+ .practice-command { margin:0; border-left:1px solid #c1b1843d; text-align:left; }
+ .practice-command h2 { font-size:18px; }
+ .practice-command p { font-size:12px; }
+ .practice-dice { margin-top:6px; gap:5px; }
+ .practice-dice .combat-d8.physical-d8 { --d8-height:clamp(38px,6vw,48px); }
+ .practice-goal { padding-top:6px; margin-top:4px; }
+ .practice-odds { justify-content:space-between; }
+ .practice-target { font-size:10px; gap:4px; letter-spacing:.04em; }
+ .practice-target select { height:34px; padding-inline:4px; }
+ .practice-probability { text-align:right; gap:4px; }
+ .practice-actions { margin-top:6px; gap:6px; }
+ .practice-actions button, .practice-drills button { font-size:12px; min-height:38px; padding-inline:3px; gap:5px; }
+ .practice-note { margin-top:6px; font-size:11px; }
 }

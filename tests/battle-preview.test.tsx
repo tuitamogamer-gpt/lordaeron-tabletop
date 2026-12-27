@@ -15,6 +15,28 @@ function stage() {
 }
 
 describe('combat practice', () => {
+ it('lets the player require several hits and updates the chances from the exact reroll selection', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const random = vi.spyOn(Math, 'random').mockReturnValueOnce(.75).mockReturnValue(0);
+  render(<BattlePreview />);
+  const goal = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Hits needed' });
+  fireEvent.change(goal, { target: { value: '2' } });
+  expect(screen.getByText('68.8%')).toBeTruthy();
+  click('Roll 4 dice');
+  expect(goal.disabled).toBe(true);
+  expect(screen.getByText('87.5%')).toBeTruthy();
+  click('red D8 7, hit');
+  expect(screen.getByRole('status').textContent).toContain('1 hit at risk');
+  expect(screen.getByText('68.8%')).toBeTruthy();
+  click('red D8 7, hit');
+  expect(random).toHaveBeenCalledTimes(4);
+  click('Reroll (3)');
+  expect(screen.getByText('Below goal')).toBeTruthy();
+  click('Resolve');
+  expect(screen.getByRole('status').textContent).toContain('Enemy strike');
+  expect(goal.disabled).toBe(false);
+  expect(random).toHaveBeenCalledTimes(7);
+ });
  it('shows per-die odds and locks the chosen target until the roll is resolved', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   vi.spyOn(Math, 'random').mockReturnValue(.75);

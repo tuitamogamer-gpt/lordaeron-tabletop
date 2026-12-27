@@ -1,4 +1,5 @@
 import { card, contentFor, faction } from '../rules/common.js';
+import { challengeGroup } from '../rules/encounters.js';
 import { beginBattle, poolPenalties, stats } from '../rules/combat.js';
 import { apply } from '../rules/game.js';
 import { abilityCommands } from '../rules/legal.js';
@@ -20,6 +21,7 @@ export interface Objective {
  /** The opposing character with a bounty on him: defeating him in PvP pays every character of this faction. */
  bounty?: string;
 }
+export const riskOf = (win: number) => win > .8 ? 'low' : win > .5 ? 'moderate' : 'high';
 export interface Forecast { win: number; wounds: number; rounds: number; damage: number; health: number; }
 export interface Plan { objective: Objective; party: string[]; score: number; travelActions: number; forecast: Forecast;
  /** The player's character this plan follows ("come with me"), or the ones it expects to come along ("I go with you"). */
@@ -69,7 +71,7 @@ export function route(p: ContentPack, s: GameView, from: string, to: string, sid
 export function objectives(p: ContentPack, v: GameView, side: Faction): Objective[] {
  const s = factionView(v, side), result: Objective[] = [], seen = new Set<string>();
  for (const e of s.enemies.filter(e => e.faction === side || !e.faction || !!activeEvent(p, s, 'subterfuge'))) {
-  const group = s.enemies.filter(t => t.region === e.region && t.creature === e.creature && t.faction === e.faction && (t.color === 'blue') === (e.color === 'blue'));
+  const group = challengeGroup(s.enemies, e);
   const key = group.map(e => e.id).sort().join('|');
   if (seen.has(key)) continue; seen.add(key);
   const quest = p.quests.find(q => q.id === e.quest);

@@ -7,13 +7,14 @@ import { bagSize, equipped } from '../rules/inventory.js';
 import { apply } from '../rules/game.js';
 import { abilityCommands } from '../rules/legal.js';
 import { publicState } from './public-state.js';
-import { createStrategy, nefarianComing, nefarianSteps, NEFARIAN_REST, WORTH_WALKING, type Objective, type Plan } from './strategy.js';
+import { createStrategy, riskOf as fightRisk, nefarianComing, nefarianSteps, NEFARIAN_REST, WORTH_WALKING, type Objective, type Plan } from './strategy.js';
 import { energyWorth, partnerNames, preparing, stanceRisk, targetKey, type Orders } from './orders.js';
 import { abilityScore, healthValue, tacticalScore } from './tactics.js';
 export type Difficulty = 'cautious' | 'balanced' | 'aggressive';
 /** An objective in the words of the table: a quest by its name, a creature or a boss as it is called. */
 export const named=(o:Objective)=>o.war||o.escort||o.bounty?o.label:o.clue?'a clue to Kazzak':o.boss?o.label:o.quest?`the quest “${o.label}”`:`the ${o.label}`;
-export interface Decision { command: Command; score: number; reason: string; alternatives: number; considered: { command: Command; score: number; reason: string }[]; }
+export interface FightEstimate { rounds: number; wounds: number; risk: ReturnType<typeof fightRisk>; }
+export interface Decision { estimate?: FightEstimate; command: Command; score: number; reason: string; alternatives: number; considered: { command: Command; score: number; reason: string }[]; }
 const equipmentCaches=new WeakMap<ContentPack,Map<string,number>>();
 /** Pure policy module: receives public information + legal moves, never the hidden server State. */
 function pool(p: ContentPack, h: Hero): Pool {
@@ -222,6 +223,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  };
  const worn=(h:Hero)=>{const cap=capacity(p,h);return h.health<cap.health*.85||h.energy<cap.energy*.85;};
  const scored = legal.map((command, index) => {
+  let estimate: FightEstimate | undefined;
   let score = -10, reason = "Advancing to the next phase.", early = false;
   const h = 'hero' in command ? s.heroes.find(h => h.id === command.hero) : undefined;
   const f = h ? faction(p, h.id) : s.faction;
@@ -343,7 +345,8 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
     if(objective.enemies[0]?.color==='blue')score+=5;
     // A leader calls the fight as soon as the party stands together.
     early=order?.mode==='lead'&&beside&&score>0;
-    reason=`${agreed?'As agreed, fighting':'Fighting'} ${objective.quest?'for ':''}${named(objective)} ${party.length>1?`with ${party.length} characters`:'alone'}: about ${forecast.rounds} ${forecast.rounds===1?'round':'rounds'} and ${forecast.wounds.toFixed(1)} wounds expected; ${forecast.win>.8?'low':forecast.win>.5?'moderate':'high'} risk.`;break;
+    estimate = { rounds: forecast.rounds, wounds: forecast.wounds, risk: fightRisk(forecast.win) };
+    reason=`${agreed?'As agreed, fighting':'Fighting'} ${objective.quest?'for ':''}${named(objective)} ${party.length>1?`with ${party.length} characters`:'alone'}: about ${forecast.rounds} ${forecast.rounds===1?'round':'rounds'} and ${forecast.wounds.toFixed(1)} wounds expected; ${estimate.risk} risk.`;break;
    }
    case 'ability': {
     const a = card(p, command.card).abilities.find(a => a.id === command.ability)!;
@@ -486,7 +489,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
    default: score = 0;
   }
   const tactical=tacticalScore(p,s,command,riskOf(h?.id),worth);if(tactical){score=tactical.score;reason=tactical.reason;}
-  return { command, score, reason, index, early };
+  return { command, score, reason, index, early, estimate };
  }).filter(v=>!options.early||v.early);
  if(s.battle&&s.battle.stage!=='over'){
   // Compare optional gains with the best mandatory continuation, including wounds.
@@ -534,7 +537,7 @@ export function decide(pack: ContentPack, s: GameView, legal: Command[], difficu
  // On the table, a move marked NEVER is no move at all. When nothing else is on offer (bots out of actions while a player beside
  // them still acts, with only free transfers left to them) the planner declines; it used to pass an item back and forth without end.
  if (!scored.length || !s.battle && scored[0].score <= NEVER) return undefined;
- const best = scored[0]; return { command: best.command, score: Math.round(best.score * 100) / 100, reason: best.reason, alternatives: legal.length,
+ const best = scored[0]; return { ...(best.estimate && { estimate: best.estimate }), command: best.command, score: Math.round(best.score * 100) / 100, reason: best.reason, alternatives: legal.length,
   considered:scored.slice(0,3).map(({command,score,reason})=>({command,score:Math.round(score*100)/100,reason})) };
 }
 function bagSizeValue(p: ContentPack, h: Hero) { return h.bag.filter(id => !card(p, id).bagExempt).length; }

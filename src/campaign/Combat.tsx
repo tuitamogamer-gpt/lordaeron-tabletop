@@ -7,12 +7,15 @@ import { stats } from '../rules/combat';
 import { commandLabel } from '../rules/legal';
 import type { Attack, BattleStage, Color, Command, Die, Pool } from '../rules/model';
 import type { GameView } from '../rules/view';
+import BattleReport from './BattleReport';
 import CombatArea from './CombatArea';
 import EnemyInfo from './CombatEnemyInfo';
 import { type AbilityCommand } from './CombatAbilities';
 import { trayChoice, trayLimit, trayRerolls } from './tray-reroll';
 import CombatCharacterSheet, { type TakeBack } from './CombatCharacterSheet';
 import CombatLoadout from './CombatLoadout';
+import RollOdds from './RollOdds';
+import { diceOdds, hitCount } from './dice-odds';
 import { combatPool } from './combat-pool';
 import { carryWords, effectWords, forecastLines, forecastNote, forecastSentence, roundForecast, versus } from './combat-forecast';
 import { armorWords, outcome, outcomeNext, rollScoring, woundChoices, woundWords } from './combat-report';
@@ -184,7 +187,10 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  // Talents that roll chosen dice again by themselves (Arcane Focus, Nature's Grasp, Opportunity) are played as the reroll is:
  // the dice are selected in the tray and a button beside "Reroll selected" rolls them (tray-reroll.ts).
  const extraRerolls = trayRerolls(p, skills), extraNote = extraRerolls.map(r => `${r.name} rolls ${trayLimit(r)} again, apart from your rerolls.`).join(' ');
- const rerollHelp = selectedIds.length > (a?.reroll ?? 0) && !extraRerolls.some(r => trayChoice(r, selectedIds)) ? `Choose at most ${a?.reroll ?? 0} dice. Deselect ${selectedIds.length - (a?.reroll ?? 0)} to reroll.` : selectedIds.length ? `${selectedIds.length} selected · up to ${Math.max(0, a?.reroll ?? 0)} rerolls available` : '';
+ const remaining = Math.max(0, a?.reroll ?? 0);
+ const rerollHelp = selectedIds.length > remaining && !extraRerolls.some(r => trayChoice(r, selectedIds))
+  ? `Choose at most ${remaining} ${remaining === 1 ? 'die' : 'dice'}. Deselect ${selectedIds.length - remaining} to reroll.`
+  : selectedIds.length ? `${selectedIds.length} selected · ${remaining} ${remaining === 1 ? 'reroll' : 'rerolls'} available` : '';
  const penaltyCount = a ? Math.min(a.dice.filter(d => !d.removed).length, (state.heroes.find(h => h.id === a.heroId)?.stun ?? 0) * 2 + (state.heroes.find(h => h.id === a.heroId)?.curse ?? 0)) : 0;
  const step = combatStep(b.stage, b.afterWounds), actingBot = !!a && bots.includes(a.heroId);
  const stateText = busy ? 'Rolling D8s…' : presentation?.busy ? 'Battle in motion…' : autoStep ? 'Continuing automatically…' : botResponsePending?'Your reaction before the bot continues':b.stage === 'over' ? automationPending ? 'Result ready · closes by itself' : 'Result ready' : automationPending ? 'AI is playing…' : legal.length ? 'Your decision · waiting for you' : 'Waiting for another character';
@@ -193,6 +199,16 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const powerCount=new Set(skills.map(c=>`${c.hero}:${c.card}`)).size;
  const impaired=!!activeHero&&(activeHero.stun||activeHero.curse)>0,poolShown=poolOpen||impaired||!!pool&&Object.values(pool.omit).some(Boolean);
  const preparing = !busy && b.stage === 'pool' && pool;
+ // Wait for a complete selection when the player has to remove dice. The numbers describe the next throw only.
+ const nextOdds = !locked && a && (
+  preparing && rollCommand && !impaired
+   ? diceOdds(preparing.dice.filter(d => !preparing.omittedIds.has(d.id)), a.threat, greenEightOnly)
+   : usable('penalty') && selectedIds.length === penaltyCount
+   ? diceOdds(a.dice.filter(d => !selectedIds.includes(d.id)), a.threat, greenEightOnly)
+   : canReroll || extraRerolls.some(r => trayChoice(r, selectedIds))
+   ? diceOdds(a.dice, a.threat, greenEightOnly, selectedIds)
+   : undefined
+ );
  const sourceName=(d:Die)=>d.source?p.cards.find(c=>c.id===d.source)?.name:undefined;
  // A step with one way forward and nothing else to decide shows that way as the main action.
  const onlyStep=choices.length===1&&!roll&&!usable('reroll')&&!usable('penalty');
@@ -225,7 +241,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  return <Modal title="Combat" wide className="combat-room player-driven-combat" onClose={close}>
   <div className="combat-toolbar">
    <button className="quiet-button" onClick={close}><Icon name="map" size={16} />Back to map</button>
-   <header className="combat-encounter"><EnemyInfo state={state}>{boss || event?.boss ? <BossPortrait id={b.boss!} /> : creature ? <CreatureGlyph type={creature.rule} name={creature.name} /> : <Icon name="swords" size={38} />}<div><span className="sheet-eyebrow">{b.kind === 'pve' ? b.boss ? 'BOSS ENCOUNTER' : b.enemies.length === 1 ? 'SINGLE ENEMY' : `${b.enemies.length} ENEMIES REMAIN` : 'FACTION BATTLE'}</span><h3>{title}</h3><p>{b.stage === 'over' ? b.winner === 'draw' ? 'The battle ends in a draw.' : `${factionLabel(b.winner ?? '')} wins the battle.` : 'Prepare your hand. Let the dice decide.'}</p></div></EnemyInfo>{b.kind === 'pve' && <dl><div><dt>ATTACK</dt><dd><AnimatedValue value={attack} /></dd></div><div><dt>HEALTH</dt><dd><AnimatedValue value={health} /></dd></div></dl>}</header>
+   <header className="combat-encounter"><EnemyInfo state={state}>{boss || event?.boss ? <BossPortrait id={b.boss!} /> : creature ? <CreatureGlyph type={creature.rule} name={creature.name} /> : <Icon name="swords" size={38} />}<div><span className="sheet-eyebrow">{b.kind === 'pve' ? b.boss ? 'BOSS ENCOUNTER' : b.enemies.length === 1 ? 'SINGLE ENEMY' : `${b.enemies.length} ENEMIES REMAIN` : 'FACTION BATTLE'}</span><h3>{title}</h3><p>{result ? result.title : 'Prepare your hand. Let the dice decide.'}</p></div></EnemyInfo>{b.kind === 'pve' && <dl><div><dt>ATTACK</dt><dd><AnimatedValue value={attack} /></dd></div><div><dt>HEALTH</dt><dd><AnimatedValue value={health} /></dd></div></dl>}</header>
    <span className="combat-region">{regionName(b.region)}<i />ROUND {String(b.round).padStart(2, '0')}</span>
   </div>
   <div className="combat-workbench" style={{ '--die-toss': `${live ? Math.round(DICE_TOSS_MS * live) : QUICK_TOSS_MS}ms`, '--token-step': `${live ? Math.round(TOKEN_STEP_MS * live) : 25}ms` } as CSSProperties}>
@@ -233,7 +249,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
     <div className="combat-arena-scroll" ref={arena}>
     <ol className="combat-timeline" aria-label="Combat sequence">{combatSteps.map((label, i) => <li key={label} className={`${i === step ? 'current' : ''} ${i < step ? 'complete' : ''}`} aria-current={i === step ? 'step' : undefined}><span>{i < step ? <Icon name="check" size={13} /> : `0${i + 1}`}</span><b>{b.kind !== 'pve' && i === 2 ? 'Armor & ranged' : label}</b></li>)}</ol>
     <CombatScene state={state} busy={busy} presentation={presentation} live={live} intro={intro && presentation?.bossEntry} enemyHealth={health} />
-    <section className="combat-dice-table" aria-label="Dice tray" aria-busy={locked} ref={tray}>
+    {result ? <BattleReport state={state}/> : <section className="combat-dice-table" aria-label="Dice tray" aria-busy={locked} ref={tray}>
      <div className="combat-tray-heading"><span>{shown ? <><HeroPortrait id={shown.heroId} small /><strong>{character(p, shown.heroId).name.split(' ')[0]}</strong><small>{a ? bots.includes(a.heroId) ? 'BOT ROLL' : 'PLAYER ROLL' : 'LAST ROLL'}</small></> : <><Icon name="spark" /><strong>Ready for the next attacker</strong></>}</span><span className="combat-tray-meta">{threat !== undefined && <ThreatLevel value={threat} compact greenEightOnly={!!greenEightOnly} />}<em>{a&&pool&&b.stage==='pool'?`${pool.total} SELECTED · ${Object.values(pool.available).reduce((sum,n)=>sum+n,0)} AVAILABLE`:shown ? `${shown.dice.filter(d => !d.removed).length} D8 ${a ? 'IN PLAY' : 'ROLLED'}` : 'D8 DICE'}</em></span></div>
      {channels.map(channel => {
       const dice = shown?.dice.filter(d => d.color === channel.color) ?? [];
@@ -263,8 +279,10 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
        </div>
       </div>;
      })}
-     <div className="combat-tray-note"><span><Icon name="target" size={13} />{shown ? `${shown.threat}+ scores a hit${greenEightOnly ? ' · green needs 8' : ''}` : 'One success = one hit'}</span><span>{a ? `${rerollsBlocked?'Normal rerolls blocked by Ghoul':`Rerolls ${Math.max(0, a.reroll)}`} · Attrition ${Math.max(0, a.attrition)}${activeHero?.curse ? ` · Curse −${activeHero.curse} on both` : ''}` : 'Hits are counted automatically'}</span></div>
-    </section>
+     <div className="combat-tray-note">{nextOdds && nextOdds.thrown && a
+      ? <RollOdds odds={nextOdds} threat={a.threat} greenEightOnly={greenEightOnly}/>
+      : <span><Icon name="target" size={13} />{shown ? `${shown.threat}+ scores a hit${greenEightOnly ? ' · green needs 8' : ''}` : 'One success = one hit'}</span>}<span>{a ? `${rerollsBlocked?'Normal rerolls blocked by Ghoul':`Rerolls ${Math.max(0, a.reroll)}`} · Attrition ${Math.max(0, a.attrition)}${activeHero?.curse ? ` · Curse −${activeHero.curse} on both` : ''}` : 'Hits are counted automatically'}</span></div>
+    </section>}
    <aside className="combat-ledger" aria-label="Battle totals">
     <div className={`combat-board-row ${duel ? 'versus' : ''}`} ref={board}>{(['horde', 'alliance'] as const).filter(f => b.kind !== 'pve' || f === b.first).map(f => {
      return <CombatArea key={f} battle={b} side={f} deadlyPvp={state.variants?.deadlyPvp} forecast={forecast && f === forecast.side ? { round: forecast, lines: forecastLines(forecast), note: forecastNote(p, forecast) || carryWords(forecast) } : undefined} />;
@@ -283,7 +301,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
     <section className="combat-decisions" aria-label="Combat decisions" aria-busy={locked}>
      <div className="combat-decision-heading"><h4>Character sheet</h4><span>{botResponsePending?'Your reaction':b.stage==='over'?'Review the outcome':actingBot?'Bot turn':busy?'Rolling':presentation?.busy?'Battle in motion':autoStep?'Continues by itself':!legal.length?'Watching':'Your decision'}{powerCount?` · ${powerCount} ${powerCount===1?'power':'powers'} to use`:''}</span></div>
      <CombatCharacterSheet state={state} skills={skills} dice={selectedIds} send={send} busy={locked} bots={bots} takeBack={takeBack} onInspectCard={inspectCard}>
-     <div className="combat-phase-note"><div key={`${b.round}:${b.stage}`} className="phase-copy"><span className="sheet-eyebrow">{b.stage === 'over' ? 'BATTLE COMPLETE' : actingBot ? 'BOT TURN' : 'CURRENT STEP'}</span><h4>{b.stage==='over'?(b.winner==='draw'?'Draw':b.kind==='pve'?(b.winner===b.first?'Victory':'Defeat'):`${factionLabel(b.winner??'')} victory`):busy?'Rolling':fallen.length?`${fallenNames.join(' and ')} ${fallen.length>1?'have':'has'} fallen`:b.stage==='after-reroll'&&(b.kind!=='pve'||!effect)?'After rerolls':phaseLabel[b.stage]}</h4><p>{phaseGuidance}</p></div><span className={`combat-live-status ${automationPending || locked ? 'running' : ''}`} role="status"><i />{stateText}</span></div>
+     <div className="combat-phase-note"><div key={`${b.round}:${b.stage}`} className="phase-copy"><span className="sheet-eyebrow">{b.stage === 'over' ? 'BATTLE COMPLETE' : actingBot ? 'BOT TURN' : 'CURRENT STEP'}</span><h4>{result?result.title:busy?'Rolling':fallen.length?`${fallenNames.join(' and ')} ${fallen.length>1?'have':'has'} fallen`:b.stage==='after-reroll'&&(b.kind!=='pve'||!effect)?'After rerolls':phaseLabel[b.stage]}</h4><p>{phaseGuidance}</p></div><span className={`combat-live-status ${automationPending || locked ? 'running' : ''}`} role="status"><i />{stateText}</span></div>
      <div className="combat-command-body">
      {a && pool && b.stage === 'pool' && roll && poolShown && <fieldset className="combat-pool-builder" disabled={locked}>
       <legend>Choose your dice pool</legend>
@@ -328,7 +346,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
       {!legal.length && <p className="muted">{automationPending ? 'The bot is making its move.' : 'Waiting for the player or bot making this decision.'}</p>}
      </div>
      {usable('reroll') && !locked && <div className="combat-selection">
-      <p className="dice-selection-help" role="status">{rerollLine}{extraNote && `${/[.!?]$/.test(rerollLine) ? '' : '.'} ${extraNote}`}</p>
+      <p className="dice-selection-help" role="status">{nextOdds && nextOdds.risked > 0 && <b className="reroll-risk">{hitCount(nextOdds.risked)} at risk. </b>}{rerollLine}{extraNote && `${/[.!?]$/.test(rerollLine) ? '' : '.'} ${extraNote}`}</p>
       {!!selectedIds.length && <button type="button" onClick={() => setSelected([])}>Clear selection</button>}
      </div>}
      {!usable('reroll') && !usable('penalty') && !!extraRerolls.length && !locked && <p className="dice-selection-help" role="status">{selectedIds.length ? `${selectedIds.length} selected. ` : 'Click dice to select them. '}{extraNote}</p>}

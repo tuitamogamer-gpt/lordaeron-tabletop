@@ -1,12 +1,13 @@
 // The words of the combat window that are read off the state: what the scene says while it waits for the player, who can
 // take a wound and what it leaves him with, what a faction's armor cancels, and what a finished fight came to.
 import { capacity, card, character, faction, other } from '../rules/common';
-import { activeEvent } from '../rules/world';
+import { completedQuests, questPrize } from '../rules/encounters';
 import { immune } from '../rules/effects';
 import type { Attack, Battle, Command, ContentPack, Die, Faction } from '../rules/model';
 import type { GameView } from '../rules/view';
 import { effectWords, forecastSentence, type RoundForecast } from './combat-forecast';
-import { rewardText } from './event-text';
+import { dieHits } from './dice-odds';
+import { afterBlue, remainingObjective, prizeText } from './encounter-goals';
 
 const first = (p: ContentPack, id: string) => character(p, id).name.split(' ')[0];
 const side = (f: Faction) => f === 'horde' ? 'Horde' : 'Alliance';
@@ -19,8 +20,7 @@ export function rollScoring(p: ContentPack, view: GameView, attack?: Attack) {
  const enemy = view.enemies.find(e => e.id === view.battle?.enemies[0]) ?? view.battle?.killed?.[0];
  const drake = p.creatures.some(c => c.id === enemy?.creature && c.rule === 'drake');
  const greenEightOnly = drake && !!hero && !immune(p, hero, 'drake');
- const hit = (die: Die) => !die.removed && die.value >= (attack?.threat ?? 9)
-  && (!greenEightOnly || die.color !== 'green' || die.value === 8);
+ const hit = (die: Die) => dieHits(die, attack?.threat ?? 9, greenEightOnly);
  return { hit, greenEightOnly };
 }
 
@@ -57,20 +57,20 @@ export function armorWords(b: Battle, c: Armor): string {
  return hits.length ? `${side(c.faction)} armor: cancel ${hits.join(' + ')}` : `${side(c.faction)} armor: nothing to cancel`;
 }
 
-/** The quest this fight completes, if the faction has no creature of it left on the board (rules/game.ts, nextQuestReward). */
-function questWon(p: ContentPack, view: GameView) {
- const b = view.battle;
- if (!b || b.kind !== 'pve' || b.winner !== b.first) return;
- return p.quests.find(q => view.quests.includes(q.id) && (q.faction === b.first || !!activeEvent(p, view, 'subterfuge')) && !view.enemies.some(e => e.quest === q.id));
-}
-
 export type Outcome = { title: string; lines: string[] };
+export function outcomeTitle(b: Battle) {
+ if (b.kind === 'pve' && !b.participants.length) return 'Escaped';
+ if (b.winner === 'draw') return 'Draw';
+ if (b.kind === 'pve') return b.winner === b.first ? 'Victory' : 'Defeat';
+ return side(b.winner ?? b.first) + ' victory';
+}
 /** What a finished fight came to: who fell, what it cost each character, and what follows. */
 export function outcome(p: ContentPack, view: GameView): Outcome | undefined {
  const b = view.battle;
  if (view.phase !== 'combat' || !b || b.stage !== 'over') return;
  const rounds = count(b.round, 'round'), lines: string[] = [];
- const title = b.winner === 'draw' ? 'Draw' : b.kind === 'pve' ? b.winner === b.first ? 'Victory' : 'Defeat' : `${side(b.winner ?? b.first)} victory`;
+ const title = outcomeTitle(b);
+ if (b.kind === 'pve' && !b.participants.length) return { title, lines: ['Escaped in round ' + b.round] };
  if (b.kind === 'pve') {
   const boss = p.overlords.find(o => o.id === b.boss)?.name ?? p.events.find(e => e.id === b.boss)?.name;
   const names = new Map<string, number>();
@@ -84,19 +84,30 @@ export function outcome(p: ContentPack, view: GameView): Outcome | undefined {
   return b.defeated.includes(id) ? `${first(p, id)} fell` : lost ? `${first(p, id)} −${lost} health` : '';
  }).filter(Boolean);
  lines.push(cost.length ? cost.join(' · ') : 'Nobody lost Health');
- const quest = questWon(p, view);
- if (quest) lines.push(`Quest complete: ${quest.name} · reward ${rewardText(quest.reward)}`);
+ if (b.kind === 'pve' && b.winner === b.first && !view.winner) {
+  for (const quest of completedQuests(p, view, b.first)) {
+   lines.push(`Quest complete: ${quest.name} · reward ${prizeText(p, questPrize(quest, b.first))}${quest.faction === b.first ? '' : ' · Subterfuge'}`);
+  }
+  for (const id of new Set(b.killed?.map(e => e.quest).filter(Boolean))) {
+   const quest = p.quests.find(q => q.id === id && view.quests.includes(q.id));
+   const remaining = view.enemies.filter(e => e.quest === id);
+   if (quest && remaining.length) lines.push(quest.name + ' · Still needed · ' + remainingObjective(p, remaining));
+  }
+  if (b.killed?.some(e => e.color === 'blue')) lines.push(afterBlue(p, view, b.region, b.first));
+ }
  return { title, lines };
 }
 /** What the button of a finished fight leads to. */
 export function outcomeNext(p: ContentPack, view: GameView): string {
  const b = view.battle;
  if (!b || b.stage !== 'over') return '';
+ if (view.winner) return 'Finish combat to see the campaign results.';
  if (b.winner === 'draw') return 'Neither side prevails. Finish combat to continue.';
  if (b.kind !== 'pve') return 'The battle is settled. Finish combat to continue.';
  if (!b.participants.length) return 'The party escaped. Finish combat to return to the map.';
  if (b.winner !== b.first) return 'The party is defeated. Fallen characters return to a graveyard or their starting region.';
- return questWon(p, view) ? 'The battle is won. Finish combat to collect the quest reward.' : 'The battle is won. Finish combat to continue.';
+ if (p.events.some(e => e.id === b.boss && e.boss)) return 'Finish combat to collect the event reward.';
+ return completedQuests(p, view, b.first).length ? 'The battle is won. Finish combat to collect the quest reward.' : 'The battle is won. Finish combat to continue.';
 }
 
 /**

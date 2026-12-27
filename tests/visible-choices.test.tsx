@@ -217,6 +217,25 @@ describe('talents and recovery are shown as what they are', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Recover 1 health and 1 energy' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'event-choice', hero: h.id, choice: { mode: 'recover', health: 1 } });
  });
+ it('moves the reward selection with the keyboard and only hands it out on confirmation', () => {
+  const s = createGame(p, DEFAULT_SETUP), ids = s.heroes.slice(0, 3).map(h => h.id), send = vi.fn();
+  s.phase = 'reward';
+  startRewards(p, s, ids, ids, { xp: 0, gold: 0, items: [{ deck: 'triangle', draw: 1 }] });
+  render(<RewardResolution state={view(s)} legal={legalActions(p, s)} send={send} inspect={() => {}} />);
+  const recipients = within(screen.getByRole('radiogroup', { name: 'Reward recipient' })).getAllByRole('radio');
+  const selected = () => recipients.find(r => r.getAttribute('aria-checked') === 'true')!;
+  expect(recipients.filter(r => r.tabIndex === 0)).toEqual([selected()]);
+  fireEvent.keyDown(selected(), { key: 'Home' });
+  fireEvent.keyDown(selected(), { key: 'ArrowUp' });
+  expect(selected()).toBe(recipients[2]);
+  expect(document.activeElement).toBe(recipients[2]);
+  fireEvent.keyDown(selected(), { key: 'ArrowRight' });
+  expect(selected()).toBe(recipients[0]);
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /Give .* to Grumbaz/ }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'reward', hero: ids[0], card: s.reward!.offered[0] });
+ });
+
  it('asks which card leaves a full bag for a reward by showing the cards', () => {
   const s = createGame(p, DEFAULT_SETUP), h = s.heroes[0], send = vi.fn();
   h.bag = items.slice(0, 3).map(c => c.id); s.phase = 'reward';
@@ -227,7 +246,13 @@ describe('talents and recovery are shown as what they are', () => {
   expect(ui.container.querySelector('select')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: `Select reward ${card(p, offered).name}` }));
   const picker = screen.getByRole('group', { name: 'Discard for reward' });
+  const blocked = screen.getByRole<HTMLButtonElement>('button', { name: 'Choose a discard' });
+  expect(blocked.disabled).toBe(true);
+  expect(within(picker).queryByRole('button', { pressed: true })).toBeNull();
+  fireEvent.click(blocked);
+  expect(send).not.toHaveBeenCalled();
   fireEvent.click(within(picker).getByRole('button', { name: `Discard ${card(p, h.bag[1]).name}` }));
+  expect(screen.getByRole('status').textContent).toContain(card(p, h.bag[1]).name + ' goes to the merchant');
   fireEvent.click(screen.getByRole('button', { name: `Give ${card(p, offered).name} to ${character(p, h.id).name.split(' ')[0]}` }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'reward', hero: h.id, card: offered, discard: h.bag[1] });
  });

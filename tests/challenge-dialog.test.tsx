@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ChallengeDialog from '../src/campaign/ChallengeDialog';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { character, faction } from '../src/rules/common';
@@ -114,6 +114,52 @@ describe('choosing a challenge', () => {
   fireEvent.click(within(cards[0]).getByRole('button', { name: `Invite ${first(allies[0])}` }));
   expect(within(cards[1]).getByRole('button', { name: 'Challenge alone' })).toBeTruthy();
   expect(within(cards[0]).getByRole('button', { name: `Challenge with ${first(allies[0])}` })).toBeTruthy();
+ });
+
+ it('invites and clears the full legal party without spending an action', () => {
+  const { s, leader, allies } = together(), send = vi.fn();
+  dialog(s, leader, send);
+  fireEvent.click(screen.getByRole('button', { name: 'Invite all' }));
+  expect(screen.getByText('Party · 3')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Leave all out' }));
+  expect(screen.getByRole('button', { name: 'Challenge alone' })).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Invite all' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Challenge with/ }));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][0]).toMatchObject({ hero: leader, allies });
+ });
+
+ it('keeps late solo estimates separate from the party and refreshes after a board change', async () => {
+  const { s, leader } = together();
+  let resolveSolo!: (value: { risk: 'high'; rounds: number; wounds: number }) => void;
+  const assess = vi.fn()
+   .mockImplementationOnce(() => new Promise(resolve => { resolveSolo = resolve; }))
+   .mockResolvedValueOnce({ risk: 'low', rounds: 1, wounds: 0.25 })
+   .mockResolvedValueOnce('Updated assessment');
+  const panel = dialog(s, leader, vi.fn(), { assess });
+  fireEvent.click(screen.getByRole('button', { name: 'Invite all' }));
+  const report = await screen.findByRole('status', { name: 'Battle estimate' });
+  expect(report.getAttribute('data-risk')).toBe('low');
+  expect(report.textContent).toContain('9 party health');
+  await act(async () => resolveSolo({ risk: 'high', rounds: 3, wounds: 4.1 }));
+  expect(report.textContent).toContain('Solo estimate · high risk · 3 rounds · 4.1 wounds');
+  expect(report.getAttribute('data-risk')).toBe('low');
+  s.revision++;
+  panel.rerender(<ChallengeDialog state={view(s)} hero={leader} legal={legalActions(p, s)} send={vi.fn()} assess={assess}/>);
+  expect(await screen.findByText('Updated assessment')).toBeTruthy();
+  expect(screen.queryByText(/Solo estimate/)).toBeNull();
+  expect(assess).toHaveBeenCalledTimes(3);
+ });
+
+ it('recovers from a failed advisor without blocking a legal challenge', async () => {
+  const { s, leader } = together(), send = vi.fn();
+  const assess = vi.fn().mockRejectedValueOnce(new Error('worker failed')).mockResolvedValueOnce('Ready');
+  dialog(s, leader, send, { assess });
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry estimate' }));
+  expect(await screen.findByText('Ready')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  expect(assess).toHaveBeenCalledTimes(2);
  });
 
  it('has nothing to offer where nothing can be challenged', () => {

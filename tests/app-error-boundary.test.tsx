@@ -17,6 +17,15 @@ describe('crash screen', () => {
   expect(screen.getByText('No autosave was found in this browser.')).toBeTruthy();
  });
 
+ it('can leave a failed training screen without opening or writing the campaign', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const storage = vi.spyOn(Storage.prototype, 'setItem');
+  render(<AppErrorBoundary practice><Broken message="Practice unavailable"/></AppErrorBoundary>);
+  expect(screen.getByRole('heading', { name: 'Practice could not open' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Back to game' }).getAttribute('href')).toBe('./');
+  expect(storage).not.toHaveBeenCalled();
+ });
+
  it('recognises chunks that an older deployment no longer serves', () => {
   expect(staleChunk(new TypeError('Failed to fetch dynamically imported module: https://x/assets/Combat-abc.js'))).toBe(true);
   expect(staleChunk(new TypeError('Importing a module script failed.'))).toBe(true);

@@ -1,0 +1,145 @@
+/* Quest spoils and the choice of the replacement deck. */
+.campaign-app .reward-decision .reward-party-receipt {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:7px;
+ margin:3px 0 9px;padding:0;
+}
+.campaign-app .reward-decision .reward-party-receipt>div {
+ display:flex;align-items:center;gap:10px;min-width:0;border:1px solid #bba0693b;
+ border-radius:5px;background:#111c1db5;padding:8px 12px;
+}
+.reward-decision .reward-party-receipt>div>span:last-child {display:grid;flex:1;min-width:0;gap:2px}
+.campaign-app .reward-decision .reward-party-receipt strong {font:600 13px/1.25 var(--sans);color:#f8e8c3}
+.campaign-app .reward-decision .reward-party-receipt small {font:500 12px/1.3 var(--sans);color:#edce83}
+.loot-progress {display:flex;gap:8px;align-items:center;font:11px/1.35 var(--sans);color:#c5d3cb}
+.loot-progress>i {height:5px;flex:1;max-width:104px;background:#050f11;border-radius:4px;overflow:hidden}
+.loot-progress>i>i {display:block;height:100%;background:linear-gradient(90deg,#658e47,#b7d18c)}
+.reward-decision .reward-claim-layout .reward-previews {align-items:flex-start;justify-content:center;max-width:515px}
+.loot-card {display:grid;gap:6px;width:clamp(116px,min(13vw,calc((100dvh - 555px) * .62)),175px);min-width:0}
+.campaign-app .reward-decision .loot-card .card-thumbnail {width:100%;height:auto;min-height:0;aspect-ratio:2/3;box-sizing:border-box}
+.loot-card>span {display:flex;justify-content:center;align-items:center;gap:4px;font:500 11px/1.3 var(--sans);color:#cec9b8;text-align:center}
+.loot-card>span svg {flex:none}
+.loot-card[data-selected]>span {color:#fce0a1;font-weight:650}
+.reward-decision .reward-claim-form .reward-recipient-state[data-full] {color:#ffb391}
+.campaign-app .reward-decision .loot-merchant,.loot-receipt>div {
+ grid-column:1/-1;display:flex;align-items:center;gap:7px;color:#a4dcbe;margin:0;
+ font:500 12px/1.4 var(--sans)
+}
+.loot-receipt {display:grid;gap:6px;border-top:1px solid #dcb98636;margin:10px 0;padding-top:10px}
+.campaign-app .reward-decision .loot-merchant {color:#ffd18f}
+.loot-merchant svg,.loot-receipt svg {flex:none}
+.campaign-app .reward-decision .reward-claim-form>button {white-space:normal;line-height:1.4;min-height:40px}
+.campaign-app .reward-decision .reward-claim-form>button:disabled {opacity:.62;cursor:not-allowed}
+.campaign-app .reward-decision .reward-claim-layout>.reward-claim-form {min-width:0}
+@media(min-width:1000px) {
+ .campaign-app .reward-decision .reward-claim-layout {grid-template-columns:fit-content(48%) minmax(0,1fr);gap:18px;align-items:center}
+ .campaign-app .reward-decision .reward-previews {padding:4px 4px 0}
+ .campaign-app .reward-decision .reward-recipients {grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:6px}
+}
+@media(min-width:1000px) and (max-height:840px) {
+ .campaign-app .compact-decision.world-decision.reward-decision {padding:14px 20px}
+ .campaign-app .reward-decision>.eyebrow {display:none}
+ .campaign-app .reward-decision>h2 {margin:2px 0 6px;font-size:23px}
+ .campaign-app .reward-decision .reward-quest-banner {padding:6px 12px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}
+ .campaign-app .reward-decision .reward-quest-banner h3 {font-size:18px}
+ .campaign-app .reward-decision .reward-steps {margin:2px 0;padding:4px 0}
+ .campaign-app .reward-decision .reward-party-receipt>div {padding:6px 10px}
+ .campaign-app .reward-decision .reward-choice-heading {display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;margin:4px 0 6px}
+ .campaign-app .reward-decision .reward-choice-heading p {margin:0}
+ .campaign-app .reward-decision .reward-claim-layout>.reward-claim-form {padding:9px;gap:7px}
+ .campaign-app .reward-decision .reward-recipients>button {padding:4px 7px}
+}
+@media(max-width:999px) {
+ .campaign-app .compact-decision.world-decision.reward-decision {width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:14px;border-width:10px}
+ .campaign-app .reward-decision .reward-claim-layout {grid-template-columns:minmax(0,1fr);gap:9px}
+ .campaign-app .reward-decision .reward-claim-layout .reward-previews {max-width:100%;padding:4px;gap:12px}
+ .reward-decision .loot-card {width:min(140px,calc(50% - 6px))}
+ .campaign-app .reward-decision .reward-recipients {display:flex}
+ .campaign-app .reward-decision .reward-claim-layout .reward-claim-form {padding:8px;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .campaign-app .reward-decision .reward-steps>li>b {flex:none}
+}
+@media(max-width:600px) {
+ .campaign-app .compact-decision.world-decision.reward-decision {padding:10px 11px}
+ .campaign-app .decision-overlay:has(>.reward-decision) {padding:7px}
+ .campaign-app .reward-decision>.eyebrow,.campaign-app .reward-decision>.standard-reward-note {display:none}
+ .campaign-app .reward-decision>.decision-minimize {float:right;width:auto;margin:0 0 4px 3px;padding:5px 7px;font-size:10px}
+ .campaign-app .reward-decision>h2 {min-height:34px;display:flex;align-items:center;margin:0;font-size:18px}
+ .campaign-app .reward-decision .reward-resolution {clear:both;margin:6px 0}
+ .campaign-app .reward-decision .reward-quest-banner {padding:6px;text-align:center}
+ .campaign-app .reward-decision .reward-quest-banner h3 {font-size:16px;margin:2px 0}
+ .campaign-app .reward-decision .reward-quest-banner small {display:none}
+ .campaign-app .reward-decision .reward-steps {padding:6px 0;gap:6px;font-size:11px}
+ .campaign-app .reward-decision .reward-steps>li {gap:4px;font:600 11px/1.25 var(--sans)}
+ .campaign-app .reward-decision .reward-steps>li>b {width:20px;height:20px;font-size:11px}
+ .campaign-app .reward-decision .reward-steps small {display:none}
+ .campaign-app .reward-decision .reward-party-receipt {gap:4px}
+ .campaign-app .reward-decision .reward-party-receipt>div {padding:4px 7px;gap:7px}
+ .campaign-app .reward-decision .reward-party-receipt>div>span:last-child {grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .campaign-app .reward-decision .reward-party-receipt .campaign-portrait {width:28px;height:28px}
+ .campaign-app .reward-decision .reward-party-receipt strong {font-size:11.5px}
+ .campaign-app .reward-decision .reward-party-receipt small {font-size:11px}
+ .reward-party-receipt .loot-progress {grid-column:1/-1;font-size:10.5px}
+ .reward-party-receipt .loot-progress>i {max-width:none}
+ .campaign-app .reward-decision .reward-choice-heading h3,.campaign-app .reward-decision .replacement-decks h3 {font-size:16px}
+ .campaign-app .reward-decision .reward-choice-heading p,.campaign-app .reward-decision .replacement-decks p {font-size:11px;margin:2px 0;line-height:1.4}
+ .reward-decision .loot-card {width:min(110px,calc(50% - 6px))}
+ .campaign-app .reward-decision .reward-recipients>button {gap:7px;grid-template-columns:32px minmax(0,1fr) auto;padding:6px}
+ .campaign-app .reward-decision .reward-recipients>button strong {font-size:12px}
+ .campaign-app .reward-decision .reward-recipients>button>.campaign-portrait {width:32px;height:32px}
+ .campaign-app .reward-decision .reward-recipients>button .reward-recipient-state {font-size:10px}
+ .campaign-app .reward-decision .reward-claim-layout .reward-claim-form {grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+ .campaign-app .reward-decision .reward-claim-layout .reward-claim-form>button {font-size:12px;padding:6px}
+}
+
+/* Once the battle has ended, the tray gives way to the actual party status. */
+.campaign-app .combat-room .combat-arena-scroll>section.battle-report {
+ display:flex;flex-direction:column;gap:0;align-self:stretch;min-height:0;height:auto;overflow:auto;
+ border:0;padding:0;background:radial-gradient(ellipse at 40% 8%,#213b3c,#101f24 92%);
+}
+.battle-report>header {
+ display:flex;align-items:center;gap:8px;min-height:42px;padding:8px 16px;
+ color:#eacc90;border-bottom:1px solid #8da79d43;background:#0002
+}
+.campaign-app .battle-report h4 {font:600 16px/1.25 var(--serif);color:#f0dba9;margin:0}
+.battle-report>header>span {margin-left:auto;color:#c1d1ca;font:500 12px/1.3 var(--sans)}
+.battle-report ul {display:grid;grid-auto-rows:minmax(62px,1fr);flex:1;list-style:none;margin:0;padding:0}
+.battle-report li {
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
+ padding:10px 16px;border-bottom:1px solid #9ea59b30;min-width:0;
+}
+.battle-report li:only-child {align-self:center;padding-block:24px;border:0}
+.battle-report li[data-state=fallen] {background:linear-gradient(90deg,#9c4b3829,transparent)}
+.campaign-app .battle-report li .campaign-portrait {width:44px;height:44px;flex:none}
+.battle-report .report-character {display:grid;gap:5px;min-width:0}
+.report-character strong {font:600 14px/1.2 var(--serif);color:#f1dfbc}
+.report-character small {display:flex;align-items:center;gap:5px;font:500 12px/1.3 var(--sans);color:#9bd5bb}
+.report-character svg {flex:none}
+.battle-report [data-state=fallen] .report-character small {color:#ffad96}
+.battle-report [data-state=escaped] .report-character small {color:#a5cff4}
+.report-resources {display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 12px;font:500 12px/1.2 var(--sans);color:#c0cfcd}
+.report-resources>span {display:flex;align-items:center;gap:2px}
+.report-resources b {font-size:14px;color:#fff1cf}
+.report-resources>span[title] b {color:#f5cc7c}
+.report-resources small {grid-column:1/-1;text-align:right;font-size:11px}
+@media(max-width:1100px) {
+ .battle-report li {padding:9px 10px;gap:7px}
+ .campaign-app .battle-report li .campaign-portrait {width:35px;height:35px}
+ .report-character strong {font-size:12px}
+ .report-character small {font-size:11px}
+ .report-resources {gap:3px 5px}
+}
+@media(max-width:800px) {
+ .campaign-app .combat-room .combat-arena-scroll>section.battle-report {overflow:visible;flex:none}
+ .battle-report>header {min-height:38px;padding:8px 10px}
+ .battle-report ul {grid-auto-rows:minmax(60px,auto)}
+ .battle-report li:only-child {padding-block:18px}
+}
+@media(max-width:365px) {
+ .report-resources>span {font-size:11px}
+ .report-resources>span b {font-size:12px}
+ .report-resources>span .game-icon {width:14px!important;height:14px!important}
+}
+@media(max-width:365px) {
+ .campaign-app .reward-decision>h2 {font-size:15px}
+ .campaign-app .reward-decision .reward-party-receipt>div>span:last-child {grid-template-columns:1fr}
+ .campaign-app .reward-decision .reward-recipients>button .reward-recipient-state {white-space:normal;max-width:52px}
+}

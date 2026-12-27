@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Crosshair, Dices, Flame, Heart, HeartCrack, PawPrint, Shield, Skull, Swords, Trophy } from 'lucide-react';
+import { Crosshair, Dices, Flame, Footprints, Heart, HeartCrack, PawPrint, Shield, Skull, Swords, Trophy } from 'lucide-react';
 import { BASE_PACK as p } from '../data/base';
 import { capacity, character, faction, other } from '../rules/common';
 import { eventBoss } from '../rules/world';
@@ -10,7 +10,7 @@ import { BossPortrait, CreatureGlyph } from './design-system';
 import { factionLabel, HeroPortrait } from './parts';
 import { beatTiming, type CombatCue, type CombatPresentation } from './combat-flow';
 import { roundForecast } from './combat-forecast';
-import { outcomeNext, sceneWords } from './combat-report';
+import { outcomeNext, outcomeTitle, sceneWords } from './combat-report';
 import { landscapeFor } from './landscape';
 import EnemyInfo from './CombatEnemyInfo';
 
@@ -65,7 +65,7 @@ export default function CombatScene({ state, busy, presentation, live = 0, intro
  const duration = (live || 1) * (phase === 'anticipation' ? beats.action : phase === 'action' ? beats.impact - beats.action
   : phase === 'impact' ? beats.recovery - beats.impact : beats.complete - beats.recovery);
  const over = b.stage === 'over', won = b.winner === b.first, pve = b.kind === 'pve';
- const result = b.winner === 'draw' ? 'Draw' : pve ? won ? 'Victory' : 'Defeat' : `${factionLabel(b.winner ?? '')} victory`;
+ const result = outcomeTitle(b), escaped = pve && !b.participants.length;
  const idle = over ? { heading: result, detail: outcomeNext(p, state) } : sceneWords(p, state, roundForecast(p, state));
  const heading = busy ? 'The dice are in motion…' : cue ? !revealed ? cue.anticipation : over ? result : cue.title : idle.heading;
  const detail = busy ? 'They count once they lie still.' : cue ? revealed ? cue.detail : '' : idle.detail;
@@ -81,7 +81,7 @@ export default function CombatScene({ state, busy, presentation, live = 0, intro
  const opponent = !pve && rivals.length === 1 ? rivals[0] : undefined;
  const opponentHero = opponent && state.heroes.find(h => h.id === opponent);
  const damage = b.boxes[b.first].damage;
- const Emblem = busy ? Dices : over ? b.winner === 'draw' ? Swords : won || !pve ? Trophy : Skull
+ const Emblem = busy ? Dices : over ? escaped ? Footprints : b.winner === 'draw' ? Swords : won || !pve ? Trophy : Skull
   : b.stage === 'wounds' ? HeartCrack : b.stage === 'defense' ? Shield : Swords;
  const enemy = (phase !== 'recovery' && cue?.target) || state.enemies.find(e => b.enemies.includes(e.id)) || b.killed?.at(-1);
  const creature = p.creatures.find(c => c.id === enemy?.creature), boss = p.overlords.find(o => o.id === b.boss) ?? p.events.find(e => e.id === b.boss && e.boss);
@@ -99,7 +99,7 @@ export default function CombatScene({ state, busy, presentation, live = 0, intro
  const leftHit = kind === 'hurt' && !cue?.pet || !!cue?.incoming?.wounds || !pve && b.wounds[left] > 0 && collective;
  const rightHit = outgoing && (pve || b.wounds[right] > 0);
  const name = (id: string) => character(p, id).name.split(' ')[0];
- return <section className={`battle-scene cinematic-scene beat-${phase} cue-${kind} ${over && (!cue || revealed) ? `finished ${b.winner === 'draw' ? 'draw' : won ? 'victory' : 'defeat'}` : ''}`}
+ return <section className={`battle-scene cinematic-scene beat-${phase} cue-${kind} ${over && (!cue || revealed) ? `finished ${escaped ? 'escaped' : b.winner === 'draw' ? 'draw' : won ? 'victory' : 'defeat'}` : ''}`}
   aria-label="Battle animation" aria-busy={presentation?.busy || busy} style={{ '--beat-time': duration + 'ms' } as CSSProperties}>
   <div className={`duel-stage ${b.boss ? 'citadel' : ''}`} aria-hidden="true" data-move={kind} data-beat={phase}>
    {!b.boss && <img key={b.region} className="duel-landscape" alt="" src={landscapeFor(b.region)} onError={e => { e.currentTarget.hidden = true; }} />}

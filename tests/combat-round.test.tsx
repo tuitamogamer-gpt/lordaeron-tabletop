@@ -226,6 +226,12 @@ describe('what a finished fight came to', () => {
   const card = screen.getByRole('status', { name: 'Combat outcome' });
   expect(within(card).getByText('Crusader defeated in 1 round')).toBeTruthy();
   expect(within(card).getByText('Grumbaz −1 health')).toBeTruthy();
+  const report = within(screen.getByRole('region', { name: 'Battle report' }));
+  expect(report.getAllByRole('listitem')).toHaveLength(2);
+  expect(report.getByText('1 health lost')).toBeTruthy();
+  expect(report.getByText('No health lost')).toBeTruthy();
+  expect(screen.queryByLabelText('Dice tray')).toBeNull();
+  expect(screen.queryByText(/Ready for the next attacker/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Finish combat & continue' })).toBeTruthy();
  });
  it('promises nothing after a fight that completes no quest, and says so plainly after a lost one', () => {
@@ -235,6 +241,9 @@ describe('what a finished fight came to', () => {
   const lost = fight(); lost.battle!.stage = 'over'; lost.battle!.winner = 'alliance'; lost.battle!.defeated = [WARRIOR, MAGE]; lost.battle!.round = 2;
   expect(outcome(p, view(lost))).toEqual({ title: 'Defeat', lines: ['The party falls in round 2', 'Grumbaz fell · Sofeea fell'] });
   expect(outcomeNext(p, view(lost))).toBe('The party is defeated. Fallen characters return to a graveyard or their starting region.');
+  render(<Combat {...props(lost)} />);
+  const report = within(screen.getByRole('region', { name: 'Battle report' }));
+  expect(report.getAllByText('Returned to Brill')).toHaveLength(2);
  });
  it('has no outcome while the fight goes on', () => {
   expect(outcome(p, view(fight()))).toBeUndefined();

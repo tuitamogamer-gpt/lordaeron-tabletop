@@ -39,7 +39,7 @@ export function Modal({title,children,onClose,wide=false,className=''}:{title:st
     const bounds=event.currentTarget.getBoundingClientRect();
     return event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom;
   };
-  return <dialog ref={ref} className={`modal ${wide?'wide':''} ${className}`} aria-label={title} onCancel={e=>{e.preventDefault();onClose();}} onPointerDown={e=>{backdropPress.current=e.button===0&&outside(e);}} onPointerCancel={()=>{backdropPress.current=false;}} onClick={e=>{const dismiss=backdropPress.current&&outside(e);backdropPress.current=false;if(dismiss)onClose();}}><div className="modal-head"><div><span className="eyebrow">LORDAERON · CHRONICLES</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label="Close" onClick={onClose}><Icon name="x"/></button></div>{children}</dialog>;
+  return <dialog ref={ref} className={`modal ${wide?'wide':''} ${className}`} aria-label={title} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose();}} onPointerDown={e=>{backdropPress.current=e.button===0&&outside(e);}} onPointerCancel={()=>{backdropPress.current=false;}} onClick={e=>{const dismiss=backdropPress.current&&outside(e);backdropPress.current=false;if(dismiss)onClose();}}><div className="modal-head"><div><span className="eyebrow">LORDAERON · CHRONICLES</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label="Close" onClick={onClose}><Icon name="x"/></button></div>{children}</dialog>;
 }
 /**
  * Health and energy as on the printed character sheet: one token for each point the character has, and an empty place for each one

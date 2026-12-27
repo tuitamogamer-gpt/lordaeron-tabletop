@@ -179,7 +179,7 @@ describe('the combat room', () => {
   expect(button('Reroll selected (2)').disabled).toBe(true);
   expect(button(/^Arcane Focus · reroll selected \(2\)/).disabled).toBe(false);
   // Two dice are more than the one reroll, but not more than the talent takes: nothing asks the player to deselect.
-  expect(screen.queryByText(/Choose at most 1 dice/)).toBeNull();
+  expect(screen.queryByText(/Choose at most 1 die/)).toBeNull();
  });
 
  it('shows no such button to a character without the talent', () => {

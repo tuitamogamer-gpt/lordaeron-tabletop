@@ -3,6 +3,7 @@ import { ArrowLeft, Crosshair, Dices, Play, RotateCcw, Shield, Swords, Target } 
 import type { Color, Die } from '../rules/model';
 import type { CombatPresentation } from './combat-flow';
 import D8 from './D8';
+import { diceOdds, hitCount, percent } from './dice-odds';
 import DuelStage from './DuelStage';
 import { useReducedMotion } from './useReducedMotion';
 import { diceSettleMs, DICE_STAGGER_MS, DICE_TOSS_MS, LIVE_BEATS } from './table-time';
@@ -21,6 +22,7 @@ const prepare = (color: Color): Die[] => Array.from({ length: 4 }, (_, id) =>
 export default function BattlePreview() {
  const [drill, setDrill] = useState<typeof drills[number]>(drills[0]);
  const [target, setTarget] = useState(5);
+ const [needed, setNeeded] = useState(1);
  const hit = (die: Die) => die.value >= target;
  const [dice, setDice] = useState(() => prepare(drills[0].color));
  const [selected, setSelected] = useState<number[]>([]);
@@ -31,7 +33,7 @@ export default function BattlePreview() {
  const rolled = dice[0].value > 0, rolling = thrown.length > 0, playing = phase !== 'idle';
  const busy = rolling || playing, rerolled = dice.some(d => d.rerolled);
  const canChoose = rolled && !busy && !played && !rerolled;
- const hits = dice.filter(hit).length, failed = rolled && hits === 0;
+ const hits = dice.filter(hit).length, failed = rolled && hits < needed;
  const contact = phase === 'impact' || phase === 'recovery';
  const outcome = failed ? 'Enemy strike' : drill.result;
 
@@ -68,17 +70,33 @@ export default function BattlePreview() {
   setSelected([]);
   if (!reduced) setPhase('anticipation');
  }
- const count = `${hits} ${hits === 1 ? 'hit' : 'hits'} out of ${dice.length}`;
+ const count = hitCount(hits) + ' out of ' + dice.length;
+ const fresh = !rolled || played;
+ const odds = busy ? undefined : diceOdds(dice, target, false, fresh ? undefined : selected);
+ const chance = odds && odds.atLeast(needed);
+ const preview = rolling ? 'Rolling…' : playing ? 'Playing move…' : played ? 'Next roll' : fresh ? 'Chance to succeed' :
+  canChoose && selected.length ? 'With this reroll' : failed ? 'Below goal' : 'Goal reached';
+ useEffect(() => {
+  if (!import.meta.env.DEV || import.meta.env.MODE === 'test') return;
+  const debug = window as Window & { render_game_to_text?: () => string };
+  debug.render_game_to_text = () => JSON.stringify({
+   screen: 'practice', move: drill.kind, target, needed, phase: rolling ? 'rolling' : phase, played,
+   ...(!rolling && { selected, dice: dice.map(d => d.value), hits, rerolled }),
+   ...(chance !== undefined && { chance: percent(chance) }),
+  });
+  return () => { delete debug.render_game_to_text; };
+ }, [drill, target, needed, rolling, phase, played, selected, dice, hits, rerolled, chance]);
  const title = rolling ? (rerolled ? 'Rerolling…' : 'Rolling…')
   : playing && !contact ? (failed ? 'Brace for impact' : drill.windup)
   : played ? outcome : rolled ? count : drill.kind === 'defend' ? 'Sword guard' : drill.result;
  const note = rolling ? `Each die showing ${target} or higher scores a hit.`
   : playing && !contact ? (rolled ? count : 'Watch the move before trying it with dice.')
   : played ? (rolled ? `${count}. ${failed ? 'The opponent strikes back.' : 'Your move succeeds.'}` : 'Try the same move with a roll of your own.')
-  : canChoose ? hits === dice.length ? 'Every die hit. Play the move to complete the round.' : 'Select dice to reroll once, or keep your roll. Misses start selected.'
+  : canChoose ? odds?.risked ? `Rerolling puts ${hitCount(odds.risked)} at risk. Select a die again to keep it.`
+   : hits === dice.length ? 'Every die hit. Play the move to complete the round.'
+   : (failed ? `You need ${needed - hits} more. ` : 'You reached your goal. ') + 'Select dice to reroll once, or keep your roll.'
   : rerolled ? 'Your roll is final. Play the exchange to see the outcome.'
-  : `Roll ${target === 8 ? 'an 8' : 'a ' + target + ' or higher'} on any die to succeed. If all four miss, the opponent strikes back.`;
- const fresh = !rolled || played;
+  : `Score ${hitCount(needed)} to succeed. Each die showing ${target === 8 ? '8' : target + ' or higher'} counts. If you fall short, the opponent strikes back.`;
 
  return <main className="battle-preview">
   <div className="practice-table">
@@ -103,6 +121,19 @@ export default function BattlePreview() {
        {dice.map(d => <D8 key={d.id} die={d} index={d.id} hit={hit(d)} disabled={!canChoose} animate={thrown.includes(d.id)}
         delay={Math.max(0, thrown.indexOf(d.id)) * DICE_STAGGER_MS} selected={canChoose && selected.includes(d.id)}
         selectionOrder={selected.indexOf(d.id) + 1} onSelect={() => setSelected(ids => ids.includes(d.id) ? ids.filter(id => id !== d.id) : [...ids, d.id])} />)}
+      </div>
+      <div className="practice-goal">
+       <label className="practice-target">Hits needed
+        <select aria-label="Hits needed" disabled={busy || !fresh} value={needed} onChange={e => {
+         setNeeded(Number(e.target.value));
+         changeDrill(drill);
+        }}>{dice.map(d => <option key={d.id} value={d.id + 1}>{d.id + 1}</option>)}</select>
+       </label>
+       <span className="practice-probability" aria-live="polite" aria-atomic="true">
+        <span>{preview}</span>
+        {chance !== undefined && <b>{percent(chance)}</b>}
+        <span aria-hidden className="practice-probability-track"><i style={{width: (chance ?? 0) * 100 + '%'}}/></span>
+       </span>
       </div>
      </div>
      <div className="practice-command">

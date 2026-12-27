@@ -1,0 +1,28 @@
+/* The table or practice CSS may itself be unavailable. Keep recovery usable on its own. */
+.app-crash, .app-crash * { box-sizing:border-box; }
+.app-crash{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px 16px;background:radial-gradient(ellipse at top,#26302a,#0b100d 70%);color:#e9dcbf;font-family:var(--sans,Inter,sans-serif)}
+.app-crash-panel{min-width:0;width:min(560px,100%);display:flex;flex-direction:column;gap:12px;padding:26px 28px;border:20px solid transparent;border-image:url('/assets/warcraft/frame.webp') 210 stretch;background:linear-gradient(#31322cf2,#101a20f5)}
+.app-crash-panel .sheet-eyebrow{font:600 11px/1.3 var(--sans,Inter,sans-serif);letter-spacing:1.8px;text-transform:uppercase;color:#cfb174}
+.app-crash-panel h1{margin:0;font:600 28px/1.2 var(--serif,Cinzel,serif);color:#f3d493}
+.app-crash-panel p{margin:0;font-size:14px;line-height:1.55;color:#d8c9a6}
+.app-crash-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+
+.app-crash-note{font-size:12px!important;color:#e0a48f!important}
+.app-crash-panel details{font-size:12px;color:#ab9f86}
+.app-crash-panel pre{margin:6px 0 0;padding:8px;max-height:140px;overflow:auto;white-space:pre-wrap;background:#0b110e;border:1px solid #8b734744;color:#cdbf9f}
+.app-crash-actions :is(button,a) {
+ display:inline-flex;justify-content:center;align-items:center;
+ min-height:42px;padding:8px 14px;border:1px solid #ba995f;border-radius:4px;
+ background:#112125;color:#f7e3ba;cursor:pointer;text-decoration:none;font:600 13px/1.4 var(--sans,Inter,sans-serif);
+}
+.app-crash-actions .gold-button {background:#eac981;color:#231b0d}
+.app-crash-actions :is(button,a):hover {filter:brightness(1.12)}
+.app-crash-panel :is(button,a,summary):focus-visible {outline:2px solid #ffeecc;outline-offset:3px}
+.app-crash-panel details {min-width:0;overflow-wrap:anywhere}
+.app-crash-panel summary {cursor:pointer;padding-block:6px}
+@media(max-width:520px) {
+ .app-crash {padding:10px}
+ .app-crash-panel {padding:18px 14px;border-width:12px}
+ .app-crash-panel h1 {font-size:22px}
+ .app-crash-actions>* {width:100%}
+}

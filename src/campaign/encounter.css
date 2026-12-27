@@ -1,0 +1,96 @@
+/* The battle briefing uses the same landscape, portraits and resource colours as the board. */
+.travel-picker .travel-arrival strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arrival-risk {font:inherit;color:#f5d493}
+.arrival-risk[data-risk=high],.arrival-report [data-risk=high] b {color:#ffa58d}
+.arrival-risk[data-risk=low],.arrival-report [data-risk=low] b {color:#9adfbf}
+.campaign-app .map-region-details .arrival-report {
+ display:grid;gap:7px;margin:6px 0;padding:10px 12px;border-left:2px solid #cba357;
+ color:#ccd9d7;background:#14272b;font:12px/1.4 var(--sans);
+}
+.arrival-report>strong {color:#f2e2c4;font-size:13px}
+.arrival-report>div {display:grid;gap:2px}
+.arrival-report b {color:#f5d493}
+.campaign-app.map-fullscreen-dialog .territorial-map .region-details-toggle:has(.arrival-risk) {
+ display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 5px;text-align:center;
+}
+.campaign-app.map-fullscreen-dialog .territorial-map .region-details-toggle:has(.arrival-risk)>svg {grid-row:1/3}
+.campaign-app.map-fullscreen-dialog .territorial-map .region-details-toggle small:has(.arrival-risk) {
+ display:block;grid-column:2;max-width:134px;font:600 10.5px/1.2 var(--sans);letter-spacing:0;white-space:normal;
+}
+.campaign-app dialog.modal.challenge-modal {width:min(732px,calc(100vw - 24px))}
+.campaign-app .challenge-dialog .challenge-list {gap:20px}
+.campaign-app .challenge-dialog .challenge-card {gap:12px;min-width:0}
+.campaign-app .challenge-dialog .challenge-card > header {padding-block:15px}
+.campaign-app .challenge-dialog .challenge-card > header strong {margin-top:4px;font-size:23px}
+.campaign-app .challenge-dialog .challenge-card > header :is(.creature-glyph,.boss-portrait) {flex:none;width:80px;height:80px;border:1px solid #b99155;box-shadow:0 2px 10px #030b0cd4}
+.campaign-app .challenge-dialog .challenge-stats {align-items:center;margin:5px 0 0;font-size:13px;gap:8px 15px}
+.challenge-brief {display:grid;gap:6px;font:13px/1.45 var(--sans);color:#cadbd9;--goal:#f7d992}
+.challenge-brief[data-kind=independent] {--goal:#8acbff}
+.challenge-brief[data-kind=pvp] {--goal:#ffb993}
+.challenge-brief>div {display:flex;gap:8px;align-items:baseline}
+.challenge-brief>div>svg {color:var(--goal);align-self:flex-start;flex:none;margin-top:1px}
+.challenge-brief>div>span {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;min-width:0}
+.challenge-brief strong {color:var(--goal);font-weight:650}
+.campaign-app .challenge-brief p {margin:0;color:#c6d1cd;font:12px/1.45 var(--sans)}
+.challenge-party-heading {padding-top:10px;border-top:1px solid #bddcd42e;display:flex;align-items:center;justify-content:space-between;margin-bottom:-5px}
+.challenge-party-heading>span {font:650 11px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.1em;color:#eacc93}
+.challenge-party-heading>button {display:inline-flex;align-items:center;justify-content:center;min-height:32px;margin:-6px 0;border:none;background:none;color:#f5d18a;text-decoration:underline;text-underline-offset:3px;font:600 12px var(--sans);cursor:pointer}
+.challenge-party-heading>button:hover {color:#fff2c7}
+.campaign-app .challenge-dialog .challenge-party .challenge-member {flex:1 1 190px;gap:7px;min-width:0;padding:8px}
+.campaign-app .challenge-dialog .challenge-party .challenge-member>span:nth-child(2) {flex:1;min-width:0}
+.challenge-party .challenge-member b {flex-wrap:wrap;gap:4px}
+.challenge-vitals,.challenge-vitals>span {display:inline-flex;align-items:center;gap:3px;font:600 12px var(--sans)}
+.challenge-vitals {margin-left:auto;gap:6px;color:#eff2e5}
+.challenge-vitals svg {color:#fa947c;fill:#d8524666}
+.challenge-vitals>span+span svg {color:#caa0ff;fill:#a279e84f}
+.campaign-app .challenge-dialog .challenge-party .challenge-member small {margin-top:3px}
+.challenge-party .challenge-alone {flex:2 1 300px;color:#b4c5c2;line-height:1.45}
+.challenge-unavailable {display:flex;align-items:center;justify-content:space-between;gap:6px;font:13px var(--sans)}
+.challenge-estimate {display:grid;grid-template-columns:minmax(144px,1.25fr) repeat(3,1fr);align-items:center;background:#0d1c1f;border:1px solid #9caeae3d;border-radius:6px;overflow:hidden;font:12px/1.4 var(--sans);color:#bdcfcd;--danger:#8ce2bd}
+.challenge-estimate[data-risk=moderate] {--danger:#f0ca72}
+.challenge-estimate[data-risk=high] {--danger:#ff9c80}
+.challenge-estimate>div {padding:8px 6px;text-align:center}
+.challenge-estimate>div+div {border-left:1px solid #9caeae26}
+.challenge-estimate>div:first-child {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:7px;padding-left:13px;text-align:left}
+.challenge-estimate svg {color:var(--danger);grid-row:span 2}
+.challenge-estimate strong {font:650 13px var(--sans);color:var(--danger);text-transform:capitalize}
+.challenge-estimate b {display:block;font:650 17px/1.15 var(--sans);color:#f9e5b4;font-variant-numeric:tabular-nums}
+.challenge-estimate small {font-size:11px}
+.challenge-estimate>small {grid-column:1/-1;border-top:1px solid #9caeae26;text-align:center;padding:5px;font-size:12px}
+.campaign-app .challenge-dialog .challenge-confirm {color:#c8d3ce;font:13px var(--sans)}
+.challenge-confirm>button.gold-button {min-height:42px;max-width:100%;white-space:normal}
+@media(max-width:680px){
+ .campaign-app .challenge-dialog .challenge-party .challenge-member {flex-basis:100%}
+ .challenge-party .challenge-alone {flex-basis:100%}
+ .campaign-app .challenge-dialog .challenge-confirm {flex-direction:column;align-items:stretch;text-align:center;gap:6px}
+ .challenge-estimate {grid-template-columns:repeat(3,1fr)}
+ .challenge-estimate>div:first-child {grid-column:1/-1;display:flex;gap:6px;border-bottom:1px solid #9caeae26;padding:7px 10px}
+ .challenge-estimate>div:first-child small {margin-left:auto}
+ .challenge-estimate>div+div {font-size:11px;padding:6px 2px}
+ .challenge-party-heading>button {min-height:38px}
+}
+@media(max-width:550px){
+ .campaign-app dialog.modal.challenge-modal > .modal-head {min-height:54px;padding:8px 12px}
+ .campaign-app dialog.modal.challenge-modal > .modal-head h2 {font-size:21px}
+ .campaign-app .challenge-dialog .challenge-card {gap:10px;padding:0 11px 11px}
+ .campaign-app .challenge-dialog .challenge-card > header {margin:0 -11px;align-items:center;padding:11px;gap:10px}
+ .campaign-app .challenge-dialog .challenge-card > header strong {font-size:19px}
+ .campaign-app .challenge-dialog .challenge-card > header :is(.creature-glyph,.boss-portrait) {width:58px;height:58px}
+ .campaign-app .challenge-dialog .challenge-stats {font-size:12px;gap:5px 9px}
+ .campaign-app .challenge-dialog .challenge-stats .threat-level.compact {padding:3px 5px;min-height:24px}
+ .campaign-app .challenge-dialog .challenge-stats .threat-copy small {display:none}
+ .campaign-app .challenge-dialog .challenge-stats .threat-level .threat-copy strong {margin:0;font-size:15px}
+ .challenge-brief {font-size:12px}
+ .challenge-brief>div>span {display:grid}
+ .challenge-estimate>small {font-size:11px}
+ .campaign-app dialog.modal.challenge-modal > .challenge-dialog {padding:9px}
+}
+@media(max-width:360px){
+ .campaign-app dialog.modal.challenge-modal {width:calc(100vw - 12px)}
+ .campaign-app dialog.modal.challenge-modal > .modal-head h2 {font-size:18px}
+ .campaign-app .challenge-dialog .challenge-card > header :is(.creature-glyph,.boss-portrait) {width:46px;height:46px}
+ .campaign-app .challenge-dialog .challenge-stats {gap:6px;font-size:11px}
+ .campaign-app .challenge-dialog .challenge-card > header {gap:8px;padding:8px}
+ .campaign-app .challenge-dialog .challenge-card .challenge-stats>span:not(.threat-level) {gap:3px}
+ .campaign-app .challenge-dialog .challenge-card .challenge-stats>span:not(.threat-level) svg {width:12px}
+}

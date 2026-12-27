@@ -300,7 +300,7 @@ export default function Campaign(){
  };
  const useHint=()=>{if(hint?.command&&hint.source===current.current.state)send(hint.command);};
  // What the advisor expects of one exact challenge: the Challenge dialog shows it under the party the player has put together.
- const assessChallenge=async(c:Command)=>{advisor.current??=new PlannerClient();return (await advisor.current.plan(view(current.current.state,controlled),[c],difficulty))?.reason;};
+ const assessChallenge=async(c:Command)=>{advisor.current??=new PlannerClient();const plan=await advisor.current.plan(view(current.current.state,controlled),[c],difficulty);return plan?.estimate??plan?.reason;};
  const passHumanResponse=()=>{if(!botResponsePending||diceRolling||presentation.busy)return;if(!driving){net.send({t:'signal',kind:'pass',index:game.session.commands.length});return;}void planMove(afterHumanResponse,()=>true,true);};
  useEffect(()=>{if(!auto||!driving||!botReady||automationPaused||state.phase==='combat'||holding&&!early||contested)return;let cancelled=false;const t=setTimeout(()=>{void planMove(tableMoves(game.state,allLegal),()=>!cancelled,false,false,holding);},undoStack.length?Math.max(UNDO_GRACE_MS,botPause):botPause);return()=>{cancelled=true;clearTimeout(t);};},[auto,driving,botReady,automationPaused,game.state,bots,difficulty,tempo,botPause,holding,early,contested,undoStack.length>0,orders]);
  // A throw is told from the one before by its dice and by its number: a reroll may land on the very numbers it began with.
@@ -538,7 +538,8 @@ export default function Campaign(){
   if (!import.meta.env.DEV || import.meta.env.MODE==='test') return;
   const preview=window as Window & {render_game_to_text?:()=>string};
   preview.render_game_to_text=()=>JSON.stringify({
-   screen:home?'title':page, panel, dialog:document.querySelector('dialog[open]')?.getAttribute('aria-label'),
+   screen:home?'title':page, panel, dialog:[...document.querySelectorAll('dialog[open]')].at(-1)?.getAttribute('aria-label')
+    ?? document.querySelector('.world-decision[role=dialog]')?.getAttribute('aria-label'),
    ...(home ? {quickHero:document.querySelector('.realm-hero strong')?.textContent,canResume:!game.needsSetup} : {}),
    ...(atTable ? {
     turn:state.turn,phase:state.phase,faction:state.faction,hero:h.id,location:h.location,
@@ -546,8 +547,16 @@ export default function Campaign(){
     quest:document.querySelector<HTMLElement>('.quest-itinerary')?.dataset.goal,
     travelStops:document.querySelector<HTMLElement>('.quest-itinerary')?.dataset.stops?.split(' ').filter(Boolean),
     travelPreview:document.querySelector<HTMLSelectElement>('.travel-place select, .map-jump')?.value,
+    travelRisk:document.querySelector('.arrival-risk')?.textContent,
+    loot:document.querySelector('.loot-card[data-selected] button')?.getAttribute('aria-label'),
+    recipient:document.querySelector('.reward-recipients [aria-checked=true] strong')?.textContent,
     available:[...new Set(legal.filter(c=>!('hero' in c)||c.hero===h.id).map(c=>c.type))],
-    battle:state.battle&&{round:state.battle.round,stage:state.battle.stage},notice:queue[0]?.title,
+    ...(panel==='challenge'&&{challenges:[...document.querySelectorAll('.challenge-card')].map(card=>({
+     target:card.getAttribute('aria-label'),party:card.querySelectorAll('.challenge-member.leader,.challenge-member.invited').length,
+     risk:card.querySelector<HTMLElement>('.challenge-estimate')?.dataset.risk,
+    }))}),
+    battle:state.battle&&{round:state.battle.round,stage:state.battle.stage,
+     odds:document.querySelector('.tray-odds-button')?.getAttribute('aria-label')},notice:queue[0]?.title,
    } : {}),
   });
   return ()=>{delete preview.render_game_to_text;};
@@ -581,7 +590,7 @@ export default function Campaign(){
  {panel==='town'&&<TownEditor hero={h} merchant={state.merchant} busy={false} send={closeAfter}/>}
  {panel==='manage'&&<EquipmentEditor key={h.id} hero={h} busy={!can('manage')} send={closeAfter} pending={toEquip(game.state).filter(id=>id!==h.id)}/>}
  {panel==='trade'&&<TradeEditor key={h.id} hero={h} heroes={state.heroes} busy={!desk.open} send={closeAfter} bots={bots}/>}
- {panel==='challenge'&&<ChallengeDialog key={h.id} state={state} hero={h.id} legal={legal} bots={bots} send={closeAfter} assess={assessChallenge}/>}
+ {panel==='challenge'&&<ChallengeDialog key={`${h.id}:${state.revision}:${difficulty}`} state={state} hero={h.id} legal={legal} bots={bots} send={closeAfter} assess={assessChallenge}/>}
  {panel==='settings'&&<div className="dialog-content">{room?<RoomPanel net={net} room={room} onLeave={leaveTable}/>:<SaveManager
   current={game.needsSetup?null:{session:game.session,turn:game.state.turn,bots:localBots}}
   conflict={saves.conflict} onReopen={reopenBrowserSave} unavailable={saves.unavailable} importing={importBusy}

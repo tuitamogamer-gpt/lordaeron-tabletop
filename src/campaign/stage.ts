@@ -1,4 +1,5 @@
 import { capacity, card, character, faction } from '../rules/common';
+import { questPrize } from '../rules/encounters';
 import { canLeaveBlue } from '../rules/movement';
 import type { Card, Command, ContentPack, Faction } from '../rules/model';
 import type { GameView } from '../rules/view';
@@ -212,7 +213,7 @@ export function beats(p: ContentPack, prev: StageView | undefined, next: StageVi
   const q = p.quests.find(q => q.id === id); if (!q) continue;
   // Under Subterfuge a faction may complete its enemy's quest: it takes the reward with 1 XP less, and the owners draw the next.
   const taken = next.reward?.quest === id ? takenQuest(next) : undefined;
-  if (taken) out.push({ kind: 'quest-done', scene: 'quest', size: 'card', eyebrow: `Subterfuge · ${side(taken.by)} completes ${questOf(taken.owner)}`, title: q.name, lines: [`Reward for ${theSide(taken.by)}: ${rewardText({ ...q.reward, xp: Math.max(0, q.reward.xp - 1) })}.`, `The ${side(taken.owner)} draws the replacement from a deck of its choice.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 5200 });
+  if (taken) out.push({ kind: 'quest-done', scene: 'quest', size: 'card', eyebrow: `Subterfuge · ${side(taken.by)} completes ${questOf(taken.owner)}`, title: q.name, lines: [`Reward for ${theSide(taken.by)}: ${rewardText(questPrize(q, taken.by))}.`, `The ${side(taken.owner)} draws the replacement from a deck of its choice.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 5200 });
   else out.push({ kind: 'quest-done', scene: 'quest', size: 'card', eyebrow: `${side(q.faction)} quest complete`, title: q.name, lines: [`Reward: ${rewardText(q.reward)}.`], art: { kind: 'quest', id }, cue: { voice: 'quest', sfx: 'chime' }, hold: 4200 });
  }
  // Event cards turned over in this step, each with what it set in motion.

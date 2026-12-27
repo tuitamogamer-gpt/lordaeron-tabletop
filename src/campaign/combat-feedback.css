@@ -222,7 +222,20 @@
  .campaign-app .player-driven-combat .combat-dice-table .combat-tray-heading small { display: none; }
  .campaign-app .player-driven-combat .combat-dice-table .combat-tray-meta { gap: 6px; }
  .campaign-app .player-driven-combat .combat-dice-table .combat-tray-meta em { font-size: 10px; }
- .campaign-app .player-driven-combat .combat-sheet-reference { display: flex; }
+ /* This width has the desktop sheet beside a compact play dock. Let each scroll independently. */
+ .campaign-app .player-driven-combat .combat-sheet-reference {
+  display:flex; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+ }
+ .campaign-app .player-driven-combat .combat-sheet-reference>.combat-choice-content {
+  flex:none; overflow:visible; max-height:none;
+ }
+ .campaign-app .player-driven-combat .combat-sheet-heroes>button { flex-basis:108px; padding:5px; column-gap:4px; }
+ .campaign-app .player-driven-combat .combat-play-dock {
+  max-height:calc(100% - 86px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+ }
+ .campaign-app .player-driven-combat .combat-play-dock>:is(.combat-hand,.combat-sheet-controls) {
+  flex:none; max-height:none; overflow:visible;
+ }
  .campaign-app .player-driven-combat .combat-sheet-profile h3 { font-size: 16px; }
  .campaign-app .player-driven-combat .combat-sheet-card-heading > span { display: none; }
  .campaign-app .player-driven-combat .combat-sheet-controls .combat-standing { margin-block: 5px; }

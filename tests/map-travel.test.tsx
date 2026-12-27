@@ -47,11 +47,13 @@ describe('Travel on the table', () => {
   expect(one('.map-route-pin.forced').textContent).toBe('Balnir Farmstead');
   expect(one<HTMLSelectElement>('.travel-place select').value).toBe('balnir');
   expect(one('.travel-place option[value="balnir"]').textContent).toContain('H06 · Challenge next');
+  expect(one('.travel-arrival .arrival-risk').textContent).toBe('High solo risk');
   choose('agamand');
   expect(shortcut.getAttribute('aria-pressed')).toBe('false');
   expect(one('.map-route-pin').textContent).toBe('Agamand Mills');
   fireEvent.click(one('.travel-cancel'));
   expect(one('.map-route-pin')).toBeNull();
+  expect(one('.arrival-risk')).toBeNull();
   expect(send).not.toHaveBeenCalled();
  });
  it('puts reachable quests first in the fullscreen finder and quotes powered travel before confirmation', () => {
@@ -67,6 +69,11 @@ describe('Travel on the table', () => {
   expect(finder.querySelector('optgroup')?.label).toBe('Quests in range');
   fireEvent.change(finder, { target: { value: 'balnir' } });
   expect(one('.route-warning').textContent).toBe('Challenge next');
+  fireEvent.click(one('.region-details-toggle'));
+  expect(one('.arrival-report').textContent).toContain('Gnoll');
+  expect(one('.arrival-report').textContent).toContain('1 action left');
+  expect(one('.arrival-report').textContent).not.toContain('Ghoul');
+  fireEvent.click(one('[aria-label="Close region details"]'));
   fireEvent.change(finder, { target: { value: 'agamand' } });
   expect(one('.route-warning')).toBeNull();
   fireEvent.change(one('[aria-label="Travel route"]'), { target: { value: '1' } });

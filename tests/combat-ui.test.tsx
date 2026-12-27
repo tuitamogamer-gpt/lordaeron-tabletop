@@ -210,6 +210,11 @@ describe('combat room controls and dice', () => {
   const pr = props(s);
   render(<Combat {...pr} />);
   expect(within(screen.getByLabelText('Battle animation')).getByText(/The party escaped/)).toBeTruthy();
+  expect(within(screen.getByLabelText('Battle animation')).getByText('Escaped')).toBeTruthy();
+  expect(screen.queryByText('Defeat')).toBeNull();
+  const report = within(screen.getByRole('region', { name: 'Battle report' }));
+  expect(report.getAllByRole('listitem')).toHaveLength(1);
+  expect(report.getByText('Escaped')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Finish combat & continue' }));
   expect(pr.send).toHaveBeenCalledWith({ type: 'closeBattle' });
  });
@@ -255,6 +260,37 @@ describe('combat room controls and dice', () => {
   expect(screen.getByRole('img', { name: 'Armor: 0 hits, 1 miss, 0 removed' })).toBeTruthy();
   expect(within(screen.getByLabelText('Battle animation')).getByText('Grumbaz rolls 1 hit of 3 dice')).toBeTruthy();
  });
+ it('shows the risk of rerolling a hit and cancels only the odds dialog', () => {
+  const s = battle(), pr = props(s), close = vi.fn();
+  const r = render(<Combat {...pr} onClose={close} />);
+  const die = screen.getByRole('button', { name: 'blue D8 8, hit' });
+  fireEvent.click(die);
+  const odds = screen.getByRole('button', { name: /Reroll odds · 50% to lose hits/ });
+  fireEvent.click(odds);
+  const dialog = screen.getByRole('dialog', { name: 'Reroll odds' });
+  expect(within(dialog).getByText('1 hit at risk')).toBeTruthy();
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+  expect(screen.queryByRole('dialog', { name: 'Reroll odds' })).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  expect(die.getAttribute('aria-pressed')).toBe('true');
+  expect(pr.send).not.toHaveBeenCalled();
+  r.rerender(<Combat {...pr} busy />);
+  expect(screen.queryByRole('button', { name: /Reroll odds/ })).toBeNull();
+ });
+
+ it('compares a mixed reroll with keeping the current hit total', () => {
+  const s = battle();
+  s.battle!.active!.reroll = 2;
+  const pr = props(s);
+  render(<Combat {...pr} />);
+  fireEvent.click(screen.getByRole('button', { name: 'blue D8 8, hit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'red D8 2, miss' }));
+  fireEvent.click(screen.getByRole('button', { name: /Reroll odds · 25% to gain hits/ }));
+  const comparison = screen.getByLabelText('Compared with keeping this roll');
+  expect([...comparison.children].map(cell => cell.textContent)).toEqual(['Fewer hits25%', 'Same total50%', 'More hits25%']);
+  expect(pr.send).not.toHaveBeenCalled();
+ });
+
  it('selects only legal misses and sends one reroll with the selected IDs', () => {
   const s = battle(), pr = props(s); render(<Combat {...pr} />);
   fireEvent.click(screen.getByRole('button', { name: 'Select misses' }));

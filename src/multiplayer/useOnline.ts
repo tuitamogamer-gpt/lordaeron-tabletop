@@ -36,8 +36,12 @@ export async function multiplayerAvailable(): Promise<boolean> { try { const r =
 export const savedName = () => saved().name ?? '';
 export const savedToken = (room: string) => saved().rooms[room]?.token;
 
-/** The game this page runs: the name of its main script, as the server names the one it serves (server/main.ts > build). */
-const BUILD = import.meta.env?.PROD ? new URL(import.meta.url).pathname.split('/').pop() : undefined;
+/** Match the entry script read by server/main.ts. This module itself lives in a lazy campaign chunk. */
+export function pageBuild(doc: Document) {
+ const entry = doc.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]');
+ return entry?.src.match(/\/assets\/(index-[\w-]+\.js)(?:[?#]|$)/)?.[1];
+}
+const BUILD = import.meta.env?.PROD && typeof document !== 'undefined' ? pageBuild(document) : undefined;
 export type OnlineStatus = 'idle' | 'connecting' | 'open' | 'reconnecting';
 export function useOnline(events: RefObject<OnlineEvents>) {
  const [status, setStatus] = useState<OnlineStatus>('idle'), [room, setRoom] = useState<RoomView>(), [me, setMe] = useState<string>(), [proposal, setProposal] = useState<Proposal>(), [error, setError] = useState('');
