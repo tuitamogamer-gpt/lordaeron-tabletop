@@ -2,6 +2,10 @@ import { useState, type ComponentProps } from 'react';
 import { Icon } from '../components';
 import Checkpoints from './Checkpoints';
 
+export function BackupText({ value }: { value: string }) {
+ return value ? <label className="save-copy-label">Game backup <small>If the download did not start, copy this text into a .json file.</small><textarea className="save-text" value={value} readOnly aria-label="Game backup" onFocus={event => event.target.select()}/></label> : null;
+}
+
 export default function SaveManager({ current, conflict, onReopen, onLoad, unavailable, importing, previous, recovered, legacy, exported, onExport, onImport, onDownload, onRestore }: {
  current: ComponentProps<typeof Checkpoints>['current']; onLoad: ComponentProps<typeof Checkpoints>['onLoad'];
  conflict: boolean; onReopen: () => void; unavailable: boolean; importing: boolean;
@@ -36,6 +40,6 @@ export default function SaveManager({ current, conflict, onReopen, onLoad, unava
    <button className="quiet-button" onClick={() => onDownload(recovered, 'lordaeron-recovery.json')}><Icon name="download"/>Download recovery file</button>
   </div>}
   {legacy && <p className="legacy-save-note">Your previous game uses an earlier rules version. It is preserved in a separate save. <button className="quiet-button" onClick={() => onDownload(legacy, 'lordaeron-previous-rules-backup.json')}><Icon name="download"/>Download previous game</button></p>}
-  {exported && <label className="save-copy-label">Game backup <small>If the download did not start, copy this text into a .json file.</small><textarea className="save-text" value={exported} readOnly aria-label="Game backup" onFocus={event => event.target.select()}/></label>}
+  <BackupText value={exported}/>
  </section>;
 }

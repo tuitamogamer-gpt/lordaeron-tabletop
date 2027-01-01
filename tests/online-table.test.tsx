@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
 import { character, faction } from '../src/rules/common';
+import { importSession } from '../src/rules/session';
 import { defaultRoster, type ServerMessage, type TableConfig } from '../src/multiplayer/online';
 import { invitedRoom, pageBuild } from '../src/multiplayer/useOnline';
 import { SAVE_KEY } from '../src/campaign/saves';
@@ -32,7 +33,7 @@ beforeEach(() => {
  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ ok: true, multiplayer: true }) })));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 // A socket response mounts the lobby before showModal makes its controls accessible.
 const inviteLink = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Invite link' });
@@ -49,6 +50,48 @@ async function openRoom() {
 const seat = (id: string) => screen.getByRole('button', { name: new RegExp(`^${name(id)}`) });
 
 describe('the first choice: one device or multiplayer', () => {
+ it('opens setup from a multiplayer shortcut and joins using only the code from pasted text', async () => {
+  const host = player();
+  await hub.receive(host, { t: 'create', name: 'Guest host', config: { mode: 'coop2', roster: four, overlord: 'kelthuzad', side: 'horde' } });
+  const code = host.last('welcome')!.room.id;
+  history.replaceState(null, '', '/?online=1&view=2#here');
+  render(<Campaign/>);
+  const field = await screen.findByLabelText('Room code or invite link');
+  expect(location.search + location.hash).toBe('?view=2#here');
+  fireEvent.change(field, { target: { value: '123' } });
+  const join = screen.getByRole('button', { name: 'Join room' }) as HTMLButtonElement;
+  expect(join.disabled).toBe(true);
+  fireEvent.change(field, { target: { value: 'https://different.example/?room=' + code.toLowerCase() } });
+  fireEvent.click(join);
+  fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Guest Ana' } });
+  fireEvent.click(screen.getByRole('button', { name: /Join the room/ }));
+  expect(new URL((await inviteLink()).value).origin).toBe(location.origin);
+  const member = host.last('room')!.room.members[1];
+  expect(member.name).toBe('Guest Ana');
+  fireEvent.click(screen.getByRole('button', { name: 'Leave the room' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play online' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Rejoin room ' + code + ' as Guest Ana' }));
+  await inviteLink();
+  const resumed = host.last('room')!.room;
+  expect(resumed.members).toHaveLength(2);
+  expect(resumed.members[1]).toMatchObject({ id: member.id, online: true });
+  expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+ });
+ it('lets the player retry when a server that was not reachable comes back', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+   .mockResolvedValueOnce(Response.json({ ok: true, multiplayer: true })));
+  render(<Campaign/>);
+  fireEvent.click(screen.getByRole('button', { name: 'Play online' }));
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  const input = screen.getByLabelText('Room code or invite link') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: 'ABC234' } });
+  const submit = screen.getByRole('button', { name: 'Join room' }) as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(retry);
+  await screen.findByText('Server available');
+  expect(input.value).toBe('ABC234');
+  expect(submit.disabled).toBe(false);
+ });
  it('offers both, with the single-player setup as it was', () => {
   render(<Campaign/>);
   fireEvent.click(screen.getByRole('button', { name: 'Set up a campaign' }));
@@ -104,6 +147,15 @@ describe('an online table', () => {
   fireEvent.click(phase);
   await waitFor(() => expect(guest.last('command')).toMatchObject({ index: 4, command: { type: 'endActions' } }));
   // Nothing of the online table is written over the campaign saved on this device.
+  expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+  fireEvent.click(screen.getByText(`ONLINE · ${room}`));
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  fireEvent.click(await screen.findByRole('button', { name: 'Export offline copy' }));
+  expect(download).toHaveBeenCalledOnce();
+  const backup = (await screen.findByRole('textbox', { name: 'Game backup' }) as HTMLTextAreaElement).value;
+  expect(importSession(p, backup).session.commands).toEqual(guest.got.filter(m => m.t === 'command').map(m => m.command));
+  expect(Object.keys(JSON.parse(backup)).sort()).toEqual(['commands','contentHash','format','pack','setup','version']);
+  expect(backup).not.toContain('Boris');
   expect(localStorage.getItem(SAVE_KEY)).toBeNull();
  });
  it('gives the device back to its own campaign when the player leaves', async () => {

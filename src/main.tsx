@@ -67,6 +67,9 @@ import './campaign/quest-guide.css';
 import './campaign/encounter.css';
 import './campaign/roll-odds.css';
 import './campaign/aftermath.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-700-italic.css';
+import './campaign/sunlit.css';
 import './campaign/clean-layout.css';
 
 // The campaign's layered styles are applied in this order only at the game table.

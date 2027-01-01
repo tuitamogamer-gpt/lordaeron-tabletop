@@ -10,9 +10,9 @@ import type { Command, Setup } from './rules/model';
 import { type Difficulty } from './ai/planner';
 import { PlannerClient } from './ai/client';
 import { botOwns, decisionOwners } from './multiplayer/ownership';
-import { invitedRoom, savedToken, useOnline, type OnlineEvents } from './multiplayer/useOnline';
+import { invitedRoom, multiplayerPage, savedToken, useOnline, type OnlineEvents } from './multiplayer/useOnline';
 import { sameCommand } from './multiplayer/online';
-import { JoinRoom, Lobby, modeTitle, OnlineSetup, ProposalAsk, ProposalWait, RoomPanel } from './campaign/OnlinePlay';
+import { ConnectionNotice, JoinRoom, Lobby, modeTitle, OnlineSetup, ProposalAsk, ProposalWait, RoomPanel } from './campaign/OnlinePlay';
 import { Icon, Modal } from './components';
 import { TownEditor, EquipmentEditor, TradeEditor } from './campaign/Interactions';
 import { GameCard, HeroPortrait, factionLabel, phaseLabel } from './campaign/parts';
@@ -28,6 +28,7 @@ import { tradeDesk } from './campaign/trade';
 import RestEditor from './campaign/RestEditor';
 import SaveManager from './campaign/SaveManager';
 import BuildStamp from './campaign/BuildStamp';
+import { TopNavigation, useTableStyle, type TableStyle } from './campaign/TableStyle';
 import { audio, SoundControls, SoundToggle, useCombatAudio, useGameAudio } from './campaign/audio';
 import { warNews } from './campaign/war-news';
 import Stage, { ActionNotice } from './campaign/CampaignStage';
@@ -71,6 +72,7 @@ function MotionSetting() {
  </label>;
 }
 export default function Campaign(){
+ const tableStyle=useTableStyle();
  const[legacySave]=useState(legacy),[initialFiles]=useState(readFiles);
  const[game,setGame]=useState(()=>loadCampaign(initialFiles)),[page,setPage]=useState('board'),[panel,setPanel]=useState<Panel>(()=>game.needsSetup&&(game.unreadableSave||legacySave)&&!invitedRoom()?'new':null),[heroId,setHeroId]=useState(DEFAULT_SETUP.roster[0]),[selected,setSelected]=useState('brill'),[toast,setToast]=useState(()=>{try{return legacySave&&!initialFiles?.active?"Equipment and combat rules have been updated. Your previous game is preserved; download a copy in Settings.":'';}catch{return '';}}),[detailCard,setDetailCard]=useState(p.cards[0].id);
  const[importBusy,setImportBusy]=useState(false);
@@ -87,6 +89,15 @@ export default function Campaign(){
  // are played by one browser, the driver's (the host's while he is there), with everything the local game uses for them.
  const netEvents=useRef<OnlineEvents>({sync(){},command(){},reject(){},declined(){},ask(){},think(){},plan(){},lost(){}}),net=useOnline(netEvents);
  const[onlineGame,setOnlineGame]=useState(false),onlineNow=useRef(false),[playMode,setPlayMode]=useState<'local'|'online'>('local'),[joinCode,setJoinCode]=useState(invitedRoom),[lobbyHidden,setLobbyHidden]=useState(false);
+ useEffect(()=>{
+  const url=new URL(location.href);
+  if(url.searchParams.get('online')!=='1'||invitedRoom())return;
+  const remote=multiplayerPage();
+  if(remote){location.replace(remote);return;}
+  setPlayMode('online');setPanel('new');
+  url.searchParams.delete('online');
+  try{history.replaceState(history.state,'',url);}catch{/* The address bar can be read only. */}
+ },[]);
  const saves=useAutosave(initialFiles,game,localBots,onlineGame);
  const saveUnavailable=saves.unavailable||saves.conflict;
  useEffect(()=>{
@@ -159,7 +170,7 @@ export default function Campaign(){
  const council=allies.length>0&&state.phase==='actions'&&councilFor===turnKey(state),setCouncil=(on:boolean)=>setCouncilFor(on?turnKey(state):'');
  // Online the table does not stop for one player's open window: the bots play on, and wait only for an answer that is owed.
  const browsing=!!panel||detailOpen||workspaceOpen||questOpen||mapFocus||page!=='board',entering=!onlineGame&&net.status!=='idle';
- const busyElsewhere=importBusy||!room&&(browsing||saves.conflict)||!!invitation||council||!!proposal||entering,busy=useRef(busyElsewhere);busy.current=busyElsewhere;
+ const busyElsewhere=importBusy||!room&&(browsing||saves.conflict)||!!invitation||council||!!proposal||entering||!!room&&net.status!=='open',busy=useRef(busyElsewhere);busy.current=busyElsewhere;
  const automationPaused=busyElsewhere||staged;
  // The bots play on their own (campaign/bot-turns.ts). In his own faction's turn the player's characters act first, unless he
  // lets his allies go ahead; and while a decision dialog is open for a choice of his own, the bots wait behind it.
@@ -179,7 +190,10 @@ export default function Campaign(){
  const availableBotMoves=state.phase==='combat'?combatCandidates(p,state,allLegal,bots,{resolve:true,campaignAuto:auto,difficulty}):allLegal.filter(c=>botOwns(p,game.state,c,bots));
  const botReady=availableBotMoves.length>0;
  // What the bots may do on the table: their own moves, and challenges that ask a player's character along.
- const tableMoves=(s:typeof game.state,legalNow:Command[])=>[...legalNow.filter(c=>botOwns(p,s,c,currentBots.current)),...jointChallenges(s,legalNow,currentBots.current,declined.current)];
+ const tableMoves=(s:typeof game.state,legalNow:Command[])=>[
+  ...legalNow.filter(c=>botOwns(p,s,c,currentBots.current)),
+  ...jointChallenges(s,legalNow,currentBots.current,declined.current).filter(c=>!room||invitedPlayers(c,currentBots.current).every(id=>room.members.some(m=>m.online&&m.seats.includes(id)))),
+ ];
  const afterHumanResponse=state.phase==='combat'?combatCandidates(p,state,allLegal,bots,{resolve:true,campaignAuto:auto,difficulty,humanResponsePassed:true}):[];
  const botResponsePending=!availableBotMoves.length&&afterHumanResponse.length>0;
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(''),8000);return()=>clearTimeout(t);},[toast]);
@@ -216,6 +230,7 @@ export default function Campaign(){
  };
  const send=(c:Command,note?:unknown)=>{
   if(!onlineNow.current)return commit(c,note);
+  if(net.status!=='open'){setToast('Waiting for the table to reconnect.');return false;}
   if(current.current.needsSetup||proposalNow.current)return false;
   if(inflight.current&&Date.now()-inflight.current.at<8000){
    // Several decisions made in one gesture ("Pass 2 actions") follow one another; a second click on a button does not.
@@ -332,7 +347,13 @@ export default function Campaign(){
  const rivals=room&&!controlled.some(id=>faction(p,id)===state.faction)?[...new Set(state.heroes.filter(v=>faction(p,v.id)===state.faction&&humans.includes(v.id)).flatMap(v=>room.members.find(m=>m.seats.includes(v.id))?.name??[]))]:[];
  const absent=room?room.members.filter(m=>!m.online&&m.seats.some(id=>!bots.includes(id))&&awaited.includes(m.name)).map(m=>m.name):[],othersDecide=!!room&&!legal.length&&humanLegal.length>0;
  useEffect(()=>{if(room&&page!=='board'){setQueue([]);playPending();}},[page,onlineGame]);
- const cancelJoin=()=>{setJoinCode(undefined);net.clearError();try{history.replaceState(null,'',location.pathname);}catch{/* the link stays in the address bar */}if(game.needsSetup)setPanel('new');};
+ const cancelJoin=()=>{setJoinCode(undefined);net.leave();};
+ const openOnline=()=>{
+  if(lobby){setPanel(null);setLobbyHidden(false);return;}
+  const url=multiplayerPage();
+  if(url){location.assign(url);return;}
+  net.clearError();setPlayMode('online');setPanel('new');
+ };
  const chooseHero=(id:string)=>{setHeroId(id);setSelected(state.heroes.find(h=>h.id===id)!.location);};
  const open=(next:Panel)=>{if(next==='train')setTraining([]);setDetailOpen(false);setPanel(next);};
  const inspect=(id:string)=>{setDetailCard(id);setDetailOpen(true);};
@@ -356,25 +377,28 @@ export default function Campaign(){
  };
  // Keep even a local game that could not be written to disk. A server resync
  // must never replace this reference with the online campaign.
- const localTable=useRef<{game:ReturnType<typeof loadCampaign>;hero:string}|null>(null);
+ const localTable=useRef<{game:ReturnType<typeof loadCampaign>;hero:string;plan:typeof partyPlan}|null>(null);
  const outOfStep=useRef(false);
  const enterOnline=(next:ReturnType<typeof importSession>)=>{
-  if(!onlineNow.current)localTable.current={game:current.current,hero:heroId};
+  if(!onlineNow.current)localTable.current={game:current.current,hero:heroId,plan:partyPlan};
   onlineNow.current=true;outOfStep.current=false;inflight.current=undefined;declined.current.clear();planWire.current='';
   importRequest.current++;setImportBusy(false);setOnlineGame(true);layOut(next,next.state.heroes[0].id);setJoinCode(undefined);
  };
  const leaveOnline=()=>{
   if(!onlineNow.current||!localTable.current)return;
   onlineNow.current=false;inflight.current=undefined;setOnlineGame(false);
-  const {game:local,hero}=localTable.current;localTable.current=null;
+  const {game:local,hero,plan}=localTable.current;localTable.current=null;
   layOut(local,local.session.setup.roster.includes(hero)?hero:local.state.heroes[0].id);
+  setPartyPlan({...plan,ask:partyPlan.ask});
  };
- const leaveTable=()=>{net.leave();setPanel(null);setLobbyHidden(false);if(onlineNow.current)setToast('You left the online table. Your seat is kept: the room’s link brings you back to it.');};
+ const leaveTable=()=>{net.leave();setPanel(null);setJoinCode(undefined);setLobbyHidden(false);if(onlineNow.current)setToast(net.seatSaved?'You left the online table. Rejoin from Play online on this browser.':'You left the online table. This browser could not save your seat.');};
  useEffect(()=>{if(onlineGame&&!net.room)leaveOnline();},[onlineGame,net.room]);
  useEffect(()=>{if(net.room){setPanel(v=>v==='new'?null:v);setJoinCode(undefined);setLobbyHidden(false);}},[net.room?.id]);
  useEffect(()=>{if(net.proposal)inflight.current=undefined;},[net.proposal]);
  // What the server refuses outright is said at the table, and nothing is left waiting for it.
- useEffect(()=>{if(onlineGame&&net.error){inflight.current=undefined;outbox.current=[];setToast(net.error);net.clearError();}},[onlineGame,net.error]);
+ useEffect(()=>{if(net.error&&(onlineGame||!net.room&&!joinCode&&panel!=='new')){
+  inflight.current=undefined;outbox.current=[];setToast(net.error);net.clearError();
+ }},[onlineGame,net.error,net.room,joinCode,panel]);
  // The table opens on this player's own character.
  useEffect(()=>{if(!room||!mySeats.length)return;const own=state.heroes.find(v=>mySeats.includes(v.id)&&faction(p,v.id)===state.faction)??state.heroes.find(v=>mySeats.includes(v.id));if(own){setHeroId(own.id);setSelected(own.location);}},[onlineGame,seatList]);
  // Who came and went.
@@ -411,7 +435,7 @@ export default function Campaign(){
    setToast(latest.needsSetup?'There is no saved campaign in this browser.':'Browser save reopened.');
   }catch(e){setToast((e as Error).message);}
  };
- const exportSave=()=>{const raw=JSON.stringify(game.session,null,2);setExportJSON(raw);try{downloadSession(raw,`lordaeron-${game.state.turn}.json`);}catch{setPanel('settings');setToast('Copy the game backup below and save it as a JSON file.');}};
+ const exportSave=()=>{const raw=JSON.stringify(game.session,null,room?undefined:2);setExportJSON(raw);try{downloadSession(raw,`lordaeron-${game.state.turn}.json`);}catch{setPanel('settings');setToast('Copy the game backup below and save it as a JSON file.');}};
  const importFile=async(f?:File)=>{
   if(!f)return;const request=++importRequest.current,source=current.current;setImportBusy(true);
   try{
@@ -473,7 +497,7 @@ export default function Campaign(){
     inflight.current=undefined;if(commands.slice(held.commands.length).every(c=>commit(c)))return;
    }
    try{let replayed=createGame(p,setup);for(const c of commands)replayed=apply(p,replayed,c);enterOnline({state:replayed,session:{...newSession(p,setup),commands}});if(!commands.length&&pace!=='off')setQueue(setupBeats(contentFor(p,replayed),replayed,pace));}
-   catch{outOfStep.current=true;setToast('This table is played with another version of the game. Reload the page to get the latest one.');}
+   catch{outOfStep.current=true;return false;}
   },
   command(index,command,note){
    if(!onlineNow.current||outOfStep.current)return;
@@ -500,8 +524,9 @@ export default function Campaign(){
    if(sent&&sent.tries<2&&!proposalNow.current&&current.current.session.commands.length>index&&decisionOwners(p,current.current.state,sent.command).some(id=>controlledNow.current.includes(id))&&transmit(sent.command,sent.note,sent.tries+1,true))return;
    outbox.current=[];
   },
-  declined(by,command){
-   if(by!==net.me)setToast(`${myName(by)} declined${command.type==='trade'?' the trade':command.type==='challenge'?' to join the challenge':''}.`);
+  declined(by,command,away){
+   if(away)setToast(`${myName(by)} disconnected. The request was cancelled.`);
+   else if(by!==net.me)setToast(`${myName(by)} declined${command.type==='trade'?' the trade':command.type==='challenge'?' to join the challenge':''}.`);
    // A bot that was turned down decides again without that character and does not ask again this turn.
    if(command.type==='challenge'&&currentBots.current.includes(command.hero))for(const id of invitedPlayers(command,currentBots.current))declined.current.add(inviteKey(current.current.state,id));
   },
@@ -527,7 +552,13 @@ export default function Campaign(){
    const next={...held,modes:{...keep(held.modes),...shared.modes},tactics:{...keep(held.tactics),...shared.tactics},targets:{...keep(held.targets),...shared.targets}};
    planNow.current=next;planWire.current=JSON.stringify(planSlice(next,alliedBots));setPartyPlan(next);
   },
-  lost(){inflight.current=undefined;outbox.current=[];},
+  lost(){
+   inflight.current=undefined;outbox.current=[];
+   if(onlineNow.current){
+    botRequest.current=null;pendingMove.current=undefined;setInvitation(undefined);
+    setQueue(v=>v.filter(beat=>beat.kind!=='think'));
+   }
+  },
  };
  const home=page==='title'||(page==='board'&&game.needsSetup);
  const atTable=page==='board'&&!game.needsSetup;
@@ -540,6 +571,7 @@ export default function Campaign(){
   preview.render_game_to_text=()=>JSON.stringify({
    screen:home?'title':page, panel, dialog:[...document.querySelectorAll('dialog[open]')].at(-1)?.getAttribute('aria-label')
     ?? document.querySelector('.world-decision[role=dialog]')?.getAttribute('aria-label'),
+   ...(net.status!=='idle'?{online:{status:net.status,stage:lobby?'lobby':room?'campaign':'joining',connected:net.room?.members.filter(m=>m.online).length,seats:mySeats,moves:onlineGame?game.session.commands.length:0}}:{}),
    ...(home ? {quickHero:document.querySelector('.realm-hero strong')?.textContent,canResume:!game.needsSetup} : {}),
    ...(atTable ? {
     turn:state.turn,phase:state.phase,faction:state.faction,hero:h.id,location:h.location,
@@ -560,15 +592,15 @@ export default function Campaign(){
    } : {}),
   });
   return ()=>{delete preview.render_game_to_text;};
- },[home,page,panel,atTable,state,h,selected,legal,queue]);
+ },[home,page,panel,atTable,state,h,selected,legal,queue,net.status,net.room,mySeats]);
  const turnControls=<div className="campaign-turn">{atTable&&<span className="current-phase">{phaseLabel[state.phase]}</span>}<FactionCrest faction={state.faction}/><span className={state.faction}>{factionLabel(state.faction)}</span><b>{state.turn}<small> / 30{state.lap?` · lap ${state.lap}`:''}</small></b>{page==='board'&&undoStack.length>0&&<button className="quiet-button undo-button" title="Undo (Ctrl+Z) · only moves that rolled no dice and revealed no cards" onClick={undo}><Icon name="reset" size={15}/>Undo {undoName(undoStack.at(-1)!.command)}</button>}{page==='board'?<button className="quiet-button" disabled={!nextPhase} onClick={()=>nextPhase&&tableSend(nextPhase)}>{state.phase==='actions'?"Management":state.phase==='final-management'?"Final battle":"End turn"}<Icon name="arrow"/></button>:!game.needsSetup&&<button className="quiet-button" onClick={()=>setPage('board')}>Back to the table<Icon name="arrow"/></button>}</div>;
- return <div className={`campaign-app campaign-page-${page} ${atTable?'at-table':home?'at-home':''} ${page==='board'?'desktop-tabletop':''}`} style={live?{'--walk-step':`${Math.round(WALK_STEP_MS*tempo*.85)}ms`} as CSSProperties:undefined}>
- {!home&&<header className="topbar"><button className="wordmark" title={atTable&&canShowTitle?'Title screen':'Campaign'} onClick={()=>atTable&&canShowTitle?toTitle():setPage('board')}><span className="brand-crest"><GameIcon name="melee" size={35}/></span><span><strong>WORLD <small>of</small> WARCRAFT</strong><em>THE BOARD GAME <i/> 2005 + FAQ</em></span></button><nav className="topnav" aria-label="Main navigation">{[['board',"Campaign"],['cards',"Card library"],['heroes',"Heroes"],['journal',"Chronicle"],['rules',"Rules"]].map(([id,label])=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>setPage(id)}>{label}</button>)}</nav>{atTable&&turnControls}<div className="header-right">{atTable&&canFastForward&&<button type="button" className="fast-ai" aria-pressed={fastAI} title="Shorten AI turns and battles fought only by AI. Your decisions still wait." onClick={()=>setFastAI(on=>!on)}><Icon name="right" size={14}/><Icon name="right" size={14}/><span>Fast AI</span></button>}{room?<button className={`session-badge online ${net.status==='reconnecting'?'save-unavailable':''}`} onClick={()=>open('settings')} title="Online table · players and invite link"><i/>{net.status==='reconnecting'?'RECONNECTING':`ONLINE · ${room.id}`}</button>:<button className={`session-badge ${saveUnavailable?'save-unavailable':''}`} onClick={()=>open('settings')} title={saves.conflict?'Autosave paused. Review the other save in Settings.':saveUnavailable?'Autosave is unavailable. Export your game before closing this tab.':'Local game · Manage saved games'}><i/>{saves.conflict?'SAVE PAUSED':saveUnavailable?'SAVE UNAVAILABLE':'LOCAL GAME'}</button>}<button className="icon-button" aria-label="New game" title="Set up a new campaign" onClick={()=>open('new')}><Icon name="plus"/></button><SoundToggle/><button className="icon-button" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></div></header>}
+ return <div className={`campaign-app campaign-page-${page} ${atTable?`at-table ${tableStyle.style}`:home?'at-home':''} ${page==='board'?'desktop-tabletop':''}`} style={live?{'--walk-step':`${Math.round(WALK_STEP_MS*tempo*.85)}ms`} as CSSProperties:undefined}>
+ {!home&&<header className="topbar"><button className="wordmark" title={atTable&&canShowTitle?'Title screen':'Campaign'} onClick={()=>atTable&&canShowTitle?toTitle():setPage('board')}><span className="brand-crest"><GameIcon name="melee" size={35}/></span><span><strong>WORLD <small>of</small> WARCRAFT</strong><em>THE BOARD GAME <i/> 2005 + FAQ</em></span></button><TopNavigation page={page} navigate={setPage} compact={atTable&&tableStyle.style==='sunlit'}/>{atTable&&turnControls}<div className="header-right">{atTable&&canFastForward&&<button type="button" className="fast-ai" aria-pressed={fastAI} title="Shorten AI turns and battles fought only by AI. Your decisions still wait." onClick={()=>setFastAI(on=>!on)}><Icon name="right" size={14}/><Icon name="right" size={14}/><span>Fast AI</span></button>}{room?<button className={`session-badge online ${net.status==='reconnecting'?'save-unavailable':''}`} onClick={()=>open('settings')} title="Online table · players and invite link"><i/>{net.status==='reconnecting'?'RECONNECTING':`ONLINE · ${room.id}`}</button>:<button className={`session-badge ${saveUnavailable?'save-unavailable':''}`} onClick={()=>open('settings')} title={saves.conflict?'Autosave paused. Review the other save in Settings.':saveUnavailable?'Autosave is unavailable. Export your game before closing this tab.':'Local game · Manage saved games'}><i/>{saves.conflict?'SAVE PAUSED':saveUnavailable?'SAVE UNAVAILABLE':'LOCAL GAME'}</button>}<button className="icon-button" aria-label="New game" title="Set up a new campaign" onClick={()=>open('new')}><Icon name="plus"/></button><SoundToggle/><button className="icon-button" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></div></header>}
  <main className="campaign-main">{!home&&!atTable&&<div className={`campaign-title ${game.needsSetup?'awaiting-setup':''}`}><div><div className="eyebrow"><span className="chapter-dot"/>LORDAERON <span className="slash">/</span> A WAR OF TWO FACTIONS</div><h1>Fate of the kingdom<span>{phaseLabel[state.phase]}</span></h1></div>{turnControls}</div>}
  {home&&<Welcome startingHero={quickHero} onChooseHero={setQuickHero} covered={!!panel||!!joinCode||!!net.room||entering} onStart={game.needsSetup&&!game.unreadableSave&&!saves.conflict?reset:undefined}
   resume={game.needsSetup?undefined:{state,hero:h}} onResume={game.needsSetup?undefined:()=>setPage('board')} onLibrary={()=>setPage('cards')} onHeroes={()=>setPage('heroes')}
-  onSetup={()=>{setPlayMode('local');open('new');}} onOnline={()=>{setPlayMode('online');open('new');}} onRules={()=>setPage('rules')} onSaves={()=>open('settings')}/>}
- {page==='board'&&!game.needsSetup&&<Tabletop key={questSession} pinScope={JSON.stringify([room?.id,game.session.setup.seed,game.session.setup.roster,game.session.setup.overlord])} rival={rivals.length?listed(rivals):undefined} state={state} h={h} legal={legal} controlled={controlled} bots={bots} trade={desk} takeControl={room?undefined:id=>{setBots(previous=>previous.filter(bot=>bot!==id));chooseHero(id);}} auto={auto} holding={auto&&holding&&botReady} alliesFirst={goAhead} botReady={botReady} botReason={botReason} hint={hint} onHint={hintMoves.length?()=>{void askHint();}:undefined} onUseHint={useHint} onDismissHint={()=>{hintRequest.current++;setHint(undefined);}} selectHero={chooseHero} selected={selected} selectRegion={setSelected} inspect={inspect} open={open} send={tableSend} botStep={botStep} toggleBots={toggleBots} veiled={queue.slice(1).flatMap(beat=>beat.kind==='deploy'&&beat.quest?[beat.quest]:[])} arriving={queue[0]?.kind==='deploy'?queue[0].quest:undefined} focused={boardFocus} toggleFocus={toggleFocus} decision={onBoard} onDecide={send} notify={setToast} spotlight={staged&&queue[0].region?{region:queue[0].region,from:queue[0].from,path:queue[0].path}:council&&look?{region:look.region}:undefined} standing={live?standing:undefined} journey={live?walk:undefined} partyPlan={allies.length>0&&state.phase==='actions'?{words:planWords,open:()=>setCouncil(true)}:undefined} combatOpen={combatOpen} toggleCombat={()=>setCombatOpen(v=>!v)} onWorkspaceChange={setWorkspaceOpen} questActivity={<QuestActivity key={questSession} state={state} autoRevealSetup={revealSetup} announceOnly={auto||pace!=='off'} suspended={!!panel||detailOpen||workspaceOpen||decision||state.phase==='combat'} onOpenChange={visible=>{setQuestOpen(visible);if(visible)setRevealSetup(false);}} onLocate={region=>{setSelected(region);setMapFocus(true);}}/>}/>}
+  onSetup={()=>{setPlayMode('local');open('new');}} onOnline={openOnline} onRules={()=>setPage('rules')} onSaves={()=>open('settings')}/>}
+ {page==='board'&&!game.needsSetup&&<Tabletop key={questSession} painted={tableStyle.style==='sunlit'} online={!!room} pinScope={JSON.stringify([room?.id,game.session.setup.seed,game.session.setup.roster,game.session.setup.overlord])} rival={rivals.length?listed(rivals):undefined} state={state} h={h} legal={legal} controlled={controlled} bots={bots} trade={desk} takeControl={room?undefined:id=>{setBots(previous=>previous.filter(bot=>bot!==id));chooseHero(id);}} auto={auto} holding={auto&&holding&&botReady} alliesFirst={!room||controlled.some(id=>faction(p,id)===state.faction)?goAhead:undefined} botReady={botReady} botReason={botReason} hint={hint} onHint={hintMoves.length?()=>{void askHint();}:undefined} onUseHint={useHint} onDismissHint={()=>{hintRequest.current++;setHint(undefined);}} selectHero={chooseHero} selected={selected} selectRegion={setSelected} inspect={inspect} open={open} send={tableSend} botStep={botStep} toggleBots={toggleBots} veiled={queue.slice(1).flatMap(beat=>beat.kind==='deploy'&&beat.quest?[beat.quest]:[])} arriving={queue[0]?.kind==='deploy'?queue[0].quest:undefined} focused={boardFocus} toggleFocus={toggleFocus} decision={onBoard} onDecide={send} notify={setToast} spotlight={staged&&queue[0].region?{region:queue[0].region,from:queue[0].from,path:queue[0].path}:council&&look?{region:look.region}:undefined} standing={live?standing:undefined} journey={live?walk:undefined} partyPlan={allies.length>0&&state.phase==='actions'?{words:planWords,open:()=>setCouncil(true)}:undefined} combatOpen={combatOpen} toggleCombat={()=>setCombatOpen(v=>!v)} onWorkspaceChange={setWorkspaceOpen} questActivity={<QuestActivity key={questSession} state={state} autoRevealSetup={revealSetup} announceOnly={auto||pace!=='off'} suspended={!!panel||detailOpen||workspaceOpen||decision||state.phase==='combat'} onOpenChange={visible=>{setQuestOpen(visible);if(visible)setRevealSetup(false);}} onLocate={region=>{setSelected(region);setMapFocus(true);}}/>}/>}
  {page==='cards'&&<BaseCatalog inspect={inspect}/>}
  {page==='heroes'&&<section className="character-codex"><div className="character-roster">{p.characters.map(c=><button key={c.id} aria-pressed={codexHero===c.id} onClick={()=>setCodexHero(c.id)}><HeroPortrait id={c.id} small/><span><strong>{c.name.split(' ')[0]}</strong><small>{c.classId} · {factionLabel(c.faction)}</small></span></button>)}</div><CharacterSheet key={codexHero} hero={state.heroes.find(h=>h.id===codexHero)??startingHero(codexHero)} inspect={inspect} preview/></section>}
  {page==='design'&&<Suspense fallback={<p>Loading…</p>}><DesignGallery/></Suspense>}
@@ -576,7 +608,7 @@ export default function Campaign(){
  {page==='rules'&&<RulesGuide onSetup={()=>open('new')} onDesign={()=>setPage('design')}/>}
  </main>
  {toast&&<div className="toast" role="status"><Icon name="help"/>{toast}<button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast('')}><Icon name="x" size={14}/></button></div>}
- {!game.needsSetup&&<Suspense fallback={combatOpen?<p>Preparing combat…</p>:null}><CampaignCombat state={state} legal={state.battle?.stage==='over'&&driving?[...legal,...allLegal.filter(c=>c.type==='closeBattle'&&!legal.some(h=>h.type==='closeBattle'))]:legal} busy={diceRolling} thrown={thrown} presentation={presentation} send={sendCombat} botStep={botStep} botReady={botReady} auto={auto} toggleBots={toggleBots} open={combatOpen&&!staged} onClose={()=>setCombatOpen(false)} bots={bots} resolve={combatResolve} toggleResolve={()=>setCombatResolve(v=>!v)} botResponsePending={botResponsePending} onPassHumanWindow={passHumanResponse} automationPending={!!automaticCombat.length&&combatDelay!==undefined} autoContinue={autoContinue} toggleAutoContinue={()=>setAutoContinue(v=>!v)} autoStep={autoStep} takeBack={takenBack} live={live?tempo:0}/></Suspense>}
+ {!game.needsSetup&&<Suspense fallback={combatOpen?<p>Preparing combat…</p>:null}><CampaignCombat state={state} legal={state.battle?.stage==='over'&&driving?[...legal,...allLegal.filter(c=>c.type==='closeBattle'&&!legal.some(h=>h.type==='closeBattle'))]:legal} busy={diceRolling} thrown={thrown} presentation={presentation} send={sendCombat} botStep={botStep} botReady={botReady} auto={auto} toggleBots={toggleBots} open={combatOpen&&!staged} onClose={()=>setCombatOpen(false)} bots={bots} resolve={combatResolve} toggleResolve={room?undefined:()=>setCombatResolve(v=>!v)} botResponsePending={botResponsePending} onPassHumanWindow={passHumanResponse} automationPending={!!automaticCombat.length&&combatDelay!==undefined} autoContinue={autoContinue} toggleAutoContinue={()=>setAutoContinue(v=>!v)} autoStep={autoStep} takeBack={takenBack} live={live?tempo:0}/></Suspense>}
  {state.phase==='combat'&&!combatOpen&&!staged&&<button className="combat-docked" onClick={()=>setCombatOpen(true)}><Icon name="swords"/><span>Return to combat<small>Round {state.battle?.round} · {phaseLabel[state.battle?.stage??'combat']}</small></span><Icon name="arrow" size={14}/></button>}
  {notice&&!staged&&live&&page==='board'&&!panel&&!detailOpen&&!workspaceOpen&&!decision&&state.phase!=='combat'&&<ActionNotice key={notice.id} beat={notice} pace={pace} dismiss={setNotice}/>}
  {page==='board'&&!game.needsSetup&&<Stage queue={queue} pace={pace} next={()=>{const head=queue[0];setQueue(waiting=>waiting.slice(1));if(head?.kind==='think')playPending();}} clear={()=>{setQueue([]);playPending();}}/>}
@@ -584,14 +616,14 @@ export default function Campaign(){
  {decision&&!onBoard&&!staged&&(!theirs||overdue)&&!othersDecide&&(tucked===decisionKey?!panel&&!detailOpen&&<button className="combat-docked decision-docked world-docked" onClick={()=>setTucked('')}><Icon name="scroll"/><span>Back to the decision<small>{decisionTitle(state)}</small></span><Icon name="arrow" size={14}/></button>:<WorldDecision key={decisionKey} onMinimize={()=>{setTucked(decisionKey);setPage('board');}} state={state} legal={legal} send={send} inspect={inspect} botStep={botStep} botReady={botReady} auto={auto} toggleBots={toggleBots} waiting={playerClaims(state,legal)&&botReady} hasBots={bots.length>0} bots={bots}/>)}
  {state.phase==='finished'&&page==='board'&&(summaryHidden?<button className="combat-docked summary-docked" onClick={()=>setSummaryHidden(false)}><Icon name="trophy"/><span>Campaign summary<small>{state.winner==='draw'?'Draw':`${factionLabel(state.winner??'')} wins`}</small></span><Icon name="arrow" size={14}/></button>:<CampaignSummary state={state} onNew={()=>open('new')} onChronicle={()=>setPage('journal')} onHide={()=>setSummaryHidden(true)}/>)}
  <input ref={file} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/>
- {panel&&<Modal title={title} wide={['new','town','manage','trade','train'].includes(panel)} className={panel==='new'?'setup-modal':panel==='manage'?'equipment-modal':panel==='train'?'training-modal':panel==='town'?'town-modal':panel==='rest'?'rest-modal':panel==='challenge'?'challenge-modal':''} onClose={()=>setPanel(null)}>
+ {panel&&<Modal title={title} wide={['new','town','manage','trade','train'].includes(panel)} className={panel==='new'?'setup-modal':panel==='manage'?'equipment-modal':panel==='train'?'training-modal':panel==='town'?'town-modal':panel==='rest'?'rest-modal':panel==='challenge'?'challenge-modal':panel==='settings'&&room?'online-modal':''} onClose={()=>{if(panel==='new'&&!net.room&&net.status!=='idle')net.leave();setPanel(null);}}>
  {panel==='rest'&&<RestEditor key={h.id} state={game.state} hero={h} legal={legal} send={closeAfter}/>}
  {panel==='train'&&<div className="dialog-content training-dialog"><ClassDeck key={h.id} hero={h} inspect={inspect} selected={training} toggle={id=>setTraining(v=>v.includes(id)?v.filter(c=>c!==id):[...v,id])}/><div className="training-receipt"><span><strong>{training.length} {training.length===1?'power':'powers'} selected</strong><small>Purchase → Spellbook → Equip during management</small></span><button className="gold-button" disabled={!can('train')||!training.length||training.reduce((n,id)=>n+card(p,id).price,0)>h.gold} onClick={()=>closeAfter({type:'train',hero:h.id,cards:training})}>Learn · {training.reduce((n,id)=>n+card(p,id).price,0)} / {h.gold} gold · 1 action</button></div></div>}
  {panel==='town'&&<TownEditor hero={h} merchant={state.merchant} busy={false} send={closeAfter}/>}
  {panel==='manage'&&<EquipmentEditor key={h.id} hero={h} busy={!can('manage')} send={closeAfter} pending={toEquip(game.state).filter(id=>id!==h.id)}/>}
  {panel==='trade'&&<TradeEditor key={h.id} hero={h} heroes={state.heroes} busy={!desk.open} send={closeAfter} bots={bots}/>}
  {panel==='challenge'&&<ChallengeDialog key={`${h.id}:${state.revision}:${difficulty}`} state={state} hero={h.id} legal={legal} bots={bots} send={closeAfter} assess={assessChallenge}/>}
- {panel==='settings'&&<div className="dialog-content">{room?<RoomPanel net={net} room={room} onLeave={leaveTable}/>:<SaveManager
+ {panel==='settings'&&<div className="dialog-content">{room?<RoomPanel net={net} room={room} onLeave={leaveTable} onExport={exportSave} exported={exportJSON}/>:<SaveManager
   current={game.needsSetup?null:{session:game.session,turn:game.state.turn,bots:localBots}}
   conflict={saves.conflict} onReopen={reopenBrowserSave} unavailable={saves.unavailable} importing={importBusy}
   previous={saves.previous.session} recovered={saves.recovered} legacy={legacySave} exported={exportJSON}
@@ -600,18 +632,22 @@ export default function Campaign(){
   onDownload={(raw,name)=>{setExportJSON(raw);try{downloadSession(raw,name);}catch{setToast('Copy the game backup below and save it as a JSON file.');}}}/>}
  <a className="combat-practice-link" target="_blank" rel="noopener" href="?preview=combat"><Icon name="swords" size={18} /> Combat practice · Try the dice and moves ↗</a>
  {canShowTitle&&<button type="button" className="quiet-button full-width" onClick={toTitle}><Icon name="home" size={16}/>Title screen</button>}
- <MotionSetting/><SoundControls/><label className="setting-row">Pace of the table<select aria-label="Pace of the table" value={pace} onChange={e=>setPace(e.target.value as Pace)}>{PACES.map(v=><option key={v.id} value={v.id}>{v.label} · {v.note}</option>)}</select></label>{!room&&<label className="setting-row">AI characters<select aria-label="AI characters" value={auto?'on':'off'} onChange={e=>playBots(e.target.value==='on',false)}><option value="on">Play on their own · your characters act first</option><option value="off">Wait for “Run AI”</option></select></label>}<label className="setting-row">Party plan<select aria-label="Party plan" value={partyPlan.ask?'ask':'keep'} onChange={e=>setPartyPlan(v=>({...v,ask:e.target.value==='ask'}))}><option value="ask">Ask before each of my turns</option><option value="keep">Keep the last plan · change it with “Party plan”</option></select></label><label className="setting-row">Bot play style<select value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty)}><option value="balanced">Balanced</option><option value="cautious">Cautious</option><option value="aggressive">Aggressive</option></select></label>{!room&&!game.needsSetup&&<div className="bot-seats">{state.heroes.map(hero=><label key={hero.id}><HeroPortrait id={hero.id} small/><span>{character(p,hero.id).name}</span><input type="checkbox" checked={bots.includes(hero.id)} onChange={e=>setBots(v=>e.target.checked?[...v,hero.id]:v.filter(id=>id!==hero.id))}/>AI</label>)}</div>}{!room&&<><button className="gold-button full-width" onClick={()=>{setPlayMode('local');open('new');}}>New campaign</button><button className="quiet-button full-width" onClick={()=>{setPlayMode('online');open('new');}}><Icon name="users" size={15}/>Play online with friends</button></>}<BuildStamp rules={game.needsSetup?undefined:state.variants?.rules??1}/></div>}
+ <label className="setting-row">Table style<select aria-label="Table style" value={tableStyle.style} onChange={e=>tableStyle.change(e.target.value as TableStyle)}><option value="sunlit">Sunlit · illustrated cards</option><option value="classic">Classic · compact controls</option></select></label>
+ <MotionSetting/><SoundControls/><label className="setting-row">Pace of the table<select aria-label="Pace of the table" value={pace} onChange={e=>setPace(e.target.value as Pace)}>{PACES.map(v=><option key={v.id} value={v.id}>{v.label} · {v.note}</option>)}</select></label>{!room&&<label className="setting-row">AI characters<select aria-label="AI characters" value={auto?'on':'off'} onChange={e=>playBots(e.target.value==='on',false)}><option value="on">Play on their own · your characters act first</option><option value="off">Wait for “Run AI”</option></select></label>}<label className="setting-row">Party plan<select aria-label="Party plan" value={partyPlan.ask?'ask':'keep'} onChange={e=>setPartyPlan(v=>({...v,ask:e.target.value==='ask'}))}><option value="ask">Ask before each of my turns</option><option value="keep">Keep the last plan · change it with “Party plan”</option></select></label><label className="setting-row">Bot play style<select value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty)}><option value="balanced">Balanced</option><option value="cautious">Cautious</option><option value="aggressive">Aggressive</option></select></label>{!room&&!game.needsSetup&&<div className="bot-seats">{state.heroes.map(hero=><label key={hero.id}><HeroPortrait id={hero.id} small/><span>{character(p,hero.id).name}</span><input type="checkbox" checked={bots.includes(hero.id)} onChange={e=>setBots(v=>e.target.checked?[...v,hero.id]:v.filter(id=>id!==hero.id))}/>AI</label>)}</div>}{!room&&<><button className="gold-button full-width" onClick={()=>{setPlayMode('local');open('new');}}>New campaign</button><button className="quiet-button full-width" onClick={openOnline}><Icon name="users" size={15}/>Play online with friends</button></>}<BuildStamp rules={game.needsSetup?undefined:state.variants?.rules??1}/></div>}
  {panel==='new'&&(room?<div className="dialog-content online-leave-first"><p>You are at an online table: {modeTitle(room.config)}, room {room.id}. Leave it to set up a campaign on this device. Your seat stays yours, and the room’s link brings you back to it.</p><div className="invite-actions"><button className="gold-button" onClick={leaveTable}>Leave the table</button><button className="quiet-button" onClick={()=>setPanel(null)}>Stay at the table</button></div></div>
- :<><div className="play-mode" role="radiogroup" aria-label="How to play">{([['local','Single player','This device · the AI plays the rest'],['online','Multiplayer','Online with friends · share a link']] as const).map(([id,label,note])=><button key={id} type="button" role="radio" aria-checked={playMode===id} className={playMode===id?'selected':''} onClick={()=>setPlayMode(id)}><Icon name={id==='local'?'shield':'users'} size={18}/><span><strong>{label}</strong><small>{note}</small></span></button>)}</div>
+ :<><div className="play-mode" role="radiogroup" aria-label="How to play">{([['local','Single player','This device · the AI plays the rest'],['online','Multiplayer','Online with friends · share a link']] as const).map(([id,label,note])=><button key={id} type="button" role="radio" aria-checked={playMode===id} className={playMode===id?'selected':''} onClick={()=>id==='online'?openOnline():setPlayMode(id)} disabled={net.status==='connecting'||net.status==='reconnecting'}><Icon name={id==='local'?'shield':'users'} size={18}/><span><strong>{label}</strong><small>{note}</small></span></button>)}</div>
  {playMode==='online'?<OnlineSetup net={net} onJoinCode={code=>{if(savedToken(code))net.join(code,'');else{setPanel(null);setJoinCode(code);}}}/>:<>{game.unreadableSave&&<p className="setup-recovery-notice" role="alert">Your saved game could not be opened. Its original file is preserved. <button className="quiet-button" onClick={()=>open('settings')}>Open save recovery</button></p>}<CampaignSetup initialHero={game.needsSetup?quickHero:undefined} onStart={reset} onCancel={()=>setPanel(null)} existing={!game.needsSetup||!!game.unreadableSave}/></>}</>)}
  </Modal>}
  {council&&!panel&&<Modal title="Party plan" className="party-plan-modal" onClose={()=>setCouncil(false)}><PartyPlan state={state} orders={orders} counsel={counsel} ask={partyPlan.ask} onAsk={on=>setPartyPlan(v=>({...v,ask:on}))} holding={holding} onChoose={choosePlan} onTarget={chooseTarget} onTactics={chooseTactics} onLook={setLook} onPlay={()=>setCouncil(false)} onAlliesFirst={()=>{goAhead();setCouncil(false);}}/></Modal>}
  {invitation&&invitation.source===game.state&&!staged&&<Modal title="An ally asks for help" onClose={declineInvitation}><ChallengeInvite state={state} command={invitation.command} reason={invitation.reason} bots={bots} onJoin={joinInvitation} onDecline={declineInvitation}/></Modal>}
  {lobby&&!panel&&(lobbyHidden?<button className="combat-docked online-docked" onClick={()=>setLobbyHidden(false)}><Icon name="users"/><span>Room {lobby.id}<small>{lobby.members.length} {lobby.members.length===1?'player':'players'} · waiting to begin</small></span><Icon name="arrow" size={14}/></button>:<Modal title={`Room ${lobby.id} · gather your party`} wide className="online-modal" onClose={()=>setLobbyHidden(true)}><Lobby net={net} room={lobby} onLeave={leaveTable}/></Modal>)}
  {joinCode&&!net.room&&!savedToken(joinCode)&&!panel&&<Modal title="Join an online table" className="online-modal" onClose={cancelJoin}><JoinRoom net={net} code={joinCode} onCancel={cancelJoin}/></Modal>}
- {room&&proposal&&proposal.required.includes(net.me??'')&&!proposal.approvals.includes(net.me??'')&&<Modal title={proposal.command.type==='challenge'?'An ally asks for help':'A request from an ally'} onClose={()=>net.send({t:'answer',id:proposal.id,accept:false})}>{proposal.command.type==='challenge'?<ChallengeInvite state={state} command={proposal.command} reason={proposal.note??`${myName(proposal.by)} calls you to this fight.`} bots={bots} onJoin={()=>net.send({t:'answer',id:proposal.id,accept:true})} onDecline={()=>net.send({t:'answer',id:proposal.id,accept:false})}/>:<ProposalAsk room={room} proposal={proposal} mine={controlled} onAnswer={accept=>net.send({t:'answer',id:proposal.id,accept})}/>}</Modal>}
+ {room&&proposal&&proposal.required.includes(net.me??'')&&!proposal.approvals.includes(net.me??'')&&<Modal title={proposal.command.type==='challenge'?'An ally asks for help':'A request from an ally'} className="online-modal" onClose={()=>net.send({t:'answer',id:proposal.id,accept:false})}>{proposal.command.type==='challenge'?<ChallengeInvite state={state} command={proposal.command} reason={proposal.note??`${myName(proposal.by)} calls you to this fight.`} bots={bots} onJoin={()=>net.send({t:'answer',id:proposal.id,accept:true})} onDecline={()=>net.send({t:'answer',id:proposal.id,accept:false})}/>:<ProposalAsk room={room} proposal={proposal} mine={controlled} onAnswer={accept=>net.send({t:'answer',id:proposal.id,accept})}/>}</Modal>}
  {room&&proposal&&proposal.by===net.me&&<ProposalWait room={room} proposal={proposal} onCancel={()=>net.send({t:'cancel',id:proposal.id})}/>}
- {room&&!proposal&&page==='board'&&net.status==='reconnecting'&&<div className="online-waiting lost" role="status"><Icon name="reset" size={16}/><span>Connection lost<small>Reconnecting to the table…</small></span></div>}
+ {net.returning&&!onlineGame&&!lobby&&!panel&&<Modal title={`Rejoin room ${net.returning}`} className="online-modal" onClose={cancelJoin}>
+  <div className="dialog-content online-join"><ConnectionNotice net={net}/><button type="button" className="quiet-button" onClick={cancelJoin}>Play on this device</button></div>
+ </Modal>}
+ {room&&net.status==='reconnecting'&&panel!=='settings'&&<div className="online-waiting lost"><ConnectionNotice net={net}/></div>}
  {room&&!proposal&&page==='board'&&!staged&&net.status!=='reconnecting'&&awaited.length>0&&<div className="online-waiting" role="status"><Icon name="users" size={16}/><span>Waiting for {listed(awaited)}{absent.length>0&&<small>{listed(absent)} {absent.length>1?'are':'is'} away{room.host===net.me?' · Settings: let the AI play for them':''}</small>}</span></div>}
  {detailOpen&&<Modal title={card(p,detailCard).name} className="card-detail-modal" onClose={()=>setDetailOpen(false)}><div className="card-detail"><GameCard card={card(p,detailCard)}/><div>{panel==='train'&&<button className="quiet-button" onClick={()=>setDetailOpen(false)}>← Back to training</button>}<h3>{card(p,detailCard).name}</h3><p>Level {card(p,detailCard).level} · {card(p,detailCard).trait||card(p,detailCard).type} · {card(p,detailCard).energy} energy</p><CardRules value={card(p,detailCard)}/><a className="source-link" href={card(p,detailCard).source.url} target="_blank" rel="noreferrer">Original card ↗</a></div></div></Modal>}
  </div>;

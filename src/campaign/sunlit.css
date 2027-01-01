@@ -1,0 +1,629 @@
+/* A painted table. Keep the high-detail map and its hit regions in their own untransformed coordinate system. */
+.quest-scene,.action-value,.pass-caption,.table-lineup,.campaign-app .topbar .table-menu{display:none}
+.campaign-app.at-table.sunlit{
+ --head:"Barlow Condensed",var(--sans);
+ --ink:#10111b;
+ --edge:#7583b2;
+ --aqua:#73f6ec;
+ --plate:0 5px 10px #170c0a80,0 2px 2px #170c0a85,inset 0 0 0 1px #73718d80;
+ --timber:linear-gradient(110deg,#2b143405 10%,#140d2614 46%,#100a20a1),url('/assets/warcraft/sunlit-table.webp') center/100% 100%,#855033;
+ background:var(--timber);
+}
+.campaign-app.at-table.sunlit .campaign-main{background:transparent}
+.sunlit .command-table>.territorial-map.overview{
+ --mat:radial-gradient(ellipse at 26% 0%,#859fce54,transparent 70%),linear-gradient(138deg,#3a527fef,#283868ec 55%,#232949de),url('/assets/combat/mat.webp') center/cover;
+ background:var(--mat);border:2px solid #93a1c7;box-shadow:0 4px 0 #28304f,0 7px 16px #0f0818ab;
+}
+.campaign-app.at-table.sunlit .command-table>.territorial-map.overview :is(.campaign-map-scroll,.map-toolbar,.board-turns,.map-legend){
+ background:transparent;border-color:#a8c5ff36;box-shadow:none
+}
+.campaign-app.at-table.sunlit .command-table>.territorial-map.overview .campaign-map-scroll::before,
+.campaign-app.at-table.sunlit .command-table>.territorial-map.overview .campaign-map-scroll::after{display:none}
+.sunlit .command-table>.territorial-map.overview :is(.board-terrain,.map-terrain){filter:saturate(1.22) brightness(1.08)}
+.sunlit .command-table>.territorial-map.overview .board-edge-light{stroke:#93d2ff}
+.sunlit .command-table>.territorial-map.overview .board-frame{stroke:#1e2539}
+.sunlit .command-table>.territorial-map.overview .map-toolbar>span{color:#f7f4ff}
+.sunlit .command-table>.territorial-map.overview .map-toolbar>span small{color:#c3c9e2}
+.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar button{
+ background:#171b32a3;color:#f6f5ff;border:1px solid #bdcdef4d;border-radius:5px;font:700 14px/1 var(--head);letter-spacing:.25px;
+}
+.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar button:is(:hover,[aria-pressed="true"],.map-interact){
+ background:#181c35;color:var(--aqua);border-color:#94ddd87a;
+}
+.sunlit .command-table>.territorial-map.overview .board-turns{color:white}
+.sunlit .command-table>.territorial-map.overview .map-legend{color:#d1dcff}
+.sunlit .command-table>.territorial-map.overview .legend-faction b{color:#fff3c5}
+.sunlit .command-table>.territorial-map.overview .board-xp{filter:drop-shadow(1px 3px 3px #0e0d23a8)}
+.sunlit .command-table>.territorial-map.overview .board-xp text{fill:#f8e9ff}
+
+/* The face of each action shows its cost, with the keyboard shortcut on the opposite corner. */
+.sunlit .action-dock [data-action="travel"]{--art:url('/assets/chronicle/approach.webp');--band:#127c85}
+.sunlit .action-dock [data-action="rest"]{--art:url('/assets/chronicle/camp.webp');--band:#963529}
+.sunlit .action-dock [data-action="train"]{--art:url('/assets/chronicle/level.webp');--band:#63388f}
+.sunlit .action-dock [data-action="town"]{--art:url('/assets/chronicle/town.webp');--band:#98611c}
+.sunlit .action-dock [data-action="challenge"]{--art:url('/assets/event-art/war.webp');--band:#983c58}
+.sunlit .table-action-footer .trade-dock{--art:url('/assets/chronicle/spoils.webp');--band:#416a39}
+.campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock){
+ overflow:hidden;isolation:isolate;position:relative;border:3px solid #0f0c13;border-radius:9px;
+ background:#11111a;color:white;box-shadow:var(--plate);text-shadow:0 1px 3px black;
+}
+.campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock)::before{
+ content:"";display:block;position:absolute;inset:0;z-index:-1;opacity:1;border:1px solid #ffeac885;
+ background:linear-gradient(0deg,#08060cb8,transparent 55%),var(--art) center/cover;filter:saturate(1.3) brightness(1.14);border-radius:6px;pointer-events:none;
+}
+.campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock)::after{display:none}
+.campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock):disabled{
+ opacity:1;filter:grayscale(.76) brightness(.69)
+}
+.campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock):is(:focus-visible,:hover,[aria-pressed=true]):not(:disabled){
+ border-color:#ffe4a3;box-shadow:0 0 0 1px #2b1828,0 0 15px #ffec9199,0 8px 18px #1a0e1aca;
+}
+.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock) strong{font:italic 700 17px/1.1 var(--head);letter-spacing:.32px;text-transform:uppercase;color:#fff}
+.sunlit .command-table .table-control-rail .turn-guidance.advisor .advisor-pass{
+ background:linear-gradient(109deg,#5e2e94 3%,#7e40b5 55%,#e8b72c 78%,#ffc841);border:2px solid var(--ink);color:white;font:italic 700 20px/1 var(--head);text-shadow:0 1px 3px #241026;
+}
+
+/* The top and bottom edges belong to the players. Only the board and the quests occupy the centre. */
+@media (min-width:1000px) and (min-height:610px){
+ .campaign-app.at-table.sunlit{
+  --gutter:clamp(10px,1.15vw,24px);--edge-gap:clamp(12px,1.6vw,36px);--gutter-y:clamp(7px,1.1dvh,14px);
+  --crown:clamp(64px,9.6dvh,105px);--hand:clamp(96px,15dvh,174px);
+  --sidebar:clamp(268px,23.6vw,416px);--nameplate:clamp(184px,17.5vw,290px);
+  --ticket:clamp(38px,5dvh,48px);--chip:#11101bee;
+  position:relative;isolation:isolate;height:100dvh;min-height:0;overflow:hidden;
+ }
+ .campaign-app.at-table.sunlit>.campaign-main{width:100%;height:100%;min-height:0;max-width:none;padding:0 var(--gutter);overflow:hidden}
+ .campaign-app.at-table.sunlit .campaign-main>.command-table{
+  position:relative;display:grid;flex:1;width:100%;height:100%;max-height:none;overflow:visible;background:none;
+  grid-template-columns:minmax(0,1fr) var(--sidebar);grid-template-rows:var(--crown) minmax(0,1fr) var(--hand);
+  gap:0 var(--edge-gap);margin:0;padding:0;
+ }
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview{
+  --cut:clamp(16px,2.2vw,44px);--outline:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+  grid-area:2/1;position:relative;isolation:isolate;align-self:stretch;justify-self:stretch;min-width:0;min-height:0;height:100%;max-height:none;
+  background:none;border:0;box-shadow:none;overflow:visible;border-radius:0;padding:5px clamp(7px,.85vw,17px) 5px;
+  filter:drop-shadow(0 5px 0 #242440) drop-shadow(0 3px 0 #121529) drop-shadow(0 9px 11px #170b1ba1);
+ }
+ .sunlit .command-table>.territorial-map.overview::before,.sunlit .command-table>.territorial-map.overview::after{
+  content:"";display:block;position:absolute;inset:0;z-index:-2;clip-path:var(--outline);pointer-events:none;
+  background:linear-gradient(135deg,#f8dcc7,#9ea8d8 25%,#4f5784 45%,#b5c4ec 58%,#6e84b9 72%,#b3b8c6);
+ }
+ .sunlit .command-table>.territorial-map.overview::after{
+  z-index:-1;inset:2px;--cut:clamp(15px,calc(2.2vw - 1px),43px);
+  background:linear-gradient(142deg,transparent 25%,#bddeff13 29%,transparent 31%,#d0e5ff09 32%,transparent 63%,#ffffff0c 75%,transparent 82%),var(--mat);
+  box-shadow:inset 0 0 0 2px #253564,inset 0 0 0 4px #a0c9ff47,inset 0 0 48px #0f143b96;
+ }
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview .map-toolbar{min-height:30px;padding:3px var(--cut) 1px;overflow:visible}
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar button{min-height:26px;height:26px;padding:3px 9px}
+ .at-table.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar>span{font:italic 700 16px/1 var(--head);letter-spacing:.06em}
+ .at-table.sunlit .command-table>.territorial-map.overview .map-toolbar>span small{font:700 12px var(--head)}
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview .board-turns{padding:4px var(--cut) 3px;min-height:30px;background:#11183070;border:0;border-radius:13px;margin:1px 5px}
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview .map-legend{padding:3px var(--cut);min-height:20px;gap:9px;font:700 12px/1 var(--head)}
+ .at-table.sunlit .command-table>.territorial-map.overview .campaign-map-scroll{border:0}
+ .campaign-app.at-table.sunlit>.topbar{
+  position:absolute;inset:0 var(--gutter) auto auto;width:auto;min-width:0;max-width:none;padding:0;height:var(--crown);
+  background:transparent;border:0;box-shadow:none;gap:7px;display:flex;align-items:center;justify-content:flex-end;backdrop-filter:none;z-index:8;
+ }
+ .at-table.sunlit>.topbar .wordmark{order:2}
+ .at-table.sunlit>.topbar .wordmark>span:last-child{display:none}
+ .at-table.sunlit>.topbar .header-right{display:flex;gap:5px;align-items:center;margin:0;order:3}
+ .at-table.sunlit>.topbar .table-menu{display:grid;place-items:center;order:4}
+ .at-table.sunlit>.topbar .campaign-turn{
+  order:1;margin:0;width:auto;display:flex;gap:7px;align-items:center;height:var(--ticket);padding:4px 12px;
+  background:var(--chip);box-shadow:var(--plate);border-radius:8px;border:2px solid #0d0d17;text-shadow:none
+ }
+ .at-table.sunlit>.topbar .campaign-turn .current-phase{display:none}
+ .at-table.sunlit>.topbar .campaign-turn :is(b,.horde,.alliance){font:italic 700 18px/1 var(--head);letter-spacing:.5px;text-transform:uppercase}
+ .at-table.sunlit>.topbar .campaign-turn b::before{content:"Turn ";color:#f4f6ff}
+ .at-table.sunlit>.topbar .campaign-turn b small{font:italic 700 14px/1 var(--head);color:#c6c5d9}
+ .at-table.sunlit>.topbar .campaign-turn .undo-button{max-width:116px;overflow:hidden;white-space:nowrap;font:700 14px var(--head);padding:3px 6px}
+ .campaign-app.at-table.sunlit>.topbar :is(.icon-button,.wordmark,.session-badge,.fast-ai){
+  background:var(--chip);box-shadow:var(--plate);border-radius:8px;border:2px solid #0f0e1a;
+  color:#f8f8ff;height:var(--ticket);min-width:var(--ticket);padding:4px 8px;min-height:0;align-items:center;justify-content:center
+ }
+ .at-table.sunlit>.topbar .session-badge{font:italic 700 14px var(--head);letter-spacing:.3px}
+ .at-table.sunlit>.topbar .session-badge i{background:#7dedc8;box-shadow:0 0 7px #4dffb480}
+ .at-table.sunlit>.topbar .session-badge.save-unavailable i{background:#ff965b}
+ .campaign-app.at-table.sunlit>.topbar .wordmark{padding:3px}
+ .at-table.sunlit>.topbar .wordmark .game-icon{max-width:26px;max-height:26px}
+ .campaign-app.at-table.sunlit>.topbar :is(.icon-button,.wordmark,.session-badge,.fast-ai):is(:hover,:focus-visible){background:#2b243d;border-color:#d7a966}
+ .campaign-app.at-table.sunlit>.topbar .topnav{
+  position:absolute;right:0;top:calc(50% + var(--ticket)/2 + 6px);width:202px;height:auto;display:none;padding:6px;gap:3px;
+  background:#121322fc;border:1px solid #8189a4;border-radius:9px;box-shadow:0 12px 28px #080517b3;overflow:visible
+ }
+ .campaign-app.at-table.sunlit>.topbar .topnav[data-expanded=true]{display:grid}
+ .at-table.sunlit>.topbar .topnav button{width:100%;height:38px;justify-content:flex-start;font:700 17px/1 var(--head);letter-spacing:.2px;text-align:left;border:0;border-radius:5px}
+ .at-table.sunlit>.topbar .topnav button:is(.active,:hover,:focus-visible){background:#334268;color:#a1f6ec}
+
+ .at-table.sunlit .command-table .table-lineup{
+  display:flex;grid-area:1/1;position:relative;align-self:start;align-items:start;justify-self:start;gap:12px;
+  margin:-6px 0 0 calc(var(--nameplate) + 4.1vw);height:calc(var(--crown) - 6px);z-index:3;
+ }
+ .sunlit .table-lineup>div{display:flex;gap:2px;align-items:start;height:100%}
+ .sunlit .table-lineup>.horde{--side-color:#ec795d}
+ .sunlit .table-lineup>.alliance{--side-color:#5fbbff}
+ .at-table.sunlit .table-lineup button{
+  position:relative;isolation:isolate;display:block;width:clamp(47px,4.8vw,78px);height:100%;background-size:cover;
+  background-position:center 33%;border-radius:6px;border:3px solid #090916;box-shadow:var(--plate);padding:0;
+  transition:transform .17s ease-out,border-color .17s;cursor:pointer;transform:rotate(var(--lean,1deg));
+ }
+ .sunlit .table-lineup button:first-child{--lean:-3deg}
+ .sunlit .table-lineup button:last-child{--lean:3deg}
+ .sunlit .table-lineup button span{
+  display:block;position:absolute;bottom:0;right:0;left:0;padding:9px 1px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:linear-gradient(transparent,#080916eb 48%);color:#fff;border-bottom:3px solid var(--side-color);
+  font:italic 700 clamp(11px,.92vw,15px)/1 var(--head);text-shadow:0 1px 3px #000
+ }
+ .sunlit .table-lineup button i{position:absolute;top:9px;left:4px;width:6px;height:6px;border-radius:2px;
+  background:#ffdd83;box-shadow:0 0 0 1px #0f0a21,9px 0 #ffdd83,9px 0 0 1px #0f0a21;transform:skew(-9deg)}
+ .sunlit .table-lineup button i[data-actions="1"]{box-shadow:0 0 0 1px #0f0a21,9px 0 #302d36,9px 0 0 1px #0f0a21}
+ .sunlit .table-lineup button i[data-actions="0"]{background:#302d36;box-shadow:0 0 0 1px #0f0a21,9px 0 #302d36,9px 0 0 1px #0f0a21}
+ .at-table.sunlit .table-lineup button[aria-pressed=true]{border-color:#ffdf8d;transform:translateY(5px);box-shadow:0 2px 0 1px #2f1621,0 3px 9px #ffb01d80}
+ .at-table.sunlit .table-lineup button:is(:hover,:focus-visible){transform:translateY(9px) scale(1.08);z-index:2;border-color:var(--aqua)}
+ .campaign-app.at-table.sunlit .command-table>.table-control-rail{
+  display:flex;position:static;grid-area:2/2;flex-flow:column nowrap;margin:0;gap:7px;padding:0;overflow:visible;
+  border:none;background:none;box-shadow:none;width:auto;min-width:0;min-height:0;max-height:none;
+ }
+ .at-table.sunlit .command-table .table-control-rail>.map-context,.at-table.sunlit .command-table .table-control-rail>.table-navigation{display:contents}
+ .at-table.sunlit .command-table .table-control-rail .map-context>.overlord-summary-button,
+ .at-table.sunlit .command-table .table-control-rail .map-context>.active-character-summary{
+  display:grid;isolation:isolate;position:absolute;z-index:4;left:0;width:var(--nameplate);margin:0;overflow:hidden;
+  background-color:#090a19;border:3px solid #090810;border-radius:9px;box-shadow:var(--plate);
+  text-shadow:0 1px 2px #070413;cursor:pointer;
+ }
+ .at-table.sunlit .command-table .table-control-rail .map-context>.overlord-summary-button{
+  top:var(--gutter-y);height:calc(var(--crown) - var(--gutter-y)*2);min-height:0;grid-template-columns:1fr auto;gap:4px;
+  background-repeat:no-repeat;background-size:72% auto;background-position:85% 39%;align-items:end;justify-items:start;
+  padding:4px 6px 5px 7px;text-align:left;
+ }
+ .at-table.sunlit .map-context>.overlord-summary-button::before,.at-table.sunlit .map-context>.active-character-summary::before{
+  content:"";position:absolute;pointer-events:none;inset:0;z-index:-1;border-radius:6px;border:1px solid #d2c2ff8c;
+  background:linear-gradient(100deg,#13152afc 5%,#261741cc 34%,transparent 63%,#05081496 79%,#12122afa 100%);
+ }
+ .at-table.sunlit .map-context>.overlord-summary-button::after{display:none}
+ .at-table.sunlit .map-context>.overlord-summary-button :is(.boss-portrait,svg){display:none}
+ .at-table.sunlit .map-context>.overlord-summary-button>span:nth-child(2){display:grid;gap:3px;justify-items:start}
+ .at-table.sunlit .map-context>.overlord-summary-button>span strong{
+  color:white;white-space:nowrap;text-transform:uppercase;font:italic 700 clamp(16px,1.4vw,23px)/1 var(--head);letter-spacing:.4px;
+ }
+ .at-table.sunlit .map-context>.overlord-summary-button>span small,.at-table.sunlit .map-context .summary-name::before{
+  display:inline-block;justify-self:start;width:max-content;color:#fff;padding:1px 6px 2px;background:#704daf;transform:skew(-10deg);font:700 12px/1.1 var(--head);letter-spacing:.45px
+ }
+ .at-table.sunlit .map-context>.overlord-summary-button .threat-level{background:#131021d6;padding:2px;border:0}
+ .at-table.sunlit .map-context>.overlord-summary-button .threat-level .threat-copy small{display:none}
+ .at-table.sunlit .map-context>.overlord-summary-button .threat-level .threat-copy{display:flex;align-items:center}
+ .at-table.sunlit .command-table .table-control-rail .map-context>.active-character-summary{
+  bottom:var(--gutter-y);height:min(114px,calc(var(--hand) - var(--gutter-y)*2));min-height:0;
+  grid-template-areas:"name actions" "vitals vitals";grid-template-columns:1fr auto;grid-template-rows:minmax(0,1fr) auto;
+  gap:3px;align-items:end;padding:6px 6px 5px 8px;
+ }
+ .at-table.sunlit .map-context>.active-character-summary .hero-terrain{inset:0;opacity:.43}
+ .at-table.sunlit .map-context>.active-character-summary .summary-portrait{
+  display:block;position:absolute;inset:0;z-index:-2;height:100%;width:100%;
+  background-position:73% 32%;background-size:71% auto;background-repeat:no-repeat;
+ }
+ .at-table.sunlit .map-context>.active-character-summary .summary-portrait>*{display:none}
+ .at-table.sunlit .map-context>.active-character-summary::before{background:linear-gradient(103deg,#0e152eff 2%,#152849a6 43%,transparent 65%,#141128ad 85%),linear-gradient(transparent 44%,#0b0c1dee 73%)}
+ .at-table.sunlit .map-context .active-character-summary>.hero-terrain{z-index:-3}
+ .at-table.sunlit .map-context .summary-name{display:grid;justify-items:start;gap:3px;min-width:0;grid-area:name}
+ .at-table.sunlit .map-context .summary-name::before{content:attr(data-seat);background:#62e1d5;color:#0c2033;text-transform:uppercase;text-shadow:none}
+ .at-table.sunlit .map-context .summary-name>small{display:none}
+ .at-table.sunlit .map-context .summary-name>strong{
+  width:100%;font:italic 700 clamp(15px,1.24vw,21px)/1 var(--head);color:white;text-shadow:0 1px 3px #000;letter-spacing:.25px;
+  white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+ }
+ .at-table.sunlit .map-context .summary-place{font:700 13px/1 var(--head);color:#e0ecff}
+ .at-table.sunlit .map-context .summary-actions{align-self:start;grid-area:actions}
+ .at-table.sunlit .map-context .summary-actions small,.at-table.sunlit .map-context .active-character-summary>svg{display:none}
+ .at-table.sunlit .map-context .active-character-summary .compact-vitals{
+  grid-area:vitals;display:flex;padding:3px 0 0;gap:5px;justify-content:space-between;border-color:#a5c2ff44;
+ }
+ .at-table.sunlit .command-table .active-character-summary .compact-vitals .compact-stat{display:flex;align-items:center;gap:3px;font:700 15px/1 var(--head)}
+ .at-table.sunlit .command-table .compact-vitals .compact-stat :is(small,.stat-track){display:none}
+ .at-table.sunlit .command-table .compact-vitals .compact-stat>span:first-child{width:21px;height:21px;scale:.8;transform-origin:center}
+ .at-table.sunlit .command-table .compact-vitals .compact-stat :is(b,em){font:700 15px/1 var(--head);white-space:nowrap}
+ .at-table.sunlit .command-table .table-control-rail .map-context>button:is(:hover,:focus-visible){border-color:#9dece7}
+
+ /* The controls work like a hand of cards. The unrotated footer reserves the whole hit area. */
+ .campaign-app.at-table.sunlit .command-table>.table-action-footer{
+  --plan-w:clamp(72px,6.2vw,99px);
+  grid-area:3/1;position:relative;display:flex;align-items:start;justify-content:center;gap:0;
+  padding:clamp(16px,2.3dvh,28px) 0 0 calc(var(--nameplate) + 1.35vw);height:100%;min-height:0;max-height:none;
+  width:100%;min-width:0;flex-wrap:nowrap;overflow:visible;border:none;background:none;box-shadow:none;z-index:3
+ }
+ .campaign-app.at-table.sunlit .command-table>.table-action-footer:has(.bot-status){padding-right:calc(var(--plan-w) + 13px)}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer>:is(.current-location,.party-switch){display:none}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer:not(:has(.equipment-dock))>.action-dock{display:contents}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock){
+
+  display:flex;position:relative;align-items:stretch;justify-content:end;flex-flow:column nowrap;
+  padding:0 0 0;gap:0;flex:1 1 0;min-width:0;min-height:0;max-width:min(10.5vw,17.8dvh);
+  width:auto;height:calc(var(--hand) + 19px);border-width:4px;
+  box-shadow:0 4px 12px #11091bc2,0 0 0 1px #e8be9166;transition:translate .18s ease-out,rotate .18s ease-out,scale .18s ease-out,box-shadow .18s;
+  transform:none;translate:0 var(--lift,0px);rotate:var(--tilt,0deg);transform-origin:50% 90%;margin:0 -.22vw;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock)::before{
+  inset:0 0 30px;filter:saturate(1.48) brightness(1.12);
+  background:linear-gradient(0deg,#07051896,transparent 55%),var(--art) center/cover;
+ }
+ .at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock) :is(.game-icon,.trade-dock-faces){display:none}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock)>span:has(strong){
+  display:block;position:absolute;inset:calc(var(--hand)*.49) 0 0;text-align:left;overflow:hidden;max-width:none;background:#0d0e1c;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock) strong{
+  display:block;width:100%;padding:3px 6px 4px;background:linear-gradient(105deg,var(--band),#141125 130%);border-block:1px solid #11111a;
+  font:italic 700 clamp(14px,min(1.32vw,2.25dvh),22px)/1 var(--head);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;text-shadow:0 1px 2px #080615;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock) small{
+  display:block;padding:6px;opacity:0;font:700 clamp(12px,.9vw,16px)/1.1 var(--head);text-transform:none;white-space:normal;overflow-wrap:anywhere;
+  color:#f9f4eb;letter-spacing:.05px;text-shadow:none;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock):is(:hover,:focus-visible):not(:disabled) small{opacity:1}
+ .at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock) kbd{
+  display:grid;place-items:center;position:absolute;inset:4px 4px auto auto;height:17px;min-width:16px;padding:0 3px;opacity:.95;
+  background:#0b0c17cc;border:1px solid #fff6e873;box-shadow:none;color:#fff;font:700 12px/1 var(--head);border-radius:3px;
+ }
+ .at-table.sunlit .command-table .table-action-footer .action-value{
+  display:grid;position:absolute;z-index:1;top:2px;left:2px;place-items:center;
+  font:italic 700 clamp(15px,1.3vw,21px)/1 var(--head);text-shadow:none;color:#171427;
+  background:linear-gradient(125deg,#fff,#d6d2e1);box-shadow:0 2px 2px #0008;
+  border-radius:50%;border:2px solid #110e19;width:clamp(20px,1.9vw,29px);aspect-ratio:1;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer [data-action="travel"]{--tilt:-5deg;--lift:7px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer [data-action="rest"]{--tilt:-3deg;--lift:1px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer [data-action="train"]{--tilt:-1deg;--lift:-2px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer [data-action="town"]{--tilt:1deg;--lift:-2px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer [data-action="challenge"]{--tilt:3deg;--lift:1px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer button.trade-dock{--tilt:5deg;--lift:7px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock):is(:hover,:focus-visible):not(:disabled){
+  transform:none;translate:0 calc(-1 * (var(--hand)*.30 + 10px));scale:1.09;rotate:0deg;z-index:5;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .bot-status{
+  display:flex;align-items:center;justify-content:center;align-self:center;position:absolute;right:0;bottom:var(--gutter-y);
+  min-width:0;width:var(--plan-w);height:calc((var(--hand) - var(--gutter-y)*2 - 5px)/2);min-height:0;max-height:54px;
+  background:#101120f7;color:white;border:2px solid #070614;border-radius:7px;box-shadow:var(--plate);
+  font:italic 700 clamp(13px,1vw,17px)/1 var(--head);padding:3px;gap:3px;white-space:nowrap;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .bot-status svg{display:none}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .bot-status.party-plan-button:has(+.bot-status){bottom:calc(var(--hand)*.5 + 2px);color:#97fbf0}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .bot-status:is(:hover,:focus-visible){border-color:#ffe19c}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .equipment-dock{background:#121425ee;border:2px solid #0c0d1c;box-shadow:var(--plate);border-radius:9px;align-self:center;overflow:auto;padding:7px;margin-bottom:10px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .equipment-dock>span{font:700 15px var(--head)}
+ .at-table.sunlit .command-table .table-control-rail>.turn-guidance:not(.clue){
+  position:absolute;z-index:3;bottom:var(--gutter-y);right:0;width:var(--sidebar);
+  height:auto;max-height:calc(var(--hand) - var(--gutter-y)*2);min-height:0;overflow:auto;
+  background:#100f1df5;border:3px solid #090a11;border-radius:9px;box-shadow:var(--plate);padding:7px 10px;
+ }
+ .at-table.sunlit .command-table .table-control-rail>.turn-guidance:not(.clue)>svg{display:none}
+ .at-table.sunlit .command-table .table-control-rail>.turn-guidance:not(.clue)>div{grid-column:1/-1}
+ .at-table.sunlit .command-table .table-control-rail>.turn-guidance:not(.clue) strong{font:700 17px/1.1 var(--head);color:#fff}
+ .at-table.sunlit .command-table .table-control-rail>.turn-guidance:not(.clue) p{font-size:11px;line-height:1.35;margin:3px 0}
+ .at-table.sunlit .command-table .table-control-rail>.turn-guidance.advisor.idle{padding:0;overflow:hidden}
+ .at-table.sunlit .table-control-rail>.advisor.idle .advisor-actions{display:flex;align-items:stretch;gap:0}
+ .at-table.sunlit .table-control-rail>.advisor.idle .advisor-actions>.quiet-button:first-child{padding:4px;gap:3px;flex:none;min-width:54px;flex-direction:column;color:#ffdc88;font:italic 700 16px/1 var(--head)}
+ .at-table.sunlit .table-control-rail>.advisor.idle:has(.advisor-pass) .advisor-actions>.quiet-button:first-child kbd{display:none}
+ .at-table.sunlit .table-control-rail>.advisor.idle:not(:has(.advisor-pass)) .advisor-actions>.quiet-button:first-child{flex:1;flex-direction:row;gap:9px;height:50px}
+ .at-table.sunlit .command-table .table-control-rail>.advisor.idle .advisor-actions>.quiet-button.advisor-pass{
+  display:block;position:relative;isolation:isolate;flex:1;min-width:0;text-align:left;
+  padding:0 0 0 12px;margin:0;height:clamp(64px,9.2dvh,94px);border:0;border-left:1px solid #59526f;border-radius:0;
+  background:linear-gradient(109deg,#603795 5%,#7c3da7 55%,#e6ab1b 78%,#ffdb4f) left top/100% 57% no-repeat;
+  color:white;font:italic 700 clamp(21px,1.9vw,32px)/1 var(--head);text-shadow:0 1px 3px #241026;
+ }
+ .at-table.sunlit .command-table .table-control-rail>.advisor.idle .advisor-pass::after{content:"»";position:absolute;top:9%;right:14px;font:italic 700 25px/1 var(--head);color:#392338;text-shadow:none}
+ .at-table.sunlit .command-table .table-control-rail>.advisor.idle .advisor-pass:hover{filter:brightness(1.2)}
+ .at-table.sunlit .command-table .table-control-rail>.advisor.idle .pass-caption{
+  display:flex;align-items:center;min-height:44%;font:500 clamp(10.5px,.84vw,14px)/1.12 var(--sans);text-shadow:none;white-space:normal;padding:2px 5px 0 0;color:#f5edff
+ }
+
+ /* Active quests are actual controls. The large face locates an objective, the printed thumbnail opens its details. */
+ .at-table.sunlit .command-table .table-control-rail .rail-quests{
+  flex:1 1 auto;order:1;min-height:0;height:0;display:flex;flex-direction:column;gap:5px;
+  padding:0;overflow:visible;background:transparent;border:0;box-shadow:none;
+ }
+ .at-table.sunlit .command-table .table-control-rail .rail-quests>header{
+  display:flex;align-items:center;justify-content:space-between;gap:5px;padding:0 2px;min-height:29px;border:0;background:none;
+ }
+ .at-table.sunlit .command-table .rail-quests>header .sheet-eyebrow{
+  background:#14111fde;padding:5px 12px 5px 9px;border-left:4px solid #fc845d;border-radius:2px;
+  color:#fff;font:italic 700 16px/1 var(--head);text-shadow:0 1px 2px #000;letter-spacing:.45px;box-shadow:0 1px 4px #0808135c
+ }
+ .at-table.sunlit .command-table .rail-quests.alliance>header .sheet-eyebrow{border-color:#5ea2fd}
+ .at-table.sunlit .command-table .rail-quests>header button{
+  font:italic 700 14px/1 var(--head);padding:5px 10px;background:#101020df;border:1px solid #dbb58e70;color:#ffeec5;
+ }
+ .at-table.sunlit .command-table .table-control-rail .rail-quests>ul{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(112px,1fr);gap:6px;
+  margin:0 -4px;min-height:0;flex:1;align-content:start;padding:4px;
+  list-style:none;overflow:auto;scrollbar-width:thin;scrollbar-color:#e7bda8 #100c19a6;
+ }
+ .at-table.sunlit .command-table .rail-quests ul:has(.selected){grid-auto-rows:max-content}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li{
+  --tint:#c8bebe;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr;position:relative;isolation:isolate;
+  min-height:0;min-width:0;border:3px solid #090916;border-radius:9px;box-shadow:0 3px 7px #0f081bb8,inset 0 0 0 1px #fce2c7a1;
+  background:#100e19;overflow:hidden;margin:0;padding:0;transition:border-color .14s,transform .14s;
+ }
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li[data-range=near]{--tint:#99ebe1}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li[data-range=here]{--tint:#ffda6d}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li:nth-child(odd):last-child{grid-column:1/-1}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li:is(:hover,:focus-within){border-color:var(--aqua);transform:translateY(-2px)}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li.selected{grid-column:1/-1;border-color:#ffda83;background:#171429;height:auto;grid-template-rows:116px auto}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li.selected:only-child{align-self:start}
+ .at-table.sunlit .command-table .rail-quests ul:has(.selected) li:not(.selected){height:120px}
+ .at-table.sunlit .command-table .rail-quests ul li.selected .rail-quest{min-height:116px}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li .rail-quest{
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;isolation:isolate;position:relative;
+  overflow:hidden;min-height:0;height:100%;width:100%;grid-column:1/-1;grid-row:1;gap:0;padding:0;margin:0;
+  background:transparent;border:0;box-shadow:none;color:white;line-height:1;cursor:pointer;
+ }
+ .at-table.sunlit .command-table .rail-quest>.quest-scene{
+  display:block;position:absolute;z-index:-1;inset:0;background-color:#2d3553;background-size:cover;background-position:center;
+  border-radius:6px;overflow:hidden;filter:saturate(1.24) brightness(1.09);
+ }
+ .sunlit .rail-quest>.quest-scene>i{
+  position:absolute;right:0;top:0;width:100%;height:100%;display:block;
+  background-size:auto clamp(120px,105%,200px);background-position:center 27%;background-repeat:no-repeat;
+  mask-image:radial-gradient(ellipse 50% 54% at 50% 39%,#000 54%,transparent 99%);transition:scale .24s;
+ }
+ .sunlit .rail-quests li:is(.selected,:last-child:nth-child(odd)) .quest-scene>i{width:64%;max-width:240px;background-position:center 38%}
+ .sunlit .rail-quest>.quest-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(#160e2424,transparent 23%,#0e0c1900 30%,#0b091460 58%,#0c0b19 97%);border:1px solid #e6d3ba80;border-radius:6px}
+ .sunlit .rail-quest:hover>.quest-scene>i{scale:1.075}
+ .at-table.sunlit .command-table .rail-quests .rail-quest>.quest-reference{
+  display:grid;position:absolute;top:4px;left:4px;width:auto;min-width:27px;height:21px;background:#17101bde;color:#fff;
+  border:1px solid #efb079;border-radius:4px;font:italic 700 13px/1 var(--head);place-items:center;text-shadow:0 1px 1px #040415;box-shadow:0 1px 3px #06041180;
+ }
+ .at-table.sunlit .command-table .rail-quest>.quest-reference::before,.at-table.sunlit .command-table .rail-quest>.quest-reference::after{display:none}
+ .at-table.sunlit .command-table .rail-quests .rail-quest>span:not(.quest-reference){
+  display:block;position:relative;z-index:1;width:100%;min-width:0;padding:8px 7px 6px;background:linear-gradient(transparent,#0c0c19e0 24%,#0d0b18 100%);
+ }
+ .at-table.sunlit .command-table .rail-quests .rail-quest>span strong{
+  display:block;font:italic 700 clamp(15px,1.18vw,21px)/1.02 var(--head);letter-spacing:.13px;color:white;text-shadow:0 1px 2px black;
+  white-space:normal;overflow:visible;text-wrap:balance;text-align:left;
+ }
+ .at-table.sunlit .command-table .rail-quests .rail-quest small{
+  display:block;margin-top:4px;font:700 clamp(12px,.95vw,16px)/1.12 var(--head);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;
+  letter-spacing:.12px;color:var(--tint);text-align:left
+ }
+ .at-table.sunlit .command-table .rail-quests .rail-quest small em{display:none}
+ .at-table.sunlit .command-table .rail-quests li:is(.selected,:hover,:focus-within,[data-range=here]) .rail-quest small em{
+  display:inline-block;color:#171328;background:var(--tint);margin-right:4px;padding:0 3px;border-radius:2px;font:700 11px/1.2 var(--head)
+ }
+ .at-table.sunlit .command-table .rail-quests .rail-quest>b{
+  position:absolute;top:4px;left:34px;z-index:2;height:21px;display:grid;place-items:center;color:var(--tint);font:700 13px/1 var(--head);
+  padding:0 4px;background:#100e1dcc;border-radius:3px;
+ }
+ .at-table.sunlit .command-table .rail-quests li .quest-thumbnail{
+  position:absolute;z-index:3;display:grid;place-items:center;top:1px;right:1px;min-height:0;width:32px;height:40px;
+  padding:3px;border-radius:5px;border:0;background:#06051682;
+ }
+ .at-table.sunlit .command-table .rail-quests li .quest-thumbnail img{width:22px;height:32px;object-fit:contain;filter:drop-shadow(0 1px 2px #050210ea)}
+ .at-table.sunlit .command-table .rail-quests li .quest-thumbnail:is(:focus-visible,:hover){background:#251933;box-shadow:inset 0 0 0 1px #fbc767}
+ .at-table.sunlit .command-table .rail-quests li .quest-payoff{grid-column:1/-1;padding:6px 9px 10px;color:#fae5bd;min-width:0}
+ .at-table.sunlit .command-table .table-control-rail .table-navigation>.quest-activity{
+  order:2;min-height:32px;background:#12121ee6;border-radius:7px;border:1px solid #e9d3ca3b;padding:0 5px;box-shadow:0 3px 7px #170d21a3
+ }
+ .at-table.sunlit .command-table .table-navigation>.quest-activity button{color:#f3ebdf;font:700 14px/1 var(--head)}
+ .at-table.sunlit .command-table .table-control-rail .table-navigation>.workspace-toggles{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));order:3;flex:none;width:100%;min-height:0;gap:1px;padding:5px 3px;
+  border-radius:8px;border:2px solid #0e0c1c;box-shadow:var(--plate);background:#16162aeb;
+ }
+ .at-table.sunlit .command-table .table-navigation>.workspace-toggles button{min-width:0;border-radius:4px;padding:1px;gap:3px}
+ .at-table.sunlit .command-table .table-navigation>.workspace-toggles button::after{font:700 13px/1 var(--head);color:#ebe8ff;letter-spacing:.1px}
+ .at-table.sunlit .command-table .table-navigation>.workspace-toggles button:hover{background:#494667}
+
+}
+
+@media (min-width:1000px) and (min-height:610px){
+ .campaign-app.at-table.sunlit,.campaign-app.at-table.sunlit .campaign-main{overflow:clip}
+ .campaign-app.at-table.sunlit .command-table .map-legend :is(.legend-group,.legend-key,.legend-faction){gap:7px;font:inherit}
+ .at-table.sunlit .command-table>.territorial-map.overview .map-legend .legend-group :is(span,b){font:inherit}
+ .at-table.sunlit .command-table>.territorial-map.overview .map-legend .legend-group b{font-style:italic}
+}
+@media (min-width:1000px) and (min-height:610px) and (max-height:805px){
+ .at-table.sunlit .map-context .active-character-summary .summary-name{gap:2px}
+ .at-table.sunlit .map-context .summary-name .summary-place{font:700 12px/1 var(--head)}
+ .at-table.sunlit .map-context .active-character-summary .summary-name::before{font-size:10px}
+ .at-table.sunlit .map-context .active-character-summary .summary-name>strong{font-size:15px}
+ .at-table.sunlit .command-table .table-control-rail .map-context>.active-character-summary{padding:3px 6px;gap:2px}
+}
+
+@media (min-width:1000px) and (min-height:610px) and (max-height:700px){
+ .at-table.sunlit .command-table .table-control-rail .rail-quests>ul{grid-auto-rows:minmax(94px,1fr);gap:5px}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests>ul:has(.selected){grid-auto-rows:max-content}
+ .at-table.sunlit .command-table .table-control-rail .table-navigation>.workspace-toggles{padding-block:3px}
+ .at-table.sunlit .command-table .table-navigation>.workspace-toggles button{min-height:36px}
+ .at-table.sunlit .command-table .table-control-rail .map-context>.active-character-summary{height:calc(var(--hand) - 8px);bottom:3px}
+ .at-table.sunlit .command-table .rail-quests .rail-quest>span strong{font-size:14px}
+}
+@media (min-width:1000px) and (min-height:610px) and (max-width:1199px){
+ .campaign-app.at-table.sunlit{--nameplate:170px;--ticket:36px}
+ .at-table.sunlit .command-table .table-lineup{margin-left:calc(var(--nameplate) + 1.9vw);gap:6px}
+ .at-table.sunlit .table-lineup button{width:4.45vw}
+ .at-table.sunlit>.topbar .campaign-turn{gap:4px;padding:3px 7px}
+ .at-table.sunlit>.topbar .campaign-turn :is(b,.horde,.alliance){font-size:15px}
+ .at-table.sunlit>.topbar .campaign-turn b small{display:none}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.action-dock button,button.trade-dock) strong{padding-inline:3px;font-size:13px}
+ .at-table.sunlit .command-table .table-control-rail .map-context>.active-character-summary{padding-inline:5px}
+ .at-table.sunlit .map-context .summary-name>strong{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+ .sunlit .command-table :is(.action-dock button,.trade-dock,.table-lineup button,.rail-quests li,.quest-scene>i){transition:none}
+}
+
+@media (min-width:1000px) and (min-height:610px){
+ .campaign-app.at-table.sunlit .command-table .table-control-rail .active-character-summary .summary-name>strong{
+  line-height:1.04;white-space:nowrap;text-wrap:nowrap
+ }
+ .campaign-app.at-table.sunlit .command-table .table-control-rail .active-character-summary .summary-place{
+  display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-wrap:nowrap
+ }
+ .sunlit .table-control-rail .active-character-summary .summary-place svg{vertical-align:-2px;margin-right:3px}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li.selected{background:#161426}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li .quest-payoff button{
+  background:#252746;color:#ffdc83;border:1px solid #ffe59459;
+ }
+ .at-table.sunlit .command-table .table-control-rail .rail-quests li .quest-payoff button:hover{background:#343a5e}
+ .at-table.sunlit .command-table .table-control-rail .rail-quests>header .sheet-eyebrow{font-size:16px}
+ .at-table.sunlit>.online-waiting:not(.asking,.lost){top:auto;bottom:calc(var(--hand) + 12px);left:calc((100vw - var(--sidebar))/2);background:#151629f2;color:#fff;font:italic 700 16px var(--head);border-radius:5px;border-color:#7e82ae;padding:5px 10px}
+ .at-table.sunlit>.online-waiting:not(.asking,.lost):not(:has(small)){bottom:calc(var(--hand) + 8px)}
+ .at-table.sunlit>.online-waiting:is(.asking,.lost){top:auto;bottom:calc(var(--hand) + 20px)}
+}
+@media (min-width:1000px) and (min-height:610px) and (max-width:1300px){
+ .at-table.sunlit>.topbar:has(.undo-button,.fast-ai) .campaign-turn b small{display:none}
+ .at-table.sunlit>.topbar:has(.undo-button,.fast-ai) .campaign-turn .undo-button{width:31px;font-size:0;gap:0}
+ .at-table.sunlit>.topbar:has(.undo-button,.fast-ai) .fast-ai span{display:none}
+ .at-table.sunlit>.topbar:has(.undo-button,.fast-ai) .campaign-turn{padding-inline:6px;gap:4px}
+}
+@media (min-width:1000px) and (min-height:610px) and (max-width:1140px){
+ .at-table.sunlit>.topbar .header-right .session-badge{font-size:12px}
+ .at-table.sunlit>.topbar .campaign-turn .horde,.at-table.sunlit>.topbar .campaign-turn .alliance{display:none}
+ .at-table.sunlit>.topbar .header-right{gap:3px}
+ .at-table.sunlit .table-control-rail .map-context .active-character-summary .summary-name>strong{font-size:14px}
+ .at-table.sunlit .table-control-rail .map-context .active-character-summary .summary-actions{width:38px;transform:scale(.82);transform-origin:center}
+}
+
+/* On phones the real map stays scrollable. Card names and actions do not rely on hover. */
+@media (max-width:999.98px),(max-height:609.98px){
+ .campaign-app.at-table.sunlit{background-size:cover;background-position:center;background-attachment:fixed}
+ .campaign-app.at-table.sunlit>.topbar{
+  position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 9px;min-height:48px;height:auto;background:#121220f5;border-bottom:1px solid #a3b2d5aa
+ }
+ .at-table.sunlit>.topbar .wordmark>span:last-child{display:none}
+ .at-table.sunlit>.topbar .campaign-turn{gap:4px;margin:0 auto 0 4px;font:italic 700 16px/1 var(--head);align-items:center}
+ .at-table.sunlit>.topbar .campaign-turn :is(.horde,.alliance,b){font:inherit;text-transform:uppercase;letter-spacing:.4px}
+ .at-table.sunlit>.topbar .campaign-turn b::before{content:'Turn '}
+ .at-table.sunlit>.topbar .campaign-turn .current-phase{display:none}
+ .at-table.sunlit>.topbar .campaign-turn .undo-button{width:30px;font-size:0;gap:0}
+ .at-table.sunlit>.topbar .campaign-turn .quiet-button{min-height:30px;padding:3px 5px}
+ .at-table.sunlit>.topbar .campaign-turn .undo-button svg{width:16px}
+ .at-table.sunlit>.topbar .header-right{display:flex;gap:2px;margin:0}
+ .at-table.sunlit>.topbar .header-right .icon-button,.at-table.sunlit>.topbar .table-menu{
+  display:grid;place-items:center;width:32px;min-width:32px;height:34px;min-height:0;padding:3px 5px;background:#2b2b40;color:#f5f3ff
+ }
+ .campaign-app.at-table.sunlit>.topbar .table-menu{order:5}
+ .at-table.sunlit>.topbar .header-right .session-badge.online{
+  display:flex;min-width:0;height:32px;padding:2px 6px;gap:4px;color:#c2fbf7;background:#20263c;font:italic 700 12px/1 var(--head);
+ }
+ .campaign-app.at-table.sunlit>.topbar .topnav{display:none}
+ .campaign-app.at-table.sunlit>.topbar .topnav[data-expanded=true]{
+  display:grid;position:absolute;z-index:6;right:8px;top:calc(100% + 3px);width:205px;height:auto;padding:6px;gap:3px;overflow:visible;
+  background:#121322fc;border:1px solid #8189a4;border-radius:9px;box-shadow:0 12px 28px #080517b3
+ }
+ .campaign-app.at-table.sunlit>.topbar .topnav button{height:38px;font:700 17px/1 var(--head);justify-content:start;padding:4px 9px}
+ .campaign-app.at-table.sunlit .campaign-main{min-height:calc(100dvh - 48px);padding:7px 10px 0}
+ .campaign-app.at-table.sunlit .command-table{gap:9px}
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview{background:var(--mat);border:2px solid #9da9d6;box-shadow:0 4px 0 #242743,0 6px 9px #0c081a9e}
+ .at-table.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar{gap:5px;min-height:37px;overflow:visible;padding:4px 5px}
+ .at-table.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar button{font-size:14px;padding:3px 6px}
+ .at-table.sunlit .command-table .table-control-rail{border-radius:8px;border:2px solid #0a0c19;background:#0e1020ed;box-shadow:var(--plate)}
+ .at-table.sunlit .command-table .table-control-rail .map-context .active-character-summary{background:#19192b}
+ .at-table.sunlit .command-table .table-control-rail .map-context .active-character-summary .summary-name>strong{font:italic 700 18px/1.05 var(--head);color:#fff}
+ .at-table.sunlit .command-table .table-control-rail .active-character-summary .compact-stat{font-size:12px}
+ .at-table.sunlit .command-table .table-control-rail .map-context .overlord-summary-button{
+  min-height:48px;padding:4px 9px;grid-template-columns:1fr auto auto;background-color:#111325;
+  background-size:47% auto;background-repeat:no-repeat;background-position:center 36%;box-shadow:inset 0 0 24px 12px #101023a1;text-shadow:0 1px 4px black
+ }
+ .at-table.sunlit .map-context .overlord-summary-button .boss-portrait{display:none}
+ .at-table.sunlit .map-context .overlord-summary-button>span>strong{font:italic 700 17px/1 var(--head)}
+ .at-table.sunlit .command-table .table-control-rail .turn-guidance{background:#15172d}
+ .at-table.sunlit .command-table .table-control-rail .advisor.idle .advisor-pass{min-height:38px;font-size:18px}
+ .at-table.sunlit .command-table .table-control-rail .table-navigation .workspace-toggles,.at-table.sunlit .command-table .table-navigation .quest-activity{background:#161626eb}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer{
+  margin:0 -10px;padding:7px 7px calc(6px + env(safe-area-inset-bottom));gap:5px;background:#0d0b19eb;
+  align-items:center;justify-content:center;border-top:1px solid #dcb4757d;box-shadow:0 -5px 14px #0e0b1e63
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock{gap:2px;align-items:stretch}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock>button{
+  display:flex;justify-content:end;align-items:stretch;flex-direction:column;min-height:65px;min-width:0;gap:0;padding:0;border-width:2px
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock button :is(.game-icon,kbd,small){display:none}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock button span:has(strong){display:block;width:100%}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock button strong{
+  display:block;width:100%;padding:4px 0;background:linear-gradient(110deg,var(--band),#15101c);border-top:1px solid #100e1a;
+  font:italic 700 clamp(11px,3.3vw,17px)/1 var(--head);text-align:center;letter-spacing:0;overflow:visible
+ }
+ .at-table.sunlit .command-table .table-action-footer .action-dock button .action-value{
+  position:absolute;display:grid;top:2px;left:2px;place-items:center;background:#f7f4ee;color:#161224;
+  width:17px;height:17px;border:1px solid black;border-radius:50%;font:italic 700 13px/1 var(--head);text-shadow:none
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(button.trade-dock,.bot-status){
+  min-height:36px;padding:3px 7px;flex:1;gap:4px;background:#1c1e35;border-color:#8c83a2;font:700 14px/1 var(--head);color:white;
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer button.trade-dock strong{font-size:14px}
+ .sunlit .command-table .table-action-footer .trade-dock :is(kbd,small,.trade-dock-faces){display:none}
+}
+@media (max-width:499px){
+ .at-table.sunlit>.topbar .campaign-turn :is(.horde,.alliance){display:none}
+ .campaign-app.at-table.sunlit>.topbar .wordmark{min-width:30px;min-height:30px}
+ .campaign-app.at-table.sunlit>.topbar .campaign-turn{margin-right:auto}
+ .campaign-app.at-table.sunlit>.topbar .campaign-turn .undo-button{padding-inline:2px}
+ .at-table.sunlit>.topbar .campaign-turn b small{display:none}
+ .at-table.sunlit>.topbar .header-right .fast-ai span{display:none}
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar button{padding-inline:4px;font-size:13px}
+ .at-table.sunlit .command-table .table-control-rail .map-context .active-character-summary{padding:8px}
+ .at-table.sunlit .map-context .active-character-summary .compact-vitals{padding-top:6px;gap:5px}
+}
+
+@media (max-width:1199px){
+ .campaign-app.at-table.sunlit>.topbar .campaign-turn .faction-crest{display:inline-block;width:21px;height:21px}
+ .campaign-app.at-table.sunlit>.topbar .session-badge.online{display:flex;white-space:nowrap}
+}
+@media (min-width:365px) and (max-width:499px){
+ .campaign-app.at-table.sunlit>.topbar:not(:has(.online,.undo-button,.fast-ai,.campaign-turn>button:enabled)) .campaign-turn :is(.horde,.alliance){display:inline}
+}
+@media (max-width:364px){
+ .at-table.sunlit>.topbar:has(.online) .wordmark{display:none}
+}
+@media (min-width:680px) and (max-width:999.98px) and (min-height:661px){
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview .campaign-map-scroll{flex:auto;aspect-ratio:auto;height:min(50dvh,63vw)}
+}
+@media (min-width:620px) and (max-height:660px) and (max-width:999.98px),(min-width:1000px) and (max-height:609.98px){
+ .campaign-app.at-table.sunlit{--strip:clamp(57px,16dvh,80px);--controls:clamp(206px,28vw,318px);min-width:0;height:100dvh;min-height:0;overflow:clip}
+ .campaign-app.at-table.sunlit>.topbar{padding:2px 8px;min-height:40px;height:40px}
+ .campaign-app.at-table.sunlit>.topbar .wordmark{min-height:32px}
+ .campaign-app.at-table.sunlit>.topbar .wordmark .game-icon{max-height:27px}
+ .campaign-app.at-table.sunlit .campaign-main{padding:5px 7px;height:calc(100dvh - 40px);min-height:0;overflow:clip}
+ .campaign-app.at-table.sunlit .campaign-main>.command-table{
+  display:grid;grid-template-columns:minmax(0,1fr) var(--controls);grid-template-rows:minmax(0,1fr) var(--strip);
+  gap:7px 8px;width:100%;height:100%;min-height:0;max-height:none;overflow:visible;
+ }
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview{grid-area:1/1;max-height:100%;height:auto;min-width:0}
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview .campaign-map-scroll{flex:1;aspect-ratio:auto;min-height:0}
+ .campaign-app.at-table.sunlit .command-table>.territorial-map.overview:not(.planning) .map-toolbar{padding:2px 6px;min-height:28px}
+ .at-table.sunlit .command-table>.territorial-map.overview .map-toolbar>span,.at-table.sunlit .command-table>.territorial-map.overview:not(.planning) .map-legend{display:none}
+ .at-table.sunlit .command-table>.territorial-map.overview .map-toolbar>div{margin-left:auto}
+ .at-table.sunlit .command-table>.territorial-map.overview .board-turns{display:none}
+ .campaign-app.at-table.sunlit .command-table>.table-control-rail{
+  grid-area:1/2;display:flex;flex-flow:column nowrap;gap:0;min-height:0;min-width:0;overflow:auto;
+ }
+ .campaign-app.at-table.sunlit .command-table>.table-control-rail :is(.table-navigation,.map-context){display:contents}
+ .campaign-app.at-table.sunlit .command-table>.table-control-rail>.rail-quests{display:none}
+ .at-table.sunlit .command-table .table-control-rail .map-context>.active-character-summary{padding:5px;gap:4px;grid-template-columns:40px minmax(0,1fr) 34px;grid-template-rows:auto auto;min-height:0}
+ .at-table.sunlit .command-table .active-character-summary .compact-vitals{padding-top:3px;gap:4px}
+ .campaign-app.at-table.sunlit .command-table .table-control-rail .active-character-summary .summary-portrait{width:54px;height:54px;scale:.73;margin:-7px}
+ .campaign-app.at-table.sunlit .command-table .table-control-rail .active-character-summary .summary-name{min-width:0}
+ .campaign-app.at-table.sunlit .command-table .table-control-rail .active-character-summary .summary-name>strong{font-size:15px;line-height:1.25;text-wrap:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .campaign-app.at-table.sunlit .command-table .table-control-rail .active-character-summary .summary-actions{margin-right:4px}
+ .at-table.sunlit .command-table .active-character-summary .summary-name :is(small,.summary-place),.at-table.sunlit .command-table .compact-vitals .compact-stat small{font-size:10px}
+ .at-table.sunlit .command-table .active-character-summary .summary-name>strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .at-table.sunlit .command-table .active-character-summary .summary-actions{width:32px;scale:.75}
+ .at-table.sunlit .command-table .active-character-summary .compact-vitals .compact-stat{gap:3px;min-width:0}
+ .at-table.sunlit .command-table .compact-vitals .compact-stat>span:first-child{scale:.78;width:20px}
+ .at-table.sunlit .command-table .table-control-rail .table-navigation>.workspace-toggles{grid-template-columns:repeat(7,minmax(0,1fr));padding:3px 0;gap:1px}
+ .at-table.sunlit .command-table .table-control-rail .table-navigation>.workspace-toggles button{min-width:0;min-height:32px;padding:1px}
+ .at-table.sunlit .command-table .table-control-rail .table-navigation>.workspace-toggles button::after{font:700 10px/1 var(--head)}
+ .at-table.sunlit .command-table .table-control-rail .turn-guidance.advisor.idle{padding:3px}
+ .at-table.sunlit .command-table .table-control-rail .advisor.idle .advisor-pass{min-height:34px;white-space:nowrap;font-size:16px}
+ .at-table.sunlit .command-table .table-control-rail .advisor.idle .quiet-button:first-child{max-width:62px;gap:3px;padding:3px}
+ .at-table.sunlit .command-table .table-control-rail .advisor.idle kbd{display:none}
+ .campaign-app.at-table.sunlit .command-table>.table-action-footer{
+  display:flex;grid-area:2/1/3/-1;position:relative;align-items:stretch;flex-wrap:nowrap;min-width:0;width:100%;min-height:0;
+  height:100%;padding:1px;gap:4px;margin:0;overflow-x:auto;overflow-y:hidden;background:none;border:0;box-shadow:none;justify-content:flex-start
+ }
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock{display:grid;flex:1 0 60%;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-flow:row;gap:3px;min-width:320px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock>button{min-height:0;height:100%}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .action-dock button strong{font-size:clamp(12px,1.85vw,17px)}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer>.current-location{display:none}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer :is(.bot-status,button.trade-dock){flex:1 0 9%;min-width:58px;max-width:114px;white-space:normal;justify-content:center;padding:4px}
+ .campaign-app.at-table.sunlit .command-table .table-action-footer .bot-status svg{display:none}
+ .at-table.sunlit .command-table .table-action-footer .party-switch{min-width:144px;flex-basis:auto}
+}

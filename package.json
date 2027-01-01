@@ -1,7 +1,7 @@
 {
   "name": "lordaeron-tabletop",
   "private": true,
-  "version": "0.8.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -11,10 +11,12 @@
     "start": "node dist-server/main.js",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
-    "dev:server": "PORT=5174 HOST=127.0.0.1 tsx watch server/main.ts",
+    "dev:server": "tsx watch server/main.ts --dev",
     "simulate": "tsx scripts/simulate.ts",
     "audit:session": "tsx scripts/audit-session.ts",
     "check:server": "tsc -p tsconfig.server.json",
+    "check:online": "tsx scripts/check-online.ts",
+    "check:release": "npm run build && npm run check:online && npm run check:render && npm test -- --maxWorkers=5",
     "check:render": "tsx scripts/check-render.ts",
     "cards:bake": "tsx scripts/bake-card-faces.ts",
     "check:cards": "vitest run tests/raster-card-assets.test.ts",
@@ -26,12 +28,13 @@
     "dice:prepare": "python3 scripts/prepare-dice.py"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.3",
     "@fontsource/cinzel": "^5.2.0",
     "@fontsource/inter": "^5.2.0",
     "lucide-react": "^0.468.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "ws": "^8.22.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.5"
   },
   "devDependencies": {

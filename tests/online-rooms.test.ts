@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
 import { BASE_PACK as p, DEFAULT_SETUP } from '../src/data/base';
@@ -10,7 +10,7 @@ import { decisionOwners } from '../src/multiplayer/ownership';
 import { defaultRoster, type ServerMessage, type TableConfig } from '../src/multiplayer/online';
 import type { Command, Setup, State } from '../src/rules/model';
 import { Hub, type Peer } from '../server/hub';
-import { MemoryStore } from '../server/store';
+import { MemoryStore, type StoredRoom } from '../server/store';
 import { createGameServer } from '../server/main';
 
 const four = defaultRoster(DEFAULT_SETUP.roster, 4), horde = four.filter(id => faction(p, id) === 'horde'), alliance = four.filter(id => faction(p, id) === 'alliance');
@@ -142,6 +142,56 @@ describe('online rooms', () => {
   await hub.receive(host, { t: 'command', index: 1, command: { type: 'trade', hero: horde[0], to: horde[1], items: [], gold: 1, receiveItems: [], receiveGold: 0 } });
   expect(guest.last('command')).toMatchObject({ index: 1 }); expect(guest.last('proposal')).toBeUndefined();
  });
+ it('never turns a disconnect into consent and releases the table for other moves', async () => {
+  const { hub, host, guest, room } = await table(coop, [[horde[0]], [horde[1]]]);
+  const gift = { type: 'trade', hero: horde[0], to: horde[1], items: [], gold: 0, receiveItems: [], receiveGold: 1 };
+  await hub.receive(host, { t: 'command', index: 0, command: { type: 'rest', hero: horde[0], health: 0 } });
+  await hub.receive(host, { t: 'command', index: 1, command: gift });
+  const offer = guest.last('proposal')!.proposal!;
+  hub.leave(guest);
+  expect(host.last('command')?.index).toBe(0);
+  expect(host.last('proposal')).toMatchObject({ cancelled: { away: guest.me } });
+  await hub.receive(host, { t: 'command', index: 1, command: gift });
+  expect(host.last('reject')?.message).toMatch(/Boris.*away/);
+  const back = client();
+  await hub.receive(back, { t: 'resume', room, token: guest.token });
+  await hub.receive(back, { t: 'answer', id: offer.id, accept: true });
+  expect(back.last('sync')?.commands).toHaveLength(1);
+  expect(host.last('command')?.index).toBe(0);
+  await hub.receive(back, { t: 'command', index: 1, command: { type: 'rest', hero: horde[1], health: 0 } });
+  expect(host.last('command')).toMatchObject({ index: 1, command: { type: 'rest' } });
+ });
+ it('waits for seated players before starting and lets a returning player take their seat', async () => {
+  const hub = new Hub(new MemoryStore()), host = client(), guest = client();
+  await hub.receive(host, { t: 'create', name: 'Ana', config: coop });
+  const room = host.last('welcome')!.room.id;
+  await hub.receive(guest, { t: 'join', room, name: 'Boris' });
+  await hub.receive(host, { t: 'seats', seats: [horde[0]] });
+  await hub.receive(guest, { t: 'seats', seats: [horde[1]] });
+  hub.leave(guest);
+  await hub.receive(host, { t: 'start' });
+  expect(host.last('error')?.message).toMatch(/Boris.*away/);
+  expect(host.last('sync')).toBeUndefined();
+  await hub.receive(client(), { t: 'resume', room, token: guest.token });
+  await hub.receive(host, { t: 'start' });
+  expect(host.last('sync')?.commands).toEqual([]);
+ });
+ it('keeps spectators out of bot control, even if they joined before the other player', async () => {
+  const hub = new Hub(new MemoryStore()), host = client(), watcher = client(), guest = client();
+  await hub.receive(host, { t: 'create', name: 'Ana', config: coop });
+  const room = host.last('welcome')!.room.id;
+  await hub.receive(watcher, { t: 'join', room, name: 'Observer' });
+  await hub.receive(guest, { t: 'join', room, name: 'Boris' });
+  await hub.receive(host, { t: 'seats', seats: [horde[0]] });
+  await hub.receive(guest, { t: 'seats', seats: [horde[1]] });
+  await hub.receive(host, { t: 'start' });
+  await hub.receive(watcher, { t: 'signal', kind: 'step', index: 0 });
+  expect(host.last('signal')).toBeUndefined();
+  hub.leave(host);
+  expect(watcher.last('room')!.room.driver).toBe(guest.me);
+  hub.leave(guest);
+  expect(watcher.last('room')!.room.driver).toBeUndefined();
+ });
  it('brings a player back to their seat with the whole campaign, and the room back after a restart', async () => {
   const { hub, store, host, guest, room, state } = await table(pvp, [[...horde], [...alliance]]);
   const first = owned(state, horde).find(c => c.type === 'rest')!;
@@ -208,6 +258,74 @@ describe('online rooms', () => {
   const { host, guest } = await table(coop, [[horde[0]], [horde[1]]]);
   const seen = JSON.stringify(guest.got);
   expect(seen).not.toContain(host.token); expect(seen).not.toContain('tokenHash');
+ });
+});
+
+describe('room durability and connection lifetime', () => {
+ it('does not publish a move until saved and serializes simultaneous decisions at the table', async () => {
+  const { hub, host, guest, store, room } = await table(coop, [[horde[0]], [horde[1]]]);
+  const write = store.save.bind(store);
+  let started!: () => void, resume!: () => void;
+  const writing = new Promise<void>(resolve => { started = resolve; }), ready = new Promise<void>(resolve => { resume = resolve; });
+  store.save = async value => { started(); await ready; await write(value); };
+  const first = hub.receive(host, { t: 'command', index: 0, command: { type: 'rest', hero: horde[0], health: 0 } });
+  await writing;
+  const second = hub.receive(guest, { t: 'command', index: 0, command: { type: 'rest', hero: horde[1], health: 0 } });
+  expect(guest.last('command')).toBeUndefined();
+  expect((await store.load(room))!.commands).toEqual([]);
+  resume();
+  await Promise.all([first, second]);
+  expect(guest.last('command')).toMatchObject({ index: 0, command: { hero: horde[0] } });
+  expect(guest.last('reject')).toMatchObject({ stale: true });
+  const back = client();
+  await new Hub(store).receive(back, { t: 'resume', room, token: guest.token });
+  expect(back.last('sync')?.commands).toEqual([guest.last('command')!.command]);
+ });
+ it('rolls back failed writes and accepts the same valid move after storage recovers', async () => {
+  const { hub, host, guest, store, room } = await table(coop, [[horde[0]], [horde[1]]]);
+  const move = { t: 'command', index: 0, command: { type: 'rest', hero: horde[0], health: 0 } };
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+   vi.spyOn(store, 'save').mockRejectedValueOnce(new Error('disk unavailable'));
+   await hub.receive(host, move);
+   expect(host.last('error')?.message).toMatch(/save/);
+   expect(guest.last('command')).toBeUndefined();
+   expect((await store.load(room))?.commands).toEqual([]);
+   await hub.receive(host, move);
+   expect(guest.last('command')).toMatchObject({ index: 0, command: move.command });
+   expect((await store.load(room))?.commands).toEqual([move.command]);
+  } finally { log.mockRestore(); }
+ });
+ it('retains party orders when a new process reopens a room', async () => {
+  const { hub, host, store, room } = await table(pvp, [[horde[0]], [alliance[0]]]);
+  const plan = { heroes: [horde[1]], modes: { [horde[1]]: 'lead' }, tactics: {}, targets: {} };
+  await hub.receive(host, { t: 'plan', plan });
+  const back = client();
+  await new Hub(store).receive(back, { t: 'resume', room, token: host.token });
+  expect(back.last('plan')?.plan).toEqual(plan);
+ });
+ it('does not count a disconnected creator as present when storage completes', async () => {
+  class ClosingStore extends MemoryStore {
+   async save(value: StoredRoom) { hub.leave(host); await super.save(value); }
+  }
+  const store = new ClosingStore(), host = client(), hub = new Hub(store);
+  await hub.receive(host, { t: 'create', name: 'Ana', config: coop });
+  expect(host.last('welcome')).toBeUndefined();
+  const guest = client();
+  await hub.receive(guest, { t: 'join', room: [...store.rooms.keys()][0], name: 'Boris' });
+  expect(guest.last('room')?.room.members[0].online).toBe(false);
+ });
+ it('hands a seat to the newest connection without losing consent or running bots in two tabs', async () => {
+  const { hub, host, guest, room } = await table(coop, [[horde[0]], [horde[1]]]);
+  const back = client();
+  await hub.receive(back, { t: 'resume', room, token: host.token });
+  expect(host.last('error')).toMatchObject({ replaced: true });
+  expect(back.last('room')?.room.driver).toBe(host.me);
+  const move = { t: 'command', index: 0, command: { type: 'rest', hero: horde[0], health: 0 } };
+  await hub.receive(host, move);
+  expect(guest.last('command')).toBeUndefined();
+  await hub.receive(back, move);
+  expect(guest.last('command')).toMatchObject({ index: 0 });
  });
 });
 

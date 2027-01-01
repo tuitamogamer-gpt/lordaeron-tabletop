@@ -30,6 +30,34 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+describe('table appearance', () => {
+ it('switches the view without taking a turn or rewriting the game, and remembers the selection', () => {
+  const raw = saved(27);
+  localStorage.setItem(SAVE_KEY, raw);
+  localStorage.setItem(BOTS_KEY, '[]');
+  const view = render(<Campaign/>);
+  const lineup = screen.getByRole('navigation', { name: 'Characters on the board' });
+  expect(within(lineup).getAllByRole('button')).toHaveLength(DEFAULT_SETUP.roster.length);
+  const second = within(lineup).getAllByRole('button')[1];
+  fireEvent.click(second);
+  expect(second.getAttribute('aria-pressed')).toBe('true');
+  const menu = screen.getByRole('button', { name: 'Game menu' });
+  fireEvent.click(menu);
+  expect(menu.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(menu.getAttribute('aria-expanded')).toBe('false');
+  settings();
+  fireEvent.change(screen.getByLabelText('Table style'), { target: { value: 'classic' } });
+  expect(view.container.querySelector('.at-table.classic')).toBeTruthy();
+  view.unmount();
+  render(<Campaign/>);
+  expect(screen.queryByRole('navigation', { name: 'Characters on the board' })).toBeNull();
+  settings();
+  expect((screen.getByLabelText('Table style') as HTMLSelectElement).value).toBe('classic');
+  expect(JSON.parse(localStorage.getItem(SAVE_KEY)!)).toEqual(JSON.parse(raw));
+ });
+});
+
 describe('campaign save recovery', () => {
  it('returns to the title and resumes the same game without offering a quick replacement', () => {
   const raw = saved(27);

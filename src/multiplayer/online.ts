@@ -27,7 +27,7 @@ export interface RoomView {
  bots: string[];
  /** Members whose seats the AI plays while they are away. */
  standins: string[];
- /** The member whose browser plays the bots: the host, or the first member present while the host is away. */
+ /** The host runs the bots. A seated player takes over if the host is away. */
  driver?: string;
  /** How many commands the campaign has. */
  count: number;
@@ -50,8 +50,10 @@ export function configErrors(p: ContentPack, config: TableConfig): string[] {
  return errors;
 }
 /** Why the host cannot begin yet. */
-export function startErrors(p: ContentPack, config: TableConfig, members: Pick<MemberView, 'seats'>[]): string[] {
+export function startErrors(p: ContentPack, config: TableConfig, members: (Pick<MemberView, 'seats'> & Partial<Pick<MemberView, 'online' | 'name'>>)[]): string[] {
  const errors = configErrors(p, config); if (errors.length) return errors;
+ const away = members.find(m => m.seats.length && m.online === false);
+ if (away) errors.push(`${away.name ?? 'A player'} is away. Wait for them to return or remove them to free their seat.`);
  const taken = new Set(members.flatMap(m => m.seats));
  if (config.mode === 'pvp') { for (const side of ['horde', 'alliance'] as const) if (!config.roster.some(id => faction(p, id) === side && taken.has(id))) errors.push(`Nobody plays the ${side === 'horde' ? 'Horde' : 'Alliance'} yet.`); }
  else { const open = playerSeats(p, config).filter(id => !taken.has(id)); if (open.length) errors.push(`${open.length === 1 ? 'One seat is' : `${open.length} seats are`} still open: ${open.map(id => character(p, id).name.split(' ')[0]).join(', ')}.`); }
@@ -116,14 +118,15 @@ export const clientMessage = z.discriminatedUnion('t', [
 export type ClientMessage = z.infer<typeof clientMessage>;
 export type ServerMessage =
  /** `build` names the game the server serves (its main script): a page running another one reloads itself. */
- | { t: 'welcome'; me: string; token?: string; room: RoomView; build?: string }
+ | { t: 'welcome'; me: string; token?: string; room: RoomView; build?: string; heartbeat?: number }
+ | { t: 'pulse' }
  | { t: 'room'; room: RoomView }
  | { t: 'sync'; setup: Setup; commands: Command[] }
  | { t: 'command'; index: number; command: Command; note?: string }
  | { t: 'reject'; index: number; stale: boolean; message: string }
- | { t: 'proposal'; proposal?: Proposal; declined?: { by: string; command: Command } }
+ | { t: 'proposal'; proposal?: Proposal; declined?: { by: string; command: Command }; cancelled?: { away: string; command: Command } }
  | { t: 'signal'; kind: Ask; index: number; from: string }
  /** A bot is about to move: every table shows it thinking, as the driver's does. */
  | { t: 'think'; index: number; command: Command }
  | { t: 'plan'; from: string; plan: SharedPlan }
- | { t: 'error'; message: string; gone?: boolean };
+ | { t: 'error'; message: string; gone?: boolean; replaced?: boolean };
