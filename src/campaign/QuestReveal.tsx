@@ -11,10 +11,16 @@ import { questObjectives } from './quest-design';
 import { SCANS } from './scan-assets';
 import { placementTotals, questDrawReceipt, questReceipt, type QuestReceipt, type QuestState } from './quest-activity';
 
+const noun = (count: number, singular: string) => count === 1 ? singular : singular + 's';
+
 function QuestPlacementSummary({ receipt }: { receipt: QuestReceipt }) {
  const totals = placementTotals(receipt);
+ const quests = noun(totals.quests, 'quest');
  return <div className="quest-placement-totals" aria-label="Actual quest placement">
-  <span><b>{totals.quests}</b> {receipt.kind === 'overview' ? 'active quests' : 'quests drawn'}</span><span><b>{totals.objectives}</b> objectives</span><span><b>{totals.blue}</b> blue creatures</span><span><b>{totals.tokens}</b> faction markers</span>
+  <span><b>{totals.quests}</b> {receipt.kind === 'overview' ? `active ${quests}` : `${quests} drawn`}</span>
+  <span><b>{totals.objectives}</b> {noun(totals.objectives, 'objective')}</span>
+  <span><b>{totals.blue}</b> blue {noun(totals.blue, 'creature')}</span>
+  <span><b>{totals.tokens}</b> faction {noun(totals.tokens, 'marker')}</span>
  </div>;
 }
 
@@ -48,7 +54,7 @@ export function QuestReveal({ receipt, state, onClose, onLocate }: { receipt: Qu
  return <Modal title={heading} wide className="quest-reveal-modal" onClose={onClose}>
   <div className="quest-reveal">
    <QuestPlacementSummary receipt={receipt}/>
-   <p className="quest-reveal-intro">{receipt.kind === 'overview' ? 'Select a card to see its remaining objectives and their exact regions.' : `The game placed these figures automatically${receipt.kind === 'draw' ? ` on turn ${receipt.turn}` : ''}. Select any card to follow its objectives.`}</p>
+   <p className="quest-reveal-intro">{receipt.kind === 'overview' ? 'Select a card to see its remaining objectives and their exact regions.' : receipt.kind === 'draw' ? `The map updated automatically on turn ${receipt.turn}.` : 'The game placed these figures automatically. Select any card to follow its objectives.'}</p>
    <div className="quest-reveal-grid"><div className="quest-reveal-journals" aria-label="Drawn quest cards">{(['horde', 'alliance'] as const).map(side => {
     const ids = receipt.quests.filter(id => p.quests.find(q => q.id === id)!.faction === side);
     if (!ids.length) return null;
@@ -64,7 +70,7 @@ export function QuestReveal({ receipt, state, onClose, onLocate }: { receipt: Qu
      const objective = objectives.find(o => o.creature === row.creature && o.color === row.color && o.region === row.region);
      return <article className={`quest-reveal-spawn ${row.color}`} key={`${row.creature}:${row.region}:${row.color}`} style={{ '--quest-delay': `${index * 80}ms` } as CSSProperties}>
       <span className="quest-reveal-figure"><img className={SCANS.creatures[row.creature]?'scanned-creature':undefined} src={SCANS.creatures[row.creature]??`/assets/tokens/${row.creature}.webp`} alt=""/><i className={`creature-dot ${row.color}`}/><b aria-label={`${row.placed} ${row.color} ${creature.name} ${receipt.kind === 'overview' ? 'remaining' : 'placed'}`}>{row.placed}</b></span>
-      <div><strong>{creature.name}</strong><small>{row.color === 'blue' ? 'BLUE · INDEPENDENT OBSTACLE' : `${row.color.toUpperCase()} · QUEST OBJECTIVE`}</small><button type="button" className="quest-placement-region" disabled={!onLocate} onClick={() => locate(row.region)}><Icon name="pin" size={14}/>{regionName(row.region)}{onLocate && <Icon name="arrow" size={13}/>}</button>{row.placed < row.requested && receipt.kind !== 'overview' && <p>{row.requested - row.placed} blue figure{row.requested - row.placed === 1 ? '' : 's'} could not be placed: supply exhausted.</p>}{objective && <p className="quest-placement-progress">{state.quests.includes(quest.id) ? `${objective.remaining} of ${objective.total} objectives remain here` : 'This quest has left the active journal'}</p>}</div>
+      <div><strong>{creature.name}</strong><small>{row.color === 'blue' ? 'BLUE · INDEPENDENT OBSTACLE' : `${row.color.toUpperCase()} · QUEST OBJECTIVE`}</small><button type="button" className="quest-placement-region" disabled={!onLocate} onClick={() => locate(row.region)}><Icon name="pin" size={14}/>{regionName(row.region)}{onLocate && <Icon name="arrow" size={13}/>}</button>{row.placed < row.requested && receipt.kind !== 'overview' && <p>{row.requested - row.placed} blue figure{row.requested - row.placed === 1 ? '' : 's'} could not be placed: supply exhausted.</p>}{objective && <p className="quest-placement-progress">{state.quests.includes(quest.id) ? `Remaining here · ${objective.remaining} of ${objective.total}` : 'This quest has left the active journal'}</p>}</div>
       {row.color !== 'blue' && row.placed > 0 && <span className="quest-placement-marker" title={`${questLabel(p, quest.id)} faction marker at ${regionName(row.region)}`}><Icon name="flag" size={17}/><b>{questLabel(p, quest.id)}</b></span>}
      </article>;
     })}</div><p className="quest-reveal-rule"><Icon name="help" size={18}/>{placements.some(row => row.color === 'blue') ? 'Defeat every green and red objective to complete this quest. Blue creatures are separate encounters and stop your travel.' : 'Defeat every green and red objective to complete this quest. The matching faction marker identifies its region on the map.'}</p>
@@ -95,7 +101,8 @@ export default function QuestActivity({ state, onLocate, suspended = false, auto
   previous.current = state;
   if (receipt) {
    setLatest(receipt); setFresh(true); setOverview(false);
-   setNotice(`${receipt.quests.map(id => p.quests.find(q => q.id === id)!.name).join(', ')} drawn. ${placementTotals(receipt).creatures} creatures placed on the map.`);
+   const { creatures } = placementTotals(receipt);
+   setNotice(`${receipt.quests.map(id => p.quests.find(q => q.id === id)!.name).join(', ')} drawn. ${creatures} ${noun(creatures, 'creature')} placed on the map.`);
    if (!quiet.current) setOpen(true);
   } else if (finished.length) {
    // Under Subterfuge the quest may have been completed by the other faction: its owners choose the replacement, not the victors.
@@ -105,8 +112,8 @@ export default function QuestActivity({ state, onLocate, suspended = false, auto
  }, [state]);
  const close = () => { setOpen(false); setFresh(false); };
  return <div className={`quest-activity ${fresh ? 'fresh' : ''}`}>
-  <button type="button" className="quest-activity-overview" onClick={() => { setOverview(true); setOpen(true); }} aria-label={`Quest overview · ${state.quests.length} active`}><Icon name="scroll" size={17}/><span><strong>{state.quests.length} active quests</strong><small>View cards, creatures and markers</small></span><Icon name="right" size={14}/></button>
-  {latest.kind !== 'overview' && <button type="button" className="quest-activity-replay" onClick={() => { setOverview(false); setOpen(true); }} aria-label={latest.kind === 'setup' ? 'Review starting quest placement' : 'Review latest quest draw'} title={latest.kind === 'setup' ? 'Review starting quest placement' : 'Review latest quest draw'}><Icon name={fresh ? 'spark' : 'pin'} size={16}/><span>{latest.kind === 'setup' ? 'Starting quests' : `${latest.quests.length} new quest${latest.quests.length === 1 ? '' : 's'}`}</span>{fresh && <b>NEW</b>}</button>}
+  <button type="button" className="quest-activity-overview" onClick={() => { setOverview(true); setOpen(true); }} aria-label={`Quest overview · ${state.quests.length} active`}><Icon name="scroll" size={17}/><span><strong>{state.quests.length} active {noun(state.quests.length, 'quest')}</strong><small>View cards, creatures and markers</small></span><Icon name="right" size={14}/></button>
+  {latest.kind !== 'overview' && <button type="button" className="quest-activity-replay" onClick={() => { setOverview(false); setOpen(true); }} aria-label={latest.kind === 'setup' ? 'Review starting quest placement' : 'Review latest quest draw'} title={latest.kind === 'setup' ? 'Review starting quest placement' : 'Review latest quest draw'}><Icon name={fresh ? 'spark' : 'pin'} size={16}/><span>{latest.kind === 'setup' ? 'Starting quests' : `${latest.quests.length} new ${noun(latest.quests.length, 'quest')}`}</span>{fresh && <b>NEW</b>}</button>}
   {notice && <span className="quest-activity-status" role="status">{notice}</span>}
   {visible && <QuestReveal receipt={overview ? questReceipt(state) : latest} state={state} onClose={close} onLocate={onLocate}/>}
  </div>;

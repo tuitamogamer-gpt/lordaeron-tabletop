@@ -18,6 +18,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('actual quest placement receipts', () => {
+ it.each([
+  ['quest-alliance-shadows-of-the-past', '1 creature', '0 blue creatures'],
+  ['quest-horde-the-sunken-shrine', '2 creatures', '1 blue creature'],
+ ])('uses the actual counts in the announcement and placement summary for %s', (id, creatures, blue) => {
+  const s = createGame(p, DEFAULT_SETUP); s.quests = []; s.enemies = [];
+  const q = p.quests.find(q => q.id === id)!;
+  const r = render(<QuestActivity state={view(s)}/>);
+  expect(spawnQuest(p, s, q)).toBe(true); s.revision++;
+  r.rerender(<QuestActivity state={view(s)}/>);
+  expect(screen.getByRole('status').textContent).toBe(`${q.name} drawn. ${creatures} placed on the map.`);
+  const summary = screen.getByLabelText('Actual quest placement');
+  expect(Array.from(summary.children, el => el.textContent)).toEqual(['1 quest drawn', '1 objective', blue, '1 faction marker']);
+ });
+
  it('explains every seeded setup card and counts actual figures and distinct quest markers', () => {
   const s = createGame(p, DEFAULT_SETUP), receipt = questReceipt(s, 'setup'), totals = placementTotals(receipt);
   expect(receipt.quests).toEqual(s.quests);

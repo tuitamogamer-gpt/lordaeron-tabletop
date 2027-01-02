@@ -7,7 +7,7 @@ import { createGame, apply } from '../src/rules/game';
 import { beginBattle } from '../src/rules/combat';
 import { abilityEnergyCost, healthLoss, previewAbilityDice } from '../src/rules/effects';
 import { legalActions } from '../src/rules/legal';
-import { card, hero } from '../src/rules/common';
+import { capacity, card, hero } from '../src/rules/common';
 import { view } from '../src/rules/view';
 import type { ClassId, State } from '../src/rules/model';
 
@@ -26,6 +26,50 @@ const use=(name:string|RegExp)=>screen.getByRole('button',{name}) as HTMLButtonE
 const strengths=(name:string)=>within(screen.getByRole('radiogroup',{name:`Strength ${name}`})).getAllByRole('radio');
 
 describe('a power is played from its own row',()=>{
+ it('includes the selected Bloodrage strength in the energy preview, even above capacity',()=>{
+  const {s,id}=fighter('warrior','warrior-bloodrage'),h=hero(s,id);
+  h.health=8;h.energy=0;h.level=3;
+  const send=vi.fn(),commands=abilities(s,'warrior-bloodrage'),visible=view(s);
+  render(<CombatAbilities commands={commands} state={visible} dice={[]} send={send} busy={false}/>);
+  const preview=screen.getByLabelText('Bloodrage energy after use');
+  expect(preview.textContent).toBe('0 → 2');
+  fireEvent.click(strengths('Bloodrage')[2]);
+  expect(preview.textContent).toBe('0 → 6');
+  expect(capacity(p,h).energy).toBeLessThan(6);
+  expect(visible).toEqual(view(s));expect(send).not.toHaveBeenCalled();
+  fireEvent.click(use('Use Bloodrage · 0 energy'));
+  expect(hero(apply(p,s,send.mock.calls[0][0]),id)).toMatchObject({health:5,energy:6});
+ });
+ it('previews a mana potion after energy was spent without consuming it',()=>{
+  const {s,id}=fighter('mage','mage-frostbolt'),potion='triangle-46-minor-mana-potion';
+  hero(s,id).bag.push(potion);hero(s,id).energy=5;
+  const next=apply(p,s,abilities(s,'mage-frostbolt')[0]),visible=view(next),send=vi.fn();
+  render(<CombatAbilities commands={abilities(next,potion)} state={visible} dice={[]} send={send} busy={false}/>);
+  expect(screen.getByLabelText('Minor Mana Potion energy after use').textContent).toBe('3 → 4');
+  expect(visible).toEqual(view(next));expect(send).not.toHaveBeenCalled();
+  fireEvent.click(use('Use Minor Mana Potion · 0 energy'));
+  const after=hero(apply(p,next,send.mock.calls[0][0]),id);
+  expect(after.energy).toBe(4);expect(after.bag).not.toContain(potion);
+ });
+ it('caps potion recovery but preserves energy already above capacity',()=>{
+  const {s,id}=fighter('mage'),h=hero(s,id),potion='square-8-greater-mana-potion';
+  const cap=capacity(p,h).energy;
+  h.bag.push(potion);s.energySpent=[id];h.energy=cap-1;
+  const row=()=> <CombatAbilities commands={abilities(s,potion)} state={view(s)} dice={[]} send={vi.fn()} busy={false}/>;
+  const r=render(row());
+  const preview=screen.getByLabelText('Greater Mana Potion energy after use');
+  expect(preview.textContent).toBe(`${cap-1} → ${cap}`);
+  h.energy=cap+1;r.rerender(row());
+  expect(preview.textContent).toBe(`${cap+1} → ${cap+1}`);
+ });
+ it('includes energy from a nested effect without removing dice from the tray',()=>{
+  const {s,id}=fighter('mage',undefined,['mage-arcane-meditation']);
+  hero(s,id).energy=2;
+  const visible=view(s);
+  render(<CombatAbilities commands={abilities(s,'mage-arcane-meditation')} state={visible} dice={[]} send={vi.fn()} busy={false}/>);
+  expect(screen.getByLabelText('Arcane Meditation energy after use').textContent).toBe('2 → 3');
+  expect(visible).toEqual(view(s));
+ });
  it('previews the whole card on focus, lists every Execute strength on the row and plays nothing while the table is busy',()=>{
   const {s}=fighter('warrior','warrior-execute');s.battle!.stage='after-tokens';
   const commands=abilities(s,'warrior-execute'),send=vi.fn(),r=render(<CombatAbilities commands={commands} state={view(s)} dice={[]} send={send} busy={false}/>);

@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { Icon } from '../components';
 import { CardThumbnail } from './parts';
 import { BASE_PACK as p } from '../data/base';
-import { card, character } from '../rules/common';
+import { publicState } from '../ai/public-state';
+import { creatureRule } from '../rules/combat';
+import { card, character, hero, RuleError } from '../rules/common';
 import { abilityEnergyCost, availableCards, condition, previewAbilityDice } from '../rules/effects';
+import { apply } from '../rules/game';
 import type { AbilityArgs, Command, Effect } from '../rules/model';
 import type { GameView } from '../rules/view';
 import { effectText } from './rules-text';
@@ -12,7 +15,21 @@ import RulesText from './RulesText';
 export type AbilityCommand=Extract<Command,{type:'ability'}>;
 
 const keyFor=(command:AbilityCommand)=>JSON.stringify([command.hero,command.card,command.ability,Object.entries(command.args??{}).sort(([a],[b])=>a.localeCompare(b))]);
-const containsPreset=(effects:Effect[]):boolean=>effects.some(effect=>effect.op==='preset'||effect.op==='if'&&(containsPreset(effect.then)||containsPreset(effect.otherwise??[]))||'effects'in effect&&containsPreset(effect.effects));
+function hasEffect(effects: Effect[], test: (effect: Effect) => boolean): boolean {
+ return effects.some(e => test(e) || (e.op === 'if' && (hasEffect(e.then, test) || hasEffect(e.otherwise ?? [], test))) ||
+  ('effects' in e && hasEffect(e.effects, test)));
+}
+/** Only simulate powers that can change energy beyond their activation cost. The reducer
+ * handles recovery caps, temporary gains and effects nested inside Spot or Remove. */
+function previewEnergy(state: GameView, command: AbilityCommand, effects: Effect[]) {
+ if (!hasEffect(effects, e => ('resource' in e && e.resource === 'energy') || e.op === 'escape' || (e.op === 'revive' && e.self))) return;
+ try {
+  return hero(apply(p, publicState(state), command), command.hero).energy;
+ } catch (error) {
+  // While a battle animation plays, the visible state may precede the legal commands.
+  if (!(error instanceof RuleError)) throw error;
+ }
+}
 function sameArgs(a:AbilityArgs,b:AbilityArgs,preserveOrder:boolean) {
  const normalize=(args:AbilityArgs)=>Object.entries(args).filter(([,value])=>value!==undefined).sort(([x],[y])=>x.localeCompare(y)).map(([key,value])=>[key,!preserveOrder&&(key==='dice'||key==='removeDice')&&Array.isArray(value)?[...value].sort((x,y)=>Number(x)-Number(y)):value]);
  return JSON.stringify(normalize(a))===JSON.stringify(normalize(b));
@@ -43,7 +60,8 @@ export default function CombatAbilities({commands,state,dice,send,busy,owner=fal
  const variants=strengthCommands.filter(command=>!!command.args?.free===!!chosen.args?.free);
  // Two dice of one colour showing the same value are the same choice: the rules never tell them apart. List each kind of choice once.
  const dieKind=(id:number)=>{const die=state.battle?.active?.dice.find(value=>value.id===id);return die?[die.color,die.value,die.spotted,die.rerolled,!!die.fixed,die.hitBox??'']:[id];};
- const kindOf=(command:AbilityCommand)=>JSON.stringify(Object.entries(command.args??{}).sort(([x],[y])=>x.localeCompare(y)).map(([key,value])=>[key,(key==='dice'||key==='removeDice')&&Array.isArray(value)?containsPreset(a.effects)?value.map(dieKind):value.map(dieKind).map(kind=>JSON.stringify(kind)).sort():value]));
+ const orderedDice=hasEffect(a.effects,e=>e.op==='preset');
+ const kindOf=(command:AbilityCommand)=>JSON.stringify(Object.entries(command.args??{}).sort(([x],[y])=>x.localeCompare(y)).map(([key,value])=>[key,(key==='dice'||key==='removeDice')&&Array.isArray(value)?orderedDice?value.map(dieKind):value.map(dieKind).map(kind=>JSON.stringify(kind)).sort():value]));
  const kinds=variants.map(kindOf),distinct=variants.filter((command,index)=>command===chosen||kinds.indexOf(kinds[index])===index&&kinds[index]!==kindOf(chosen));
  const nameFor=(id:string)=>p.characters.find(hero=>hero.id===id)?.name??p.cards.find(value=>value.id===id)?.name??p.creatures.find(value=>value.id===state.enemies.find(enemy=>enemy.id===id)?.creature)?.name??id;
  const diceText=(ids:number[])=>ids.map(id=>{const die=state.battle?.active?.dice.find(value=>value.id===id);return die?`${die.color} ${die.value||'unrolled'} (#${id})`:`#${id}`;}).join(', ');
@@ -55,14 +73,17 @@ export default function CombatAbilities({commands,state,dice,send,busy,owner=fal
  const tray=trayRerolls(p,choices).find(r=>r.card===chosen.card&&r.ability===chosen.ability),trayPick=tray?trayChoice(tray,dice):undefined;
  const draftArgs={...chosen.args,...override&&chosen.args?.dice!==undefined?{dice}:{},...remove&&chosen.args?.removeDice!==undefined?{removeDice:dice}:{}};
  const requested=(override&&chosen.args?.dice!==undefined)||(remove&&chosen.args?.removeDice!==undefined);
- const listedChoice=choices.find(command=>command.hero===chosen.hero&&command.card===chosen.card&&command.ability===chosen.ability&&sameArgs(command.args??{},draftArgs,containsPreset(a.effects)));
+ const listedChoice=choices.find(command=>command.hero===chosen.hero&&command.card===chosen.card&&command.ability===chosen.ability&&sameArgs(command.args??{},draftArgs,orderedDice));
  const validation=requested&&!listedChoice?previewAbilityDice(p,state,chosen,{...override&&chosen.args?.dice!==undefined?{dice}:{},...remove&&chosen.args?.removeDice!==undefined?{removeDice:dice}:{}}):undefined;
  const legalChoice=tray?trayPick:listedChoice??validation?.command;
- const cost=costFor(legalChoice??chosen),remaining=h.energy-cost;
+ const cost=costFor(legalChoice??chosen);
+ const afterUse=legalChoice && previewEnergy(state,legalChoice,a.effects);
  const invalidDice=!tray&&requested&&!legalChoice;
  const expectedCounts=[...new Set(variants.flatMap(command=>override?command.args?.dice?[command.args.dice.length]:[]:command.args?.removeDice?[command.args.removeDice.length]:[]))].sort((x,y)=>x-y);
  const conditionalFree=!!a.freeIf&&condition(p,state,h,c.id,a.freeIf);
- const effectDescription=tray?`Roll ${trayLimit(tray)} of your choice again. This is apart from your rerolls: a die may be rolled again by both.`:a.effects.map(effectText).join(' · ');
+ const effectDescription=tray
+  ? `Roll ${trayLimit(tray)} of your choice again. ${creatureRule(p,state)==='ghoul' ? 'This talent works against Ghoul.' : 'This is apart from your rerolls: a die may be rolled again by both.'}`
+  : a.effects.map(effectText).join(' · ');
  const targetDescription=configuration(legalChoice??chosen);
  const used=state.battle?.current[h.id]?.cards??[];
  const bonuses=availableCards(p,h).flatMap(id=>{
@@ -75,14 +96,14 @@ export default function CombatAbilities({commands,state,dice,send,busy,owner=fal
  const strengthCost=(id:string)=>{const options=choices.filter(command=>command.ability===id),low=Math.min(...options.map(costFor)),high=Math.max(...options.map(costFor));return low===high?`${low}`:`${low}–${high}`;};
  const chip=(key:string,label:string,checked:boolean,choose:()=>void,title?:string)=><button type="button" key={key} role="radio" aria-checked={checked} className="combat-power-chip" disabled={busy} title={title} onClick={choose}>{label}</button>;
  const hasOptions=!tray&&(strengthOptions.length>1||paymentOptions.length>1||distinct.length>1);
- const usable=!busy&&!!legalChoice&&remaining>=0;
+ const usable=!busy&&!!legalChoice&&h.energy>=cost;
  return <section className={`combat-power ${hasOptions?'with-options':''}`} aria-label={`${c.name} power`}>
   <CardThumbnail card={c} className="combat-power-thumbnail" footer="Preview full rules" />
   <div className="combat-power-text">
    <strong>{c.name}</strong>
    <p className="combat-power-effect"><RulesText>{effectDescription}</RulesText></p>
    {bonuses.map(bonus=><p className="combat-power-bonus" key={bonus.key}><strong>{bonus.source}</strong> · <RulesText>{bonus.effects.map(effectText).join(' · ')}</RulesText></p>)}
-   <small className="combat-power-meta">{owner&&<b>{character(p,h.id).name.split(' ')[0]}</b>}<span>Energy <output aria-label={`${c.name} energy after cost`}>{h.energy} → {remaining}</output></span>{payment&&<em>{payment}</em>}</small>
+   <small className="combat-power-meta">{owner&&<b>{character(p,h.id).name.split(' ')[0]}</b>}<span>Energy <output aria-label={`${c.name} energy after ${afterUse === undefined ? 'cost' : 'use'}`}>{h.energy} → {afterUse ?? h.energy-cost}</output></span>{payment&&<em>{payment}</em>}</small>
   </div>
   <button type="button" className="gold-button combat-power-use" aria-label={`Use ${c.name} · ${cost} energy`} disabled={!usable} onClick={()=>{if(legalChoice&&usable)send(legalChoice);}}><span>Use</span><b>{cost}<Icon name="bolt" size={13}/></b></button>
   {hasOptions&&<div className="combat-power-options">

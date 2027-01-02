@@ -180,6 +180,20 @@ describe('combat room controls and dice', () => {
   render(<Combat {...props(s)} />);
   expect(screen.getByText(/Normal rerolls blocked by Ghoul/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Select misses' })).toBeNull();
+  expect(screen.queryByText(/Select dice to reroll/)).toBeNull();
+  expect(screen.getByText(/Ghoul blocks normal rerolls. Keep the results/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Keep results' })).toBeTruthy();
+ });
+ it('does not advertise unusable rerolls in the dice pool against a Ghoul', () => {
+  const s = battle(); s.enemies[0].creature = 'ghoul'; s.battle!.stage = 'pool';
+  s.heroes[0].curse = 1;
+  const r = render(<Combat {...props(s)} />);
+  const pool = screen.getByRole('group', { name: 'Choose your dice pool' });
+  expect(pool.textContent).toContain('Rerolls 0 (Ghoul)');
+  expect(pool.textContent).toContain('choose 1 die to remove');
+  s.enemies[0].creature = 'murloc';
+  r.rerender(<Combat {...props(s)} />);
+  expect(pool.textContent).toContain('Rerolls 1');
  });
  it.each(['murloc', 'ghoul', 'kelthuzad'])('does not offer Wildkin power removal against %s', creature => {
   const s = battle(), h = s.heroes[0];

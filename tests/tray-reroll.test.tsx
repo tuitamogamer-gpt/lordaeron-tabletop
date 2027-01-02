@@ -149,6 +149,20 @@ describe('the talent’s own row', () => {
 describe('the combat room', () => {
  const s = () => fight(MAGE, FOCUS, 2, 'reroll', [['blue', 2], ['red', 1], ['blue', 5]], 1);
 
+ it('keeps Arcane Focus available against a Ghoul without promising a normal reroll', () => {
+  const state = s(); state.enemies[0].creature = 'ghoul';
+  const pr = room(state); render(<Combat {...pr} />);
+  expect(screen.queryByRole('button', { name: /^Reroll selected/ })).toBeNull();
+  expect(screen.queryByText(/a die may be rolled again by both/)).toBeNull();
+  expect(screen.getByText(/Arcane Focus can still roll up to 2 blue dice again/)).toBeTruthy();
+  fireEvent.click(button('blue D8 2, miss'));
+  fireEvent.click(button(/^Arcane Focus · reroll selected \(1\)/));
+  expect(pr.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'ability', card: FOCUS, args: { dice: [0] } }));
+  const after = apply(p, state, pr.send.mock.calls[0][0]);
+  expect(after.battle!.active!.reroll).toBe(1);
+  expect(legalActions(p, after).some(c => c.type === 'reroll')).toBe(false);
+ });
+
  it('puts the talent’s reroll beside the step’s own, and both take the dice selected in the tray', () => {
   const pr = room(s()); render(<Combat {...pr} />);
   expect(button('Reroll selected (0)').disabled).toBe(true);

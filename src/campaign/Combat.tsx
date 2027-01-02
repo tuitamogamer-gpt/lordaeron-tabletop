@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Icon, Modal } from '../components';
 import { BASE_PACK as p } from '../data/base';
 import { capacity, card, character, faction } from '../rules/common';
-import { stats } from '../rules/combat';
+import { creatureRule, stats } from '../rules/combat';
 import { commandLabel } from '../rules/legal';
 import type { Attack, BattleStage, Color, Command, Die, Pool } from '../rules/model';
 import type { GameView } from '../rules/view';
@@ -176,18 +176,21 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const latest = history.filter(r => r.round === b.round).at(-1);
  const shown = a ?? latest?.attack;
  const { hit, greenEightOnly } = rollScoring(p, state, shown);
- const rerollsBlocked = creature?.rule === 'ghoul';
+ const rerollsBlocked = creatureRule(p, state) === 'ghoul';
+ const remaining = rerollsBlocked ? 0 : Math.max(0, a?.reroll ?? 0);
  const selectedDice = a?.dice.filter(d => selectedIds.includes(d.id)) ?? [];
  // The order in which the dice of this throw come to rest: all of them on a roll, only the dice rolled again on a reroll.
  const thrown = tossed ?? (() => { const dice = shown?.dice.filter(d => !d.removed && d.value > 0) ?? [], again = dice.filter(d => d.rerolled); return (again.length ? again : dice).map(d => d.id); })();
  const landing = (d: Die) => live ? Math.max(0, thrown.indexOf(d.id)) * DICE_STAGGER_MS * live : undefined;
  const rerollable = (d: Die) => legal.some(c => c.type === 'reroll' && c.dice.includes(d.id));
  const selectable = (d: Die) => !d.removed && (usable('penalty') || rerollable(d) || skills.some(c => c.args?.dice !== undefined || c.args?.removeDice !== undefined));
- const canReroll = selectedDice.length > 0 && selectedDice.length <= (a?.reroll ?? 0) && selectedDice.every(rerollable);
+ const canReroll = selectedDice.length > 0 && selectedDice.length <= remaining && selectedDice.every(rerollable);
  // Talents that roll chosen dice again by themselves (Arcane Focus, Nature's Grasp, Opportunity) are played as the reroll is:
  // the dice are selected in the tray and a button beside "Reroll selected" rolls them (tray-reroll.ts).
- const extraRerolls = trayRerolls(p, skills), extraNote = extraRerolls.map(r => `${r.name} rolls ${trayLimit(r)} again, apart from your rerolls.`).join(' ');
- const remaining = Math.max(0, a?.reroll ?? 0);
+ const extraRerolls = trayRerolls(p, skills);
+ const extraNote = extraRerolls.map(r => rerollsBlocked
+  ? `${r.name} can still roll ${trayLimit(r)} again.`
+  : `${r.name} rolls ${trayLimit(r)} again, apart from your rerolls.`).join(' ');
  const rerollHelp = selectedIds.length > remaining && !extraRerolls.some(r => trayChoice(r, selectedIds))
   ? `Choose at most ${remaining} ${remaining === 1 ? 'die' : 'dice'}. Deselect ${selectedIds.length - remaining} to reroll.`
   : selectedIds.length ? `${selectedIds.length} selected · ${remaining} ${remaining === 1 ? 'reroll' : 'rerolls'} available` : '';
@@ -232,6 +235,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
  const phaseGuidance = busy ? 'The dice are in the air. They count once they lie still.'
   : fallen.length ? `${fallenNames.join(' and ')} ${fallen.length > 1 ? 'have' : 'has'} no Health left. A healing power can still keep ${fallen.length > 1 ? 'them' : fallenNames[0]} in the fight; otherwise choose where ${fallen.length > 1 ? 'each returns' : `${fallenNames[0]} returns`}.${waiting ? ` ${waiting} more ${waiting === 1 ? 'wound waits' : 'wounds wait'}.` : ''}`
   : b.stage === 'tokens' && divided.length ? limitNote(divided[0], boss?.name ?? 'The Overlord', divided.length > 1)
+  : b.stage === 'reroll' && rerollsBlocked ? `Ghoul blocks normal rerolls. ${skills.length ? 'Use a power or keep the results.' : 'Keep the results to continue.'}`
   : b.stage === 'after-reroll' ? afterRerolls : b.kind === 'pve' ? guidance[b.stage]
   : b.stage === 'attacker' ? 'Factions alternate attackers until every participant has contributed to their own Combat Area.'
   : b.stage === 'defense' ? 'Assign armor to opposing hits, then apply the remaining ranged damage.'
@@ -281,7 +285,7 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
      })}
      <div className="combat-tray-note">{nextOdds && nextOdds.thrown && a
       ? <RollOdds odds={nextOdds} threat={a.threat} greenEightOnly={greenEightOnly}/>
-      : <span><Icon name="target" size={13} />{shown ? `${shown.threat}+ scores a hit${greenEightOnly ? ' · green needs 8' : ''}` : 'One success = one hit'}</span>}<span>{a ? `${rerollsBlocked?'Normal rerolls blocked by Ghoul':`Rerolls ${Math.max(0, a.reroll)}`} · Attrition ${Math.max(0, a.attrition)}${activeHero?.curse ? ` · Curse −${activeHero.curse} on both` : ''}` : 'Hits are counted automatically'}</span></div>
+      : <span><Icon name="target" size={13} />{shown ? `${shown.threat}+ scores a hit${greenEightOnly ? ' · green needs 8' : ''}` : 'One success = one hit'}</span>}<span>{a ? `${rerollsBlocked?'Normal rerolls blocked by Ghoul':`Rerolls ${remaining}`} · Attrition ${Math.max(0, a.attrition)}${activeHero?.curse ? ` · Curse −${activeHero.curse} on both` : ''}` : 'Hits are counted automatically'}</span></div>
     </section>}
    <aside className="combat-ledger" aria-label="Battle totals">
     <div className={`combat-board-row ${duel ? 'versus' : ''}`} ref={board}>{(['horde', 'alliance'] as const).filter(f => b.kind !== 'pve' || f === b.first).map(f => {
@@ -315,11 +319,11 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
         <button type="button" disabled={value >= max} aria-label={`Add one ${color} die`} onClick={() => adjust(value + 1)}>+</button>
        </div>;
       })}</div>
-      <p><strong>{pool.total} D8 selected</strong> · Rerolls {Math.max(0,a.reroll)} · Attrition {Math.max(0,a.attrition)}</p>
+      <p><strong>{pool.total} D8 selected</strong> · Rerolls {remaining}{rerollsBlocked && ' (Ghoul)'} · Attrition {Math.max(0,a.attrition)}</p>
       {!!pool.penalties.length && <p>{diceCount(pool.penalties.length)} removed by equipment before this pool.</p>}
       {activeHero && impaired && (pool.total < activeHero.stun*2
        ? <p className="combat-pool-danger" role="status">Stun requires {activeHero.stun*2} dice. Confirming this pool defeats {character(p,activeHero.id).name.split(' ')[0]} immediately.</p>
-       : <p>Stun / Curse: choose {Math.min(pool.total,activeHero.stun*2+activeHero.curse)} dice to remove before rolling.</p>)}
+       : <p>Stun / Curse: choose {diceCount(Math.min(pool.total,activeHero.stun*2+activeHero.curse))} to remove before rolling.</p>)}
      </fieldset>}
      {(forecast || duelTokens || spoken) && <p className={`combat-standing ${spoken ? 'spoken' : ''}`} aria-hidden="true"><Icon name={duel ? 'swords' : 'target'} size={13} /><span>{spoken || (forecast ? forecastSentence(forecast) : `Melee + attrition: Horde ${duel!.strike.horde} · Alliance ${duel!.strike.alliance} · ${duelStands}`)}</span></p>}
      {fallen.length > 0 && <p className="combat-warning" role="alert"><Icon name="heart" size={14} /><span><b>{fallenNames.join(' and ')} {fallen.length > 1 ? 'have' : 'has'} fallen.</b> Heal now with a power, or choose where {fallen.length > 1 ? 'each returns' : `${fallenNames[0]} returns`}: a fallen character leaves this fight.{waiting ? ` ${waiting} more ${waiting === 1 ? 'wound waits' : 'wounds wait'} to be assigned.` : ''}</span></p>}
@@ -338,9 +342,9 @@ export default function CampaignCombat({ state: liveState, legal, send, busy, bo
        <button type="button" className="quiet-button combat-pool-toggle" disabled={locked}
         onClick={() => { setOmit({ red: 0, blue: 0, green: 0 }); setPoolOpen(false); }}>Reset pool</button>}
       {botResponsePending&&<button className="gold-button" disabled={locked||!onPassHumanWindow} onClick={onPassHumanWindow}>Pass · continue bot turn</button>}
-      {usable('reroll') && <><button className="gold-button" disabled={!canReroll || locked} onClick={() => { send({ type: 'reroll', dice: selectedIds }); setSelected([]); }}><Icon name="reset" />Reroll selected ({selectedIds.length})</button><button className="quiet-button" disabled={locked || !misses.length} title={misses.length ? undefined : 'No miss is left that can be rolled again'} onClick={() => setSelected(misses.slice(0, Math.max(0, a!.reroll)).map(d => d.id))}>Select misses</button></>}
-      {extraRerolls.map(r => { const choice = trayChoice(r, selectedIds); return <button key={`${r.card}:${r.ability}`} className="gold-button combat-extra-reroll" disabled={!choice || locked} title={choice ? `${r.name}: these dice are rolled again, and may still be rerolled` : `Select ${trayLimit(r)} in the tray`} onClick={() => { if (choice) { send(choice); setSelected([]); } }}><Icon name="reset" />{r.name} · reroll selected ({selectedIds.length})<small>does not spend a reroll</small></button>; })}
-      {usable('penalty') && <button className="gold-button" disabled={selectedDice.length !== penaltyCount || locked} onClick={() => send({ type: 'penalty', dice: selectedIds })}>Remove {selectedIds.length} / {penaltyCount} dice & roll</button>}
+      {usable('reroll') && <><button className="gold-button" disabled={!canReroll || locked} onClick={() => { send({ type: 'reroll', dice: selectedIds }); setSelected([]); }}><Icon name="reset" />Reroll selected ({selectedIds.length})</button><button className="quiet-button" disabled={locked || !misses.length} title={misses.length ? undefined : 'No miss is left that can be rolled again'} onClick={() => setSelected(misses.slice(0, remaining).map(d => d.id))}>Select misses</button></>}
+      {extraRerolls.map(r => { const choice = trayChoice(r, selectedIds); return <button key={`${r.card}:${r.ability}`} className="gold-button combat-extra-reroll" disabled={!choice || locked} title={choice ? `Roll the selected dice again with ${r.name}` : `Select ${trayLimit(r)} in the tray`} onClick={() => { if (choice) { send(choice); setSelected([]); } }}><Icon name="reset" />{r.name} · reroll selected ({selectedIds.length})<small>does not spend a reroll</small></button>; })}
+      {usable('penalty') && <button className="gold-button" disabled={selectedDice.length !== penaltyCount || locked} onClick={() => send({ type: 'penalty', dice: selectedIds })}>Remove {selectedIds.length} / {diceCount(penaltyCount)} & roll</button>}
       {!!selectedIds.length && !usable('reroll') && <button className="quiet-button" disabled={locked} onClick={() => setSelected([])}>Clear selection</button>}
       {choices.map(c => <button key={JSON.stringify([state.turn, b.round, b.stage, c])} className={c.type === 'attacker' ? 'gold-button combat-attacker-choice' : c.type === 'closeBattle' || onlyStep || keepOnly && c.type === 'advance' || c.type === 'respawn' && respawnChoices === 1 ? 'gold-button' : c.type === 'respawn' ? 'quiet-button combat-return-choice' : hitDivision(a, c) ? 'quiet-button combat-hit-division' : 'quiet-button'} disabled={locked} onClick={() => send(c)}>{hitDivision(a, c) && <span className="hit-division-chips" aria-hidden="true">{Array.from({ length: hitDivision(a, c)!.strike.ranged }, (_, i) => <i key={`r${i}`} className="combat-die-chip blue" />)}{Array.from({ length: hitDivision(a, c)!.strike.melee }, (_, i) => <i key={`m${i}`} className="combat-die-chip red" />)}</span>}{actionLabel(c)}{c.type === 'respawn' && <small>{p.regions.find(r => r.id === c.region)?.graveyard ? 'Graveyard' : 'Starting region'} · with 1 health and 1 energy{(() => { /* The board is behind the combat room: say how far the place is from where the character fell. */ const from = state.heroes.find(h => h.id === c.hero)?.location, far = from ? distances(p, from)[c.region] : undefined; return far === undefined ? '' : far === 0 ? ' · right here' : ` · ${far} ${far === 1 ? 'region' : 'regions'} from ${regionName(from!)}`; })()}</small>}{c.type === 'attacker' && attackerBrings(c.hero)}{c.type === 'tokens' && hitDivision(a, c) && <small>{divisionWords(hitDivision(a, c)!).detail}</small>}{c.type === 'advance' && c.targets && <small>{state.enemies.find(e => e.id === c.targets?.[0])?.color} enemies first</small>}{c.type === 'loot' && c.discard && <small>Discard {pretty(card(p, c.discard).name)}</small>}{c.type === 'monster' && !!c.unequip?.length && <small>{c.unequip.map(id => card(p, id).name).join(', ')}</small>}</button>)}
       {!legal.length && <p className="muted">{automationPending ? 'The bot is making its move.' : 'Waiting for the player or bot making this decision.'}</p>}

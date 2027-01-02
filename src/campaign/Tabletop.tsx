@@ -40,7 +40,7 @@ function TableLineup({ state, current, controlled, bots, pick }: {
    {state.heroes.filter(hero => character(p, hero.id).faction === side).map(hero => {
     const name = character(p, hero.id).name, mine = controlled.includes(hero.id);
     const caption = [name, regionName(hero.location), mine ? 'You' : bots.includes(hero.id) ? 'AI' : 'Another player',
-     side === state.faction && state.phase === 'actions' ? `${hero.actions} actions left` : ''].filter(Boolean).join(' · ');
+     side === state.faction && state.phase === 'actions' ? `${hero.actions} action${hero.actions === 1 ? '' : 's'} left` : ''].filter(Boolean).join(' · ');
     return <button key={hero.id} type="button" aria-label={`Select ${caption}`} title={caption} aria-pressed={current === hero.id}
      onClick={() => pick(hero.id)} style={{backgroundImage:`url(/assets/portraits/${hero.id}.webp)`}}>
      <span>{name.split(' ')[0]}</span>
